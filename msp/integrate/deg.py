@@ -11,6 +11,7 @@ import anndata as an
 import numpy as np
 import pandas as pd
 import scanpy as sc
+import cellgraph
 from genesets import is_mito, is_stress
 
 from ..compute import gpu_requested, resolve_endpoint
@@ -110,8 +111,13 @@ def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     ad_excl = an.AnnData(X=X, obs=obs, var=pd.DataFrame(index=pd.Index(var_names)), uns={"log1p": dict(log1p)})
     if rep is not None:
         ad_excl.obsm["X_pca_harmony"] = rep
-    log.info("== cluster annotations: neighbors on the excluded subset" + (" [gpu]" if gpu else ""))
-    if ad_excl.n_obs > 2:
+    brisc = not gpu and rep is not None and ad_excl.n_obs >= cellgraph.MIN_CELLS  # decision 0027
+    log.info("== cluster annotations: neighbors on the excluded subset" + (" [gpu]" if gpu else " [brisc]" if brisc else ""))
+    if brisc:
+        g = cellgraph.graph(rep, 15, umap=False)
+        ad_excl.obsp["distances"], ad_excl.obsp["connectivities"] = g["distances"], g["connectivities"]
+        ad_excl.uns["neighbors"] = g["neighbors"]
+    elif ad_excl.n_obs > 2:
         neighbors(ad_excl, use_rep="X_pca_harmony")
 
     # phase 1 (sequential, cheap): PAGA + neighbour tables + the task list

@@ -1,15 +1,16 @@
-"""Doublets from Scrublet, contamination from decontX (#70).
+"""Doublets from OSP's doublet scores (cxds or Scrublet, decision 0027), contamination from decontX (#70).
 
 Three doublet checks run on every cell before annotation; any one removes the cell:
   cell level      doublet_score above its library's threshold, and at least DOUBLET_RNA_FACTOR x the RNA of
                   the cells below the threshold in the same r1.0 cluster and library;
   doublet cluster an over-clustering (median cluster size ~OVERCLUSTER_SIZE) whose cluster has half or more of
-                  its cells above the threshold and no gene of its own: the doublets Scrublet scores low gather
+                  its cells above the threshold and no gene of its own: the doublets the method scores low gather
                   there with the ones it scores high;
   decontX-assisted a decontX candidate whose doublet_score is high for its own r1.0 cluster and whose RNA is
                   raised as above (decontX alone only says "carries another cluster's genes").
-The library threshold is OSP's Scrublet threshold when enough simulated doublets exceed it, else a quantile of
-the simulated scores (library_threshold); eca-rsi writes it per cell into obs[THRESHOLD_COL].
+The library threshold is cxds's own (the median score of its simulated doublets), or OSP's Scrublet threshold
+when enough simulated doublets exceed it, else a quantile of the simulated scores (library_threshold); eca-rsi
+writes it per cell into obs[THRESHOLD_COL].
 
 decontX decides contamination only, after the type agent (contamination_check): a candidate whose share of
 UMIs on the soup genes foreign to its cluster is above the cluster's 99.9th percentile. Every percentile
@@ -24,7 +25,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-THRESHOLD_COL = "osp_doublet_threshold"  # per cell: its library's Scrublet threshold (eca-rsi fills it)
+THRESHOLD_COL = "osp_doublet_threshold"  # per cell: its library's doublet threshold, cxds or Scrublet (eca-rsi fills it)
 SIM_FALLBACK_QUANTILE = (
     0.75  # an untrusted threshold is replaced by this quantile of the simulated scores
 )

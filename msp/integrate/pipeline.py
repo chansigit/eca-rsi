@@ -18,6 +18,8 @@ import pandas as pd
 import scanpy as sc
 from sklearn.decomposition import PCA
 
+import cellgraph
+
 from ..compute import gpu_requested, resolve_endpoint
 from ..log import ensure
 from ..plots import save_single_umap, slug
@@ -196,17 +198,27 @@ def _run_harmony_gpu(pca: np.ndarray, batch_labels: pd.DataFrame, batch_col: str
     return np.asarray(Z.get() if hasattr(Z, "get") else Z)
 
 
-def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
+def _brisc(ad):
+    """The CPU runs on brisc (cellgraph, decision 0027) from cellgraph.MIN_CELLS cells; a GPU run keeps RAPIDS and a
+    smaller one scanpy."""
+    return not gpu_requested() and ad.n_obs >= cellgraph.MIN_CELLS
+
+
+def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts"):
     """Scaled-HVG PCA, then harmony on the batch key (skipped for a single
     batch). Returns ``(n_comps, harmony_record)``."""
-    hvg = ad[:, ad.var.highly_variable].copy()
-    sc.pp.scale(hvg, max_value=10)
-    n_comps = min(n_pcs, hvg.n_vars - 1, ad.n_obs - 1)
+    n_hvg = int(ad.var.highly_variable.sum())
+    n_comps = min(n_pcs, n_hvg - 1, ad.n_obs - 1)
     if n_comps < 1:
-        raise ValueError(f"not enough variable genes/cells for PCA: {hvg.shape}, n_comps={n_comps}")
-    log.info(f"== PCA ({n_comps} comps on {hvg.n_vars} HVGs)")
+        raise ValueError(f"not enough variable genes/cells for PCA: {(ad.n_obs, n_hvg)}, n_comps={n_comps}")
+    log.info(f"== PCA ({n_comps} comps on {n_hvg} HVGs)" + (" [brisc]" if _brisc(ad) else ""))
+    hvg = None if _brisc(ad) else ad[:, ad.var.highly_variable].copy()
+    if hvg is not None:
+        sc.pp.scale(hvg, max_value=10)
     # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
-    if gpu_requested():
+    if hvg is None:
+        ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
+    elif gpu_requested():
         import cupy as cp
         import rapids_singlecell as rsc
         if cp.cuda.runtime.getDeviceCount() != 1:
@@ -229,6 +241,10 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
         log.info("== harmony skipped: single batch — X_pca_harmony = X_pca")
         Z = np.array(ad.obsm["X_pca"], copy=True)
         harmony_record = "skipped: single batch"
+    elif _brisc(ad) and not harmony_kwargs:  # the overrides are harmonypy's; they keep harmonypy
+        log.info(f"== harmony (brisc, {cellgraph.threads()} thread(s))")
+        Z = cellgraph.harmony(ad.obsm["X_pca"], ad.obs[batch_col].astype(str).to_numpy())
+        harmony_record = {}
     else:
         import harmonypy
 
@@ -263,6 +279,18 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
         raise ValueError(f"harmony returned shape {Z.shape}, expected ({ad.n_obs}, {n_comps})")
     ad.obsm["X_pca_harmony"] = Z.astype(np.float32)
     return n_comps, harmony_record
+
+
+def _run_cluster_brisc(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
+    """:func:`_run_cluster` on brisc (cellgraph, decision 0027): kNN, Leiden on the shared-nearest-neighbour graph,
+    UMAP; the same return structure."""
+    g = cellgraph.graph(rep, n_neighbors, resolutions)
+    return {
+        "obsp": {"distances": g["distances"], "connectivities": g["connectivities"]},
+        "uns": {"neighbors": g["neighbors"], **{f"msp_leiden_r{r}": {"params": {"resolution": r, "method": "brisc"}} for r in resolutions}},
+        "leiden": {f"msp_leiden_r{r}": g["labels"][float(r)] for r in resolutions},
+        "umap": g["umap"],
+    }
 
 
 def _run_cluster(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
@@ -330,10 +358,10 @@ def _cluster(ad, resolutions, n_neighbors):
     ComputeEndpoint task. Returns the leiden keys in resolution order."""
     leiden_keys = [f"msp_leiden_r{r}" for r in resolutions]
     gpu = gpu_requested()
-    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap" + (" [gpu]" if gpu else ""))
+    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap" + (" [gpu]" if gpu else " [brisc]" if _brisc(ad) else ""))
     with resolve_endpoint() as ep:
         out = ep.submit(
-            _run_cluster_gpu if gpu else _run_cluster,
+            _run_cluster_gpu if gpu else _run_cluster_brisc if _brisc(ad) else _run_cluster,
             ad.obsm["X_pca_harmony"],
             n_neighbors,
             tuple(resolutions),
@@ -395,7 +423,7 @@ def _evidence(ad, res, leiden_keys, resolutions, outdir, figdir, top_n_de, defer
     log.info("== minor-sibling QC")
     msq_df = _minor_sibling_qc(ad, res, outdir)
 
-    log.info("== cell-level doublets (Scrublet, library thresholds) and decontX candidates")
+    log.info("== cell-level doublets (library thresholds) and decontX candidates")
     cell_outliers_df = _cell_level_outliers(ad, leiden_keys, resolutions, outdir, library_col)
     _osp_label_tables(ad, leiden_keys, resolutions, outdir, library_col)
 
@@ -496,7 +524,7 @@ def integrate_adata(
     max_iter_kmeans (4), epsilon_cluster (1e-3), epsilon_harmony (1e-2),
     alpha, batch_prop_cutoff. Recorded in uns["msp"]["harmony"].
     meta_extra: extra keys merged into uns["msp"] (zmip records its lineage).
-    library_col: the obs column naming each cell's OSP library (its Scrublet run); the doublet checks compare
+    library_col: the obs column naming each cell's OSP library (its doublet detection run); the doublet checks compare
     RNA within a cluster and library (#70). None compares within the cluster only."""
     ensure()
     _validate_inputs(ad, batch_col, resolutions, n_top_genes, n_pcs, n_neighbors, counts_layer)
@@ -508,7 +536,7 @@ def integrate_adata(
     log.info(f"== integrating: {ad.shape}, {n_samples} samples (batch={batch_col!r})")
 
     _preprocess(ad, batch_col, n_top_genes)
-    n_comps, harmony_record = _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs)
+    n_comps, harmony_record = _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer)
     leiden_keys = _cluster(ad, resolutions, n_neighbors)
     primary_key = leiden_keys[min(1, len(leiden_keys) - 1)]  # middle resolution
     res = _dissect(ad, leiden_keys, resolutions, outdir)

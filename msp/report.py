@@ -346,7 +346,7 @@ def _section_minor_sibling(outdir: str) -> str:
         "whole fragment recommend_removal (dark red bold below; a candidate for msp.inspect "
         "to verify, not an automatic removal). (1) upstream: &gt;50% of the sibling's cells "
         'already carry _qc_action="drop" from the per-sample annotation. (2) doublet: '
-        "&ge;20 cells, at least half above their library's Scrublet threshold, and no gene of "
+        "&ge;20 cells, at least half above their library's doublet threshold, and no gene of "
         "their own against the other fragments. (3) mitochondrial (&ge;5 cells): one-sided "
         "Mann-Whitney U against the sibling's own parent core, p&lt;0.05 and AUC &ge;0.7, median "
         "pct_counts_mt above 20%. No decontX or dissociation test (#70). "
@@ -398,7 +398,7 @@ def _section_leiden_qc(outdir: str, leiden_violin_figs: list[str]) -> str:
     parts = [
         '<p class="hint">Same cells as Per-cluster QC above, aggregated by the primary '
         "leiden clustering instead of standissect fragments. Includes the cell-level doublet "
-        "checks (#70): doublet_score above the library's Scrublet threshold with raised RNA; "
+        "checks (#70): doublet_score above the library's doublet threshold with raised RNA; "
         "an over-clustering cluster half above the threshold with no gene of its own; and a "
         "decontX candidate (cluster median + 3×MAD and above 0.5, the red bar on the decontX "
         "violins) with a high doublet_score for its cluster and raised RNA. recommend_removal "

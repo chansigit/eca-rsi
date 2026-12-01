@@ -191,8 +191,11 @@ def compute(inspected_ref, inclusion_ref, destination):
 
         data = an.read_h5ad(artifact(bundle, 'clustered.h5ad'), backed='r')
         ids = data.obs_names.copy()
-        scrublet = data.uns.get('scrublet') or {}  # the library's Scrublet run: its threshold for MSP's doublet checks (#70)
-        thresholds.update(dict.fromkeys(ids, library_threshold(scrublet.get('threshold'), scrublet.get('doublet_scores_sim'), SCRUBLET_MIN_SIM_ABOVE)))
+        # the library's doublet threshold for MSP's doublet checks (#70): cxds records its own (decision 0027);
+        # Scrublet's, also in OSP outputs from before 0.4.23, is judged by library_threshold
+        doublets, scrublet = data.uns.get('doublets') or {}, data.uns.get('scrublet') or {}
+        thresholds.update(dict.fromkeys(ids, float(doublets['threshold']) if doublets.get('method') == 'cxds' else
+                                        library_threshold(scrublet.get('threshold'), scrublet.get('doublet_scores_sim'), SCRUBLET_MIN_SIM_ABOVE)))
         from osp.api import ANNOTATION_OPS
 
         proposal = read(artifact(bundle, 'annotation_proposal.json')) if 'annotation_proposal.json' in bundle['files'] else {}

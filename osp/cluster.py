@@ -8,8 +8,10 @@ separate downstream step run after several OSP outputs exist; it does not
 belong in this module.
 
 Standard scRNA-seq clustering flow:
-  HVG(seurat) → scale → PCA(50) → neighbors → leiden (flavor="igraph",
-  n_iterations=2, adjustable resolution) → umap → rank_genes_groups
+  HVG(seurat) → PCA(50) of the scaled HVGs → neighbors → leiden (adjustable
+  resolution) → umap, on brisc through cellgraph from cellgraph.MIN_CELLS
+  cells on the CPU (decision 0027; Leiden on the shared-nearest-neighbour
+  graph), scanpy below it and RAPIDS on a GPU → rank_genes_groups
   (wilcoxon on the log-normalized X) → per-cluster top-N DE gene table → PAGA
   (cluster-cluster connectivity over the neighbors graph).
 
@@ -83,6 +85,8 @@ import scanpy as sc
 import scipy.sparse as sp
 from sklearn.decomposition import PCA
 
+import cellgraph
+
 from ._io import atomic_write_dataframe_csv, atomic_write_h5ad
 from .qc import assert_single_sample, cluster_order, decontx_top_genes, qc_one_sample
 import logging
@@ -97,18 +101,6 @@ TOO_FEW_SURVIVORS_REASON = "too_few_survivors"
 # default marker set — marker_genes defaults to None (marker plots skipped).
 # Callers with actual cell-type/marker context (an upstream pipeline) pass
 # their own dict; it doesn't belong in this generic module as a default.
-
-# z-scored and appended to the HVG z-scores as PCA input (see the
-# qc_pca_covariates parameter) — whichever of these columns exist are used;
-# missing ones (e.g. run_scrublet/run_decontx skipped) are ignored.
-DEFAULT_QC_PCA_COVARIATES = (
-    "doublet_score",
-    "total_counts",
-    "n_genes_by_counts",
-    "decontX_contamination",
-    "pct_counts_mt",
-    "dissociation_score",
-)
 
 _DEG_GROUP1 = "__osp_group1__"
 _DEG_GROUP2 = "__osp_group2__"
@@ -133,7 +125,6 @@ def cluster_and_deg(
     resolutions=(0.5, 1.0),
     primary_resolution=1.0,
     top_n_de=25,
-    qc_pca_covariates=DEFAULT_QC_PCA_COVARIATES,
     outdir=None,
     make_plots=True,
     figdir=None,
@@ -143,9 +134,11 @@ def cluster_and_deg(
     """Normalize→HVG→PCA→neighbors→Leiden→UMAP→DEG on an already-QC'ed
     single-sample adata.
 
-    ``compute_backend="rapids"`` runs PCA (including the same QC covariates),
-    neighbors and UMAP on one visible GPU. QC, HVG selection, Leiden, DEG,
-    plotting and output contracts remain shared with the CPU implementation.
+    On the CPU, from cellgraph.MIN_CELLS cells, PCA, neighbours, Leiden and UMAP run on brisc (decision 0027:
+    PCA of the scaled HVGs by IRLBA, Leiden on the shared-nearest-neighbour graph); smaller samples keep scanpy.
+    ``compute_backend="rapids"`` runs PCA, neighbors and UMAP on one visible GPU (Leiden on the CPU). QC, HVG
+    selection, DEG, plotting and output contracts are shared. QC metrics are no longer appended to the PCA input
+    (decision 0027).
 
     Single sample only; no batch integration (no Harmony).
 
@@ -174,14 +167,6 @@ def cluster_and_deg(
         set must come from the caller.
     sample_col : str
         Used to verify the adata holds one sample, see assert_single_sample.
-    qc_pca_covariates : tuple[str] or None
-        These obs columns (whichever exist) are z-scored and appended to the
-        HVG z-score matrix as joint PCA input — NOT standard practice
-        (standard PCA uses HVG expression only); added by request so the
-        PCA/neighbors/Leiden distance metric explicitly includes these QC
-        differences instead of reflecting them only indirectly through
-        expression. Pass None or () to disable and fall back to standard
-        HVG-only PCA.
 
     Returns
     -------
@@ -216,8 +201,6 @@ def cluster_and_deg(
         raise ValueError(
             "clustering size parameters must be positive integers; invalid: " + ", ".join(invalid_integer_parameters)
         )
-    if isinstance(qc_pca_covariates, str):
-        raise TypeError("qc_pca_covariates must be a sequence of obs column names, not a string")
 
     resolutions = tuple(resolutions)
     if not resolutions:
@@ -276,52 +259,38 @@ def cluster_and_deg(
     log.info("== HVG")
     sc.pp.highly_variable_genes(ad, n_top_genes=n_top_genes, flavor="seurat")
 
-    hvg = ad[:, ad.var.highly_variable].copy()
-    if hvg.n_vars < 2:
-        raise ValueError(f"HVG selection produced only {hvg.n_vars} gene(s); at least 2 are required")
-    sc.pp.scale(hvg, max_value=10)
-    X_hvg = hvg.X
-    n_features = X_hvg.shape[1]
-
-    qc_cov_cols = [c for c in (qc_pca_covariates or ()) if c in ad.obs]
-    if ad.uns.get("osp_decontx_degenerate") and "decontX_contamination" in qc_cov_cols:
-        # qc_one_sample flagged the DecontX fit as unrecoverable — a pinned
-        # 0/1 bimodal column would add a garbage axis to the PCA input
-        log.info("== decontX contamination flagged degenerate; dropping it from PCA covariates")
-        qc_cov_cols.remove("decontX_contamination")
-    if qc_cov_cols:
-        log.info(f"== adding z-scored QC covariates to PCA input: {qc_cov_cols}")
-        qc_mat = ad.obs[qc_cov_cols].to_numpy(dtype=float)
-        if not np.isfinite(qc_mat).all():
-            bad = [c for i, c in enumerate(qc_cov_cols) if not np.isfinite(qc_mat[:, i]).all()]
-            raise ValueError(f"QC PCA covariates contain NaN or infinite values: {bad}")
-        qc_std = qc_mat.std(axis=0, ddof=0)
-        qc_std[qc_std == 0] = 1  # constant column -> z-score 0 everywhere, avoid /0
-        qc_z = np.clip((qc_mat - qc_mat.mean(axis=0)) / qc_std, -10, 10)
-        X_pca_input = np.hstack([X_hvg, qc_z])
-        n_features += len(qc_cov_cols)
+    n_hvg = int(ad.var.highly_variable.sum())
+    if n_hvg < 2:
+        raise ValueError(f"HVG selection produced only {n_hvg} gene(s); at least 2 are required")
+    n_comps = min(n_pcs, n_hvg - 1, ad.n_obs - 1)
+    k = min(n_neighbors, ad.n_obs - 1)
+    if rsc is None and ad.n_obs >= cellgraph.MIN_CELLS:
+        log.info(f"== PCA / neighbors / leiden {leiden_keys} / umap (brisc)")
+        ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
+        cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
     else:
-        X_pca_input = X_hvg
-
-    n_comps = min(n_pcs, n_features - 1, ad.n_obs - 1)
-    # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
-    if rsc is None:
-        ad.obsm["X_pca"] = PCA(n_components=n_comps, svd_solver="arpack", random_state=0).fit_transform(X_pca_input).astype(np.float32)
-    else:
-        from anndata import AnnData
-        gpu_input = AnnData(cp.asarray(X_pca_input, dtype=cp.float32))
-        rsc.pp.pca(gpu_input, n_comps=n_comps, random_state=0)
-        values = gpu_input.obsm["X_pca"]
-        ad.obsm["X_pca"] = cp.asnumpy(values).astype(np.float32)
-        del gpu_input
-    del hvg
-
-    log.info("== neighbors (use_rep=X_pca)")
-    (rsc.pp if rsc else sc.pp).neighbors(ad, use_rep="X_pca", n_neighbors=min(n_neighbors, ad.n_obs - 1))
-
-    for res, key in zip(resolutions, leiden_keys, strict=True):
-        log.info(f"== leiden {key}")
-        sc.tl.leiden(ad, resolution=float(res), key_added=key, flavor="igraph", n_iterations=2)
+        hvg = ad[:, ad.var.highly_variable].copy()
+        sc.pp.scale(hvg, max_value=10)
+        # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
+        if rsc is None:
+            ad.obsm["X_pca"] = PCA(n_components=n_comps, svd_solver="arpack", random_state=0).fit_transform(hvg.X).astype(np.float32)
+        else:
+            from anndata import AnnData
+            gpu_input = AnnData(cp.asarray(hvg.X, dtype=cp.float32))
+            rsc.pp.pca(gpu_input, n_comps=n_comps, random_state=0)
+            ad.obsm["X_pca"] = cp.asnumpy(gpu_input.obsm["X_pca"]).astype(np.float32)
+            del gpu_input
+        del hvg
+        log.info("== neighbors (use_rep=X_pca)")
+        (rsc.pp if rsc else sc.pp).neighbors(ad, use_rep="X_pca", n_neighbors=k)
+        for res, key in zip(resolutions, leiden_keys, strict=True):
+            log.info(f"== leiden {key}")
+            sc.tl.leiden(ad, resolution=float(res), key_added=key, flavor="igraph", n_iterations=2)
+        log.info("== umap")
+        # umap-learn's spectral initialisation solves for n_components+1 = 3
+        # eigenvectors and crashes when the graph has <= 3 nodes (k >= N); a
+        # 3-cell survivor set is the smallest OSP accepts, so seed it randomly.
+        (rsc.tl if rsc else sc.tl).umap(ad, init_pos="random" if ad.n_obs <= 3 else "spectral")
 
     # A single leiden community is a legitimate outcome for a small/homogeneous
     # sample — DEG and PAGA compare clusters against each other, so with only
@@ -330,12 +299,6 @@ def cluster_and_deg(
     single_cluster = ad.obs[primary_key].nunique() < 2
     if single_cluster:
         log.info(f"== {primary_key!r} is a single cluster ({ad.n_obs} cells); skipping DEG/PAGA")
-
-    log.info("== umap")
-    # umap-learn's spectral initialisation solves for n_components+1 = 3
-    # eigenvectors and crashes when the graph has <= 3 nodes (k >= N); a
-    # 3-cell survivor set is the smallest OSP accepts, so seed it randomly.
-    (rsc.tl if rsc else sc.tl).umap(ad, init_pos="random" if ad.n_obs <= 3 else "spectral")
 
     de_columns = ["group", "names", "scores", "logfoldchanges", "pvals", "pvals_adj", "pct1", "pct2"]
     if single_cluster:

@@ -33,6 +33,8 @@ The dataset spec contains this block under `per_sample`. Standalone:
 }
 ```
 
+`scrublet` switches doublet detection on or off; `doublet_method` chooses it: `cxds` (the default, brisc) or `scrublet` (decision 0027). Either flags doublets only; MSP's doublet checks compare each cell's score with its library's threshold.
+
 Use a fresh output root. `batch_size` limits preparation per grant. `max_in_flight_samples` limits sample computation. An accepted compute receipt releases the slot before annotation starts.
 
 `max_prepared_samples` limits all unfinished sample children, including model waits. Its default is `max(32, 4 * max_in_flight_samples)`. `max_batch_bytes` limits the size of each prepared batch on disk.

@@ -84,12 +84,14 @@ its image lookup uses `qc_figures/` and `figures/` under the output directory.
 | `obs["leiden_r..."]` | Leiden labels for each requested resolution |
 | `obsm["X_pca"]`, `obsm["X_umap"]` | PCA and UMAP coordinates |
 
-OSP keeps the full gene matrix; HVG selection is used for PCA input.
-By default, available QC covariates are standardized and appended to the
-scaled HVG expression. Pass `qc_pca_covariates=None` or `()` to
-`cluster_and_deg` to disable this addition. A DecontX fit marked with
-`uns["osp_decontx_degenerate"]` retains its values for inspection, but its
-contamination column is excluded from PCA covariates.
+OSP keeps the full gene matrix; HVG selection is used for PCA input. QC
+metrics are not part of the PCA input (decision 0027). On the CPU, from
+`cellgraph.MIN_CELLS` (100) cells, PCA, neighbours, Leiden and UMAP run on
+brisc through the `cellgraph` package: PCA of the scaled HVGs by IRLBA, an
+approximate kNN, Leiden on the shared-nearest-neighbour graph (stored as
+`obsp["connectivities"]`, the kNN distances as `obsp["distances"]`) and brisc's
+UMAP. Smaller samples keep scanpy, and a GPU run keeps RAPIDS. A DecontX fit
+marked with `uns["osp_decontx_degenerate"]` retains its values for inspection.
 
 The historical summary value `decontx_z_source="leiden_fallback"` denotes
 OSP's normal explicit coarse-Leiden initialization. It does not mean an
@@ -99,11 +101,16 @@ labels are recorded as `decontx_z_source="user"`. The same summary carries
 and the annotation agent all see the degenerate flag without opening the
 H5AD.
 
-When Scrublet runs, the QC summary also carries `scrublet_threshold`
-(`None` if scanpy could not find one, in which case no cell is called a
-doublet), the `doublet_score` median, p90 and p99, and
-`pct_doublet_score_above_0.25`. Treat the score distribution, not
-`n_doublet`, as the primary doublet evidence.
+Doublet detection (`run_scrublet=True`) uses `doublet_method="cxds"` by
+default (brisc's co-expression score; a cell above the median score of
+doublets simulated from the sample is called) or `"scrublet"` (decision 0027).
+`uns["doublets"]` records the method, and for cxds its threshold; MSP compares
+each `doublet_score` with its library's threshold. The QC summary carries
+`doublet_method`, the threshold (`doublet_threshold` for cxds;
+`scrublet_threshold`, `None` if scanpy found none, for Scrublet) and the
+`doublet_score` median, p90 and p99; Scrublet adds
+`pct_doublet_score_above_0.25`. Treat the score distribution, not `n_doublet`,
+as the primary doublet evidence.
 
 Leiden resolutions are keyed as floats: `resolutions=(1,)` and
 `resolutions=(1.0,)` both produce `obs["leiden_r1.0"]` and

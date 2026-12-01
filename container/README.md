@@ -7,7 +7,7 @@ ECA-RSI runs from two Apptainer images. You install nothing on the host.
 | Control image | `rsi-control-<stamp>.sif` | ~250 MB | the control Python environment (`/opt/rsi-control`), Temporal server, sql-tool and ui-server with the PostgreSQL v12 schema (`/opt/rsi-services/temporal`), PostgreSQL 16 (`/opt/rsi-services/postgres`, RUNPATH relative), HQ (`/opt/rsi-bin/hq`), an eca-rsi snapshot (`/opt/eca-rsi`; `BUILD.json` names the commit) |
 | Compute image | `rsi-science-<stamp>.sif` | ~3.9 GB | the numerical stack, CPU and RAPIDS (`/opt/rsi-python`), `/opt/rsi-control`, HQ, the same eca-rsi snapshot, which carries the kernels (decision 0018) |
 
-The current pair is `rsi-control-20261001-3.sif` and `rsi-science-20261001-3.sif` in `$GROUP_HOME/chensj16/eca/images/`. Keep the `-2` pair as a rollback image until the next production batch runs on `-3`.
+The current pair is `rsi-control-20261201-1.sif` and `rsi-science-20261201-1.sif` in `$GROUP_HOME/chensj16/eca/images/` (brisc for `cellgraph`, decision 0027; HyperQueue v0.27.0). Keep the `20261028-1` pair as a rollback image until a production batch has run on the new one.
 
 The compute image runs the pool workers and Periscope. The control image runs all other services. One compute image serves every worker, with or without GPU support. Therefore, the worker pool uses a single runtime.
 

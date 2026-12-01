@@ -1,8 +1,11 @@
 #!/bin/bash
 # Update the two images in place of a full rebuild: start from the current pair, replace /opt/eca-rsi with a fresh
 # snapshot of the repository (ecarsi and, since decision 0018, the kernels and harness_bridge), take out the wheels
-# those packages were installed from, (optionally) swap third-party wheels, then pack by hand.
+# those packages were installed from, (optionally) swap or add third-party wheels, then pack by hand.
 # usage: FROM=20261001-2 STAMP=20261001-3 WHEELS=<dir of wheels to install> HQ_BIN=<hq binary> build-images-update.sh
+#   WHEELS: each wheel replaces its distribution where the image has it; a distribution the image lacks is added when
+#   a lock pins this very wheel (its sha256): the science lock into /opt/rsi-python, the control lock into
+#   /opt/rsi-control (2026-12: brisc, polars, polars-runtime-32, decision 0027)
 #   HQ_BIN: a HyperQueue binary for /opt/rsi-bin/hq in both images (server and workers must run one version)
 # Settings: ~/.config/ecarsi/deployment.env (the images' directory, DEV_WORKTREE, HOSTPY, BUILD_DIR).
 set -euo pipefail
@@ -20,7 +23,7 @@ WORK=$BUILD_DIR/images-$STAMP
 git -C "$REPO" diff --quiet && git -C "$REPO" diff --cached --quiet || { echo "eca-rsi checkout is dirty"; exit 2; }
 COMMIT=$(git -C "$REPO" rev-parse --short HEAD)
 mkdir -p "$WORK/replaced"; cd "$WORK"
-PACKAGES="ecarsi osp msp zmip standissect_lite harness_bridge genesets"   # decision 0018: one repository
+PACKAGES="ecarsi osp msp zmip standissect_lite harness_bridge genesets cellgraph"   # decision 0018: one repository
 git -C "$REPO" archive HEAD $PACKAGES container pyproject.toml README.md > eca-rsi.tar
 # A distribution's own files by its RECORD (a hand-installed one has only top_level.txt) and its dist-info, moved
 # aside; never "..", "bin" (shared console scripts) or hidden names. Prints each site it was in.
@@ -46,8 +49,8 @@ for name in control science; do
     for site in "sb-$name/opt/rsi-control" "sb-$name/opt/rsi-python"; do [ -d "$site" ] && take_out "$name" "$site" "$dist" >/dev/null; done
   done
   if [ -n "$WHEELS" ]; then
-    # A wheel replaces its distribution wherever this image has it; a distribution the image lacks is not added.
-    # Third-party only: the repository's own packages come with the snapshot (decision 0018).
+    # A wheel replaces its distribution wherever this image has it; one the image lacks is added where a lock pins
+    # it. Third-party only: the repository's own packages come with the snapshot (decision 0018).
     for whl in "$WHEELS"/*.whl; do
       dist=$(basename "$whl" | cut -d- -f1)   # e.g. openai_agents, msp_sc
       sites=()
@@ -55,7 +58,14 @@ for name in control science; do
         [ -d "$site" ] || continue
         [ -n "$(take_out "$name" "$site" "$dist")" ] && sites+=("$site")
       done
-      [ ${#sites[@]} -eq 0 ] && echo "$name: $dist is not in this image; $(basename "$whl") skipped"
+      if [ ${#sites[@]} -eq 0 ]; then
+        sum=$(sha256sum "$whl" | cut -d' ' -f1)
+        if [ -d "sb-$name/opt/rsi-python" ] && grep -q "sha256:$sum" "$REPO/container/science-requirements.lock"; then
+          sites=("sb-$name/opt/rsi-python")
+        elif grep -q "sha256:$sum" "$REPO/container/control-requirements.lock"; then sites=("sb-$name/opt/rsi-control")
+        else echo "$name: $dist is neither in this image nor pinned by its lock; $(basename "$whl") skipped"; fi
+        [ ${#sites[@]} -eq 0 ] || echo "$name: $dist added ($(basename "${sites[0]}"))"
+      fi
       for site in ${sites[@]+"${sites[@]}"}; do "$HP" -m pip install -q --no-deps --no-compile --target "$site" "$whl"; done
     done
   fi
@@ -82,12 +92,13 @@ print('$name', json.load(open('/opt/eca-rsi/BUILD.json'))['eca_rsi_commit'], v, 
 if dups: raise SystemExit('two versions of one distribution: a wheel did not replace the old one')
 import importlib
 # decision 0018: the repository's packages come from the snapshot, never from an installed copy
-for k in ('harness_bridge',) + (('osp', 'msp', 'zmip', 'standissect_lite') if '$name' == 'science' else ()):
+for k in ('harness_bridge',) + (('osp', 'msp', 'zmip', 'standissect_lite', 'cellgraph') if '$name' == 'science' else ()):
     if not importlib.import_module(k).__file__.startswith('/opt/eca-rsi/'): raise SystemExit(k + ' does not come from /opt/eca-rsi')
 if '$name' == 'science':  # every kernel name eca-rsi uses resolves (decision 0014)
     for k in ('osp', 'msp', 'zmip'):
         api = importlib.import_module(k + '.api'); [getattr(api, n) for n in api.__all__]
-    print('science: kernel api modules complete')"
+    print('science: kernel api modules complete')
+    import brisc; print('science: brisc', brisc.__version__)  # cellgraph's engine (decision 0027)"
 done
 sha256sum "$IMAGES/rsi-control-$STAMP.sif" "$IMAGES/rsi-science-$STAMP.sif"
 echo "$(date +%T) BUILD DONE"

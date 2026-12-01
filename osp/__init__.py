@@ -9,7 +9,6 @@ import importlib
 
 # public name: submodule
 _LAZY = {
-    "DEFAULT_QC_PCA_COVARIATES": ".cluster",
     "DOUBLET_SCORE_REFERENCE": ".qc",
     "QC_OVERLAY_COLS": ".cluster",
     "SPECIES_GENE_PATTERNS": ".qc",

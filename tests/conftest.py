@@ -10,6 +10,7 @@ os.environ["ECARSI_STRICT"] = "1"
 # GitHub CI (.github/workflows/tests.yml) sets ECA_TESTS=control and leaves them out; the Sherlock suite (ops/runsci.sh)
 # runs everything (#49). A new module that needs these packages goes here, or CI fails at its import.
 SCIENCE_ONLY = [
+    "cellgraph/test_cellgraph.py",
     "harness_bridge/test_deepseek_harness.py",
     "harness_bridge/test_mcp_server_lifecycle.py",
     "msp/test_annotation_batch_guard.py",

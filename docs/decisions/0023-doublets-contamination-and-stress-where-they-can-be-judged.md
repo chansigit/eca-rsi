@@ -25,6 +25,8 @@ since its Scrublet threshold was untrusted in every library.
   of the cells below it in its r1.0 cluster and library; in an over-clustering cluster (median size about 200,
   fixed seed) of 20 or more cells half above the threshold with no gene of its own; a decontX candidate with a
   doublet score above its cluster's 95th percentile and raised RNA.
+  Since 0027 the method is cxds by default (Scrublet on request); OSP records each library's threshold in
+  `uns['doublets']`, and these checks compare each score with it.
 - *decontX decides contamination only*, after the type agent, in cross-sample finalize: a candidate is removed
   when its share of UMIs on the soup genes foreign to its r1.0 cluster is above the cluster's 99.9th percentile
   with at least 3 such UMIs; clusters with fewer than 1,000 background cells, and the soup's dominant lineage, are

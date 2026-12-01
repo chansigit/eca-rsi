@@ -19,7 +19,7 @@ libraries or samples, return `merges`: one entry per experiment,
 `{"sample_id": a short name, "evidence": what shows it is one library, "members":
 [{"source": ..., "value": that source's experiment}]}`, with its sources in one analysis
 unit. Each source keeps its experiment column (ECA-PP's or yours); a merge only pools
-the pieces, so per-sample QC, Scrublet and decontX see the whole library. Do not merge
+the pieces, so per-sample QC, doublet detection and decontX see the whole library. Do not merge
 two libraries of one donor. The host rejects a merge whose members share cell IDs or
 name a value that is not an experiment of their source.
 

@@ -77,9 +77,11 @@ def validate_spec(spec, *, resume=False):
         raise ValueError('Prepared sample bound must be an integer at least as large as batch_size')
     cfg = spec["config"]
     required_config = {"scrublet", "decontx", "resolution", "tissue"}
-    if (not required_config <= set(cfg) or set(cfg) - required_config - {"compute_backend", "gpu_min_cells", "gpu_memory_mb"}
+    if (not required_config <= set(cfg) or set(cfg) - required_config - {"compute_backend", "gpu_min_cells", "gpu_memory_mb", "doublet_method"}
             or any(type(cfg[k]) is not bool for k in ("scrublet", "decontx"))):
         raise ValueError("Explicit Scrublet, DecontX, resolution and tissue settings are required")
+    if cfg.get("doublet_method", "cxds") not in {"cxds", "scrublet"}:  # `scrublet` switches doublet detection on (0027)
+        raise ValueError("doublet_method must be cxds or scrublet")
     if cfg.get("compute_backend", "cpu") not in {"cpu", "rapids", "auto"}:
         raise ValueError("compute_backend must be cpu, rapids or auto")
     if cfg.get("compute_backend", "cpu") != "cpu":

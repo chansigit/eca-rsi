@@ -234,8 +234,8 @@ def test_qc_summary_reports_scrublet_threshold_and_score_distribution(monkeypatc
         obs=pd.DataFrame({"sample": ["A"] * 5}),
         var=pd.DataFrame(index=["G1", "G2", "G3"]),
     )
-    _, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False, make_plots=False)
-    assert summary["scrublet_threshold"] == threshold
+    _, summary = qc_one_sample(data, doublet_method="scrublet", run_decontx=False, run_dissociation_score=False, make_plots=False)
+    assert summary["doublet_method"] == "scrublet" and summary["scrublet_threshold"] == threshold
     assert summary["n_doublet"] == (1 if threshold else 0)
     assert summary["doublets_called"] is bool(threshold) and summary["scrublet_sim_above_threshold"] is None
     assert summary["median_doublet_score"] == pytest.approx(0.3)
@@ -366,7 +366,7 @@ def test_qc_trusts_scrublet_threshold_only_when_enough_simulated_doublets_exceed
         obs=pd.DataFrame({"sample": ["A"] * 5}),
         var=pd.DataFrame(index=["G1", "G2", "G3"]),
     )
-    result, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False, make_plots=False)
+    result, summary = qc_one_sample(data, doublet_method="scrublet", run_decontx=False, run_dissociation_score=False, make_plots=False)
     assert summary["doublets_called"] is called
     assert summary["scrublet_sim_above_threshold"] == pytest.approx(sim_above)
     assert summary["n_doublet"] == (1 if called else 0)
@@ -409,11 +409,36 @@ def test_osp_flags_scrublet_doublets_and_keeps_them_for_cross_sample(monkeypatch
     monkeypatch.setattr("scanpy.pp.scrublet", _fake_scrublet(0.5, sim))
     monkeypatch.setattr(qc, "MIN_CELLS_FOR_SCRUBLET", 0)
     data = ad.AnnData(np.ones((5, 3)), obs=pd.DataFrame({"sample": ["A"] * 5}), var=pd.DataFrame(index=["G1", "G2", "G3"]))
-    result, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False, make_plots=False,
-                                    hard_min_genes=0, hard_min_counts=0)
+    result, summary = qc_one_sample(data, doublet_method="scrublet", run_decontx=False, run_dissociation_score=False,
+                                    make_plots=False, hard_min_genes=0, hard_min_counts=0)
     assert summary["doublets_called"] is True and summary["n_doublet"] == 1
     assert result.obs["qc_doublet"].sum() == 1 and not result.obs["low_quality"].any()
     assert set(result.obs["qc_reason"]) == {"pass"}
+
+
+def test_cxds_flags_doublets_above_its_threshold_and_records_it_for_cross_sample():
+    """Decision 0027: cxds (brisc) is the default; uns['doublets'] carries the threshold MSP compares each score
+    with, and qc_doublet is exactly the cells above it."""
+    rng = np.random.default_rng(0)
+    a, b = rng.poisson(0.2, (150, 80)), rng.poisson(0.2, (150, 80))
+    a[:, :40] += rng.poisson(3, (150, 40))
+    b[:, 40:] += rng.poisson(3, (150, 40))
+    doublets = a[:15] + b[:15]
+    X = np.vstack([a, b, doublets]).astype(float)
+    data = ad.AnnData(X, obs=pd.DataFrame({"sample": ["A"] * len(X)}), var=pd.DataFrame(index=[f"G{i}" for i in range(80)]))
+    result, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False, make_plots=False,
+                                    hard_min_genes=0, hard_min_counts=0)
+    record = result.uns["doublets"]
+    assert record["method"] == "cxds" and summary["doublet_method"] == "cxds"
+    called = result.obs["doublet_score"].to_numpy() > record["threshold"]
+    assert (result.obs["qc_doublet"].to_numpy() == called).all() and summary["n_doublet"] == called.sum()
+    assert called[-15:].mean() > called[:-15].mean(), "the planted doublets score higher"
+
+
+def test_qc_rejects_an_unknown_doublet_method():
+    data = ad.AnnData(np.ones((5, 3)), obs=pd.DataFrame({"sample": ["A"] * 5}), var=pd.DataFrame(index=["G1", "G2", "G3"]))
+    with pytest.raises(ValueError, match="doublet_method"):
+        qc_one_sample(data, doublet_method="solo", make_plots=False)
 
 
 def test_qc_overview_of_a_two_cell_sample_writes_null_for_what_two_cells_cannot_give(tmp_path):

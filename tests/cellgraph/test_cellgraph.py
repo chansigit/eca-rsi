@@ -1,0 +1,75 @@
+"""cellgraph (decision 0027): brisc's PCA, kNN, shared-neighbour Leiden, UMAP and cxds behind arrays in, arrays out."""
+import anndata as ad
+import numpy as np
+import pytest
+import scanpy as sc
+import scipy.sparse as sp
+
+import cellgraph
+
+
+def populations(n=120, genes=90, seed=0, signal=4):
+    """Three populations of n cells, each expressing its own third of the genes."""
+    rng = np.random.default_rng(seed)
+    blocks = []
+    for i in range(3):
+        x = rng.poisson(0.3, (n, genes))
+        x[:, i * genes // 3:(i + 1) * genes // 3] += rng.poisson(signal, (n, genes // 3))
+        blocks.append(x)
+    return sp.csr_matrix(np.vstack(blocks).astype(np.float32)), np.repeat([0, 1, 2], n)
+
+
+def run(counts):
+    pcs = cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 10)
+    return pcs, cellgraph.graph(pcs, 15, (0.5, 1.0))
+
+
+def test_leiden_finds_the_planted_populations():
+    counts, truth = populations()
+    pcs, g = run(counts)
+    assert pcs.shape == (360, 10) and pcs.dtype == np.float32
+    codes, cats = g["labels"][0.5]
+    assert len(cats) >= 3
+    for c in range(len(cats)):
+        assert np.bincount(truth[codes == c]).max() / (codes == c).sum() > 0.9, "each cluster is one population"
+    assert g["umap"].shape == (360, 2) and g["distances"].shape == g["connectivities"].shape == (360, 360)
+    assert (np.diff(g["distances"].indptr) == 15).all()
+
+
+def test_results_do_not_depend_on_the_number_of_threads(monkeypatch):
+    counts, _ = populations()
+    monkeypatch.setattr(cellgraph, "threads", lambda: 1)
+    one = run(counts)
+    monkeypatch.setattr(cellgraph, "threads", lambda: 2)
+    two = run(counts)
+    assert np.array_equal(one[0], two[0]) and np.array_equal(one[1]["umap"], two[1]["umap"])
+    assert all(np.array_equal(one[1]["labels"][r][0], two[1]["labels"][r][0]) for r in (0.5, 1.0))
+    assert (one[1]["connectivities"] != two[1]["connectivities"]).nnz == 0
+
+
+def test_the_stored_graph_serves_paga_and_a_restricted_leiden():
+    """What osp, msp and zmip run on the stored graph: PAGA between clusters and the subcluster tools' Leiden.
+    The populations overlap here, so clusters share edges (scanpy's PAGA fails on a graph without any)."""
+    counts, _ = populations(signal=1.0)
+    _, g = run(counts)
+    a = ad.AnnData(np.zeros((360, 1), dtype=np.float32))
+    cellgraph.store(a, g, {1.0: "leiden_r1.0"})
+    sc.tl.paga(a, groups="leiden_r1.0")
+    n = a.obs["leiden_r1.0"].nunique()
+    assert a.uns["paga"]["connectivities"].shape == (n, n)
+    first = a.obs["leiden_r1.0"].cat.categories[0]
+    sc.tl.leiden(a, restrict_to=("leiden_r1.0", [first]), resolution=2.0, key_added="sub", flavor="igraph", n_iterations=2)
+    assert a.obs["sub"].nunique() >= n
+
+
+def test_cxds_threshold_reproduces_its_calls():
+    counts, _ = populations()
+    doublets = counts[:20] + counts[120:140]
+    score, threshold = cellgraph.doublets(sp.vstack([counts, doublets]))
+    assert score.shape == (380,) and np.isfinite(threshold)
+    assert (score[360:] > threshold).mean() > (score[:360] > threshold).mean()
+
+
+def test_too_few_cells_are_refused():
+    with pytest.raises(ValueError, match="at least"):
+        cellgraph.graph(np.zeros((cellgraph.MIN_CELLS - 1, 5), dtype=np.float32), 15, (1.0,))

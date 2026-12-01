@@ -63,9 +63,22 @@ genes, usable HVGs, and `n_neighbors < n_obs`.
 ## Integration and matrices
 
 Integration resets `X` from counts, normalizes to 10,000 counts per cell,
-applies log1p, selects HVGs by batch, and runs scaled-HVG PCA, Harmony,
-neighbors, Leiden, and UMAP. All genes remain in the output. A single batch
-skips Harmony and uses PCA directly. The project requires `harmonypy>=2.0`
+applies log1p, selects HVGs by batch (scanpy, seurat flavour), and runs
+scaled-HVG PCA, Harmony, neighbors, Leiden, and UMAP. All genes remain in the
+output. A single batch skips Harmony and uses PCA directly.
+
+Since decision 0027 a CPU run of 100 cells or more computes PCA, Harmony,
+neighbours, Leiden and UMAP with brisc through the `cellgraph` package: IRLBA
+PCA, brisc's Harmony2, an approximate kNN (`obsp["distances"]`), Leiden on the
+shared-nearest-neighbour graph (`obsp["connectivities"]`, which PAGA, the
+restricted Leiden of `subcluster_once` and `overcluster` also read) and brisc's
+UMAP (min_dist 0.5). Every result is the same for any number of threads. A GPU
+run keeps RAPIDS and a smaller one scanpy and harmonypy, below.
+On Lymph_Node of tabula-sapiens-clean (122,695 cells, 4 threads) PCA,
+neighbours, three Leiden resolutions and UMAP took 44 s instead of 164 s; the
+Leiden clusters differ (ARI 0.61 against the scanpy run at resolution 1.0).
+
+The scanpy path requires `harmonypy>=2.0`
 (the C++ rewrite: numpy-only, no torch, no device selection) and passes
 `random_state=0` plus `ncores` equal to the CPUs the process may use;
 repeatable CLI `--harmony KEY=VALUE` options pass further overrides.
@@ -91,6 +104,7 @@ clusters agree with those labels at ARI 0.51 vs 0.53. Running 2.0.0 with
 | `var["highly_variable"]` | Genes selected for PCA. |
 | `obsm["X_pca"]`, `obsm["X_pca_harmony"]` | Original and corrected PCA coordinates. |
 | `obsm["X_umap"]` | UMAP coordinates from the integrated neighbor graph. |
+| `obsp["distances"]`, `obsp["connectivities"]`, `uns["neighbors"]` | The kNN and the graph Leiden ran on (brisc: shared-nearest-neighbour Jaccard; scanpy: UMAP connectivities). |
 | `obs["msp_leiden_r..."]` | Clusters at each requested resolution; CLI defaults are 0.3, 1.0, and 2.0. |
 | `obs["standissect_product"]` | Fragment labels used in geometry and QC evidence. |
 | `uns["msp"]` | Input paths, species, batch column, dimensions, and integration settings. |

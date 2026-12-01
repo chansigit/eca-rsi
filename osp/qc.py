@@ -56,6 +56,7 @@ import scipy.sparse as sp
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+import cellgraph
 from genesets import is_mito, is_stress
 
 from ._io import atomic_write_dataframe_csv, atomic_write_json
@@ -167,21 +168,28 @@ def _scrublet_call(ad):
 
 
 def _doublet_summary(ad):
-    """Scrublet threshold plus doublet_score quantiles for the QC summary.
+    """The doublet method and threshold plus doublet_score quantiles for the QC summary.
 
     ``scrublet_threshold`` is ``None`` when scanpy could not find a threshold
     (every predicted_doublet is then False regardless of the scores).
     """
     scores = ad.obs["doublet_score"].to_numpy(dtype=float)
-    threshold = ad.uns.get("scrublet", {}).get("threshold")
-    called, sim_above = _scrublet_call(ad)
-    return {
-        "scrublet_threshold": None if threshold is None else float(threshold),
-        "scrublet_sim_above_threshold": sim_above,
-        "doublets_called": called,
+    record = ad.uns.get("doublets", {})
+    quantiles = {
         "median_doublet_score": float(np.median(scores)),
         "p90_doublet_score": float(np.quantile(scores, 0.9)),
         "p99_doublet_score": float(np.quantile(scores, 0.99)),
+    }
+    if record.get("method") == "cxds":
+        return {"doublet_method": "cxds", "doublet_threshold": float(record["threshold"]), "doublets_called": True, **quantiles}
+    threshold = ad.uns.get("scrublet", {}).get("threshold")
+    called, sim_above = _scrublet_call(ad)
+    return {
+        "doublet_method": "scrublet",
+        "scrublet_threshold": None if threshold is None else float(threshold),
+        "scrublet_sim_above_threshold": sim_above,
+        "doublets_called": called,
+        **quantiles,
         f"pct_doublet_score_above_{DOUBLET_SCORE_REFERENCE:g}": float(100 * (scores > DOUBLET_SCORE_REFERENCE).mean()),
     }
 
@@ -323,12 +331,19 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     sc.pp.normalize_total(tmp, target_sum=1e4)
     sc.pp.log1p(tmp)
     sc.pp.highly_variable_genes(tmp, n_top_genes=n_top_genes, flavor="seurat")
-    if tmp.var["highly_variable"].sum() >= 2:
-        tmp = tmp[:, tmp.var["highly_variable"]].copy()
-    sc.pp.pca(tmp, n_comps=min(n_pcs, tmp.n_vars - 1, tmp.n_obs - 1), random_state=0)
-    sc.pp.neighbors(tmp, n_neighbors=min(15, tmp.n_obs - 1), random_state=0)
-    sc.tl.leiden(tmp, resolution=resolution, key_added="z", flavor="igraph", n_iterations=2)
-    z = tmp.obs["z"].cat.codes.to_numpy()
+    if ad.n_obs >= cellgraph.MIN_CELLS:
+        # brisc (decision 0027): PCA of the HVGs, kNN, shared-neighbour graph, Leiden
+        hvg = tmp.var["highly_variable"].to_numpy()
+        hvg = hvg if hvg.sum() >= 2 else np.ones(ad.n_vars, dtype=bool)
+        pcs = cellgraph.pca(ad.X, hvg, min(n_pcs, int(hvg.sum()) - 1, ad.n_obs - 1))
+        z = cellgraph.graph(pcs, 15, (resolution,), umap=False)["labels"][float(resolution)][0]
+    else:
+        if tmp.var["highly_variable"].sum() >= 2:
+            tmp = tmp[:, tmp.var["highly_variable"]].copy()
+        sc.pp.pca(tmp, n_comps=min(n_pcs, tmp.n_vars - 1, tmp.n_obs - 1), random_state=0)
+        sc.pp.neighbors(tmp, n_neighbors=min(15, tmp.n_obs - 1), random_state=0)
+        sc.tl.leiden(tmp, resolution=resolution, key_added="z", flavor="igraph", n_iterations=2)
+        z = tmp.obs["z"].cat.codes.to_numpy()
     if len(np.unique(z)) < 2:
         raise ValueError(
             "the coarse Leiden clustering for DecontX found a single cluster, so the "
@@ -364,10 +379,11 @@ def assert_single_sample(adata, sample_col="sample"):
         raise ValueError(f"expected a single sample, got {len(unique)}: {unique}")
 
 
-# scrublet simulates a doublet distribution from the sample itself; below
+# scrublet and cxds simulate a doublet distribution from the sample itself; below
 # this many cells that distribution is not statistically meaningful (plate
 # wells this small have been observed to have scrublet flag every cell)
 MIN_CELLS_FOR_SCRUBLET = 100
+DOUBLET_METHODS = ("cxds", "scrublet")  # decision 0027: cxds by default, Scrublet on request
 
 
 def qc_one_sample(
@@ -385,6 +401,7 @@ def qc_one_sample(
     hard_min_counts=400,
     hard_max_mt_pct=40.0,
     run_scrublet=True,
+    doublet_method="cxds",
     run_decontx=True,
     decontx_kwargs=None,
     run_dissociation_score=True,
@@ -411,9 +428,12 @@ def qc_one_sample(
       3. pct_counts_mt above median + mt_nmads*MAD and above mt_soft_pct
          (the bar is max of the two; with no mitochondrial genes nothing fires
          and summary["n_mito_genes"] is 0)
-      4. Not a removal (#70): with run_scrublet=True, Scrublet doublet detection
-         sets obs["qc_doublet"] and keeps the cell; MSP decides doublets (run within the
-         single sample; no batch_key needed). Its predicted_doublet call rests
+      4. Not a removal (#70): with run_scrublet=True, doublet detection sets
+         obs["doublet_score"] and obs["qc_doublet"] and keeps the cell; MSP decides
+         doublets against uns["doublets"]["threshold"] (decision 0027). doublet_method
+         "cxds" (default; brisc, cellgraph.doublets) calls a cell above the median score
+         of doublets simulated from the sample. "scrublet" runs within the
+         single sample; no batch_key needed. Its predicted_doublet call rests
          on an automatic threshold that is unreliable when the simulated score
          histogram is not bimodal, so the summary also records the threshold
          (``scrublet_threshold``, ``None`` when scanpy found none) and the
@@ -480,6 +500,8 @@ def qc_one_sample(
     ]
     if invalid_parameters:
         raise ValueError("QC thresholds must be finite non-negative numbers; invalid: " + ", ".join(invalid_parameters))
+    if doublet_method not in DOUBLET_METHODS:
+        raise ValueError(f"doublet_method must be one of {DOUBLET_METHODS}, got {doublet_method!r}")
 
     if species is not None:
         if species not in SPECIES_GENE_PATTERNS:
@@ -586,15 +608,21 @@ def qc_one_sample(
     )
 
     if run_scrublet and ad.n_obs < MIN_CELLS_FOR_SCRUBLET:
-        log.info(f"== skipping scrublet: {ad.n_obs} cell(s) < {MIN_CELLS_FOR_SCRUBLET}")
+        log.info(f"== skipping doublet detection: {ad.n_obs} cell(s) < {MIN_CELLS_FOR_SCRUBLET}")
         run_scrublet = False
-    if run_scrublet:
+    if run_scrublet and doublet_method == "cxds":
+        score, threshold = cellgraph.doublets(ad.X)
+        ad.obs["doublet_score"] = score
+        ad.uns["doublets"] = {"method": "cxds", "threshold": threshold}
+        doublet_flag = score > threshold
+    elif run_scrublet:
         n_prin_comps = min(30, ad.n_obs - 1, ad.n_vars - 1)
         # Exact kNN (sklearn) instead of pynndescent: the approximate index
         # cost 131 of scrublet's 169 s on a 19k-cell sample, 55 s of it numba
         # JIT that every OSP subprocess repeats, and exact neighbours are the
         # better estimate anyway (scores may differ marginally from approx).
         sc.pp.scrublet(ad, n_prin_comps=max(1, n_prin_comps), use_approx_neighbors=False)
+        ad.uns["doublets"] = {"method": "scrublet"}  # its threshold: uns["scrublet"], judged by msp.library_threshold
         called, sim_above = _scrublet_call(ad)
         if called:
             doublet_flag = ad.obs["predicted_doublet"].astype(bool).values

@@ -114,7 +114,7 @@ def _minor_sibling_qc(ad, res, outdir):
       - upstream drop: >50% of its cells already carry _qc_action=="drop" from the
         per-sample annotation (computed even when the sibling is too small to test);
       - doublet: the doublet-cluster criterion of msp.integrate.doublets — at least
-        20 cells, at least half above their library's Scrublet threshold, and no gene
+        20 cells, at least half above their library's doublet threshold, and no gene
         of its own against the other standissect products;
       - mt: one-sided Mann-Whitney U against its OWN parent core (the largest UMAP
         piece of the same parent), p < 0.05 and AUC >= MIN_AUC, and its median above

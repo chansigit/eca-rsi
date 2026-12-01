@@ -354,7 +354,7 @@ def guard_small_type_removals(proposal, type_clusters, sizes):
 # and other name nothing a check could support.
 REMOVAL_CHECK_POLICY = 'removal_check_v1'
 LOW_QUALITY_TESTS = (('n_genes_by_counts', -1), ('total_counts', -1), ('pct_counts_mt', 1))
-DOUBLET_SHARE = 0.5  # msp's doublet cluster: half of its cells above their library's Scrublet threshold
+DOUBLET_SHARE = 0.5  # msp's doublet cluster: half of its cells above their library's doublet threshold
 OWN_MARKER_SHARE = 0.5  # a doublet keeps half of its lineage's own-marker positivity (zoom-in's reassign rule)
 VERDICT_REASONS = {'artifact-doublet': 'doublet', 'artifact-lowquality': 'low-quality', 'artifact-ambient': 'ambient'}
 # A cell rule drops only on these QC metrics, on the bad side (+1: above the line, -1: below it), and only beyond the
@@ -381,7 +381,7 @@ def removal_evidence(reason, obs, target, rest, counts, labels, foreign=None):
     nothing removes; the target's own genes are counted against the groups of `labels` (own_genes). foreign
     (zoom-in only): (the lineage's foreign-score columns, the target's own-marker positivity, the lineage's).
     low-quality: clearly fewer genes or counts, or a clearly higher mitochondrial fraction, and no gene of its own.
-    doublet: half or more of the cells above their library's Scrublet threshold and no gene of its own (msp's
+    doublet: half or more of the cells above their library's doublet threshold and no gene of its own (msp's
     doublet cluster); or, in a lineage, another lineage's markers clearly higher while the cells keep half of
     the lineage's own-marker positivity (the doublet of zoom-in's reassign rule). Anything else: unsupported."""
     from msp.api import doublet_above
@@ -393,7 +393,7 @@ def removal_evidence(reason, obs, target, rest, counts, labels, foreign=None):
         hits = [clearly(obs, target, rest, column, sign) for column, sign in LOW_QUALITY_TESTS]
         return any(ok for ok, _ in hits) and n_own == 0, '; '.join([note for _, note in hits] + [own])
     share = float(doublet_above(obs.loc[target]).mean())
-    notes = [f'{share:.0%} above their library Scrublet threshold', own]
+    notes = [f'{share:.0%} above their library doublet threshold', own]
     if share >= DOUBLET_SHARE and n_own == 0:
         return True, '; '.join(notes)
     if foreign:

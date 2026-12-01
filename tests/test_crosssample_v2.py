@@ -155,7 +155,10 @@ def test_compute_comparisons_and_sql_handoff(tmp_path):
             'n_genes_by_counts':(counts>0).sum(axis=1).astype(float),'total_counts':counts.sum(axis=1),
             'doublet_score':[.05]*75},index=[name+str(i) for i in range(75)]))
         data.layers['counts'] = counts.copy()
-        # a's Scrublet threshold is trusted (40% of simulated doublets above it), b's is not (#70)
+        # a ran cxds, which records its threshold (decision 0027); b is an OSP output from before 0.4.23 with only
+        # Scrublet's record, whose threshold is not trusted (20% of simulated doublets above it; #70)
+        if name == 'a':
+            data.uns['doublets'] = {'method': 'cxds', 'threshold': 7.5}
         sim = np.r_[np.full(40, .8), np.linspace(0, .3, 60)] if name == 'a' else np.linspace(0, .4, 100)
         data.uns['scrublet'] = {'threshold': .5, 'doublet_scores_sim': sim}
         data.write_h5ad(folder / 'clustered.h5ad')
@@ -174,7 +177,7 @@ def test_compute_comparisons_and_sql_handoff(tmp_path):
     computed.mkdir()
     compute(inspected_ref, inclusion, computed)
     thresholds = an.read_h5ad(computed / 'integrated.h5ad', backed='r').obs.groupby('sample_id', observed=True)['osp_doublet_threshold'].unique()
-    assert thresholds['a'].tolist() == [.5] and thresholds['b'].tolist() == pytest.approx([np.quantile(np.linspace(0, .4, 100), .75)])
+    assert thresholds['a'].tolist() == [7.5] and thresholds['b'].tolist() == pytest.approx([np.quantile(np.linspace(0, .4, 100), .75)])
     assert {'doublet_cell', 'doublet_cluster', 'doublet_decontx'} <= set(pd.read_csv(computed / 'cell_outliers.csv').columns)
     prepared = reference(computed / 'prepared.json')
     bundle = verified(prepared)

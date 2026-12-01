@@ -32,3 +32,4 @@ decision that is replaced keeps its page and says so at the top.
 | [0024](0024-zoom-in-stress-rule.md) | Zoom-in removes stress by its own rule; the agent may only keep |
 | [0025](0025-removals-need-a-code-check.md) | An agent's removal stands only when a code check supports its reason |
 | [0026](0026-osp-agent-only-flags.md) | OSP removes cells only by its QC rules; its agent only flags |
+| [0027](0027-brisc-for-embedding-graph-and-doublets.md) | The kernels compute their embedding, graph, clusters and doublet scores with brisc |
