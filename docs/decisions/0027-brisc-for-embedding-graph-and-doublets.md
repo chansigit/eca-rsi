@@ -35,4 +35,4 @@ read it unchanged) and `doublets` (cxds). Every result is the same for any numbe
 
 **Consequences.** Released runs are not redone; a new run (OSP included) uses the new methods, and a restart from
 cross-sample reuses the old OSP results with the new integration. brisc, polars and polars-runtime-32 join the
-science lock; `build-images-update.sh` adds a lock-pinned package the images lack (images 20261201-1).
+science lock; `build-images-update.sh` adds a lock-pinned package the images lack (images 20261130-1).

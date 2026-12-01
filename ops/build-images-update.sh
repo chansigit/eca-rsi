@@ -5,7 +5,7 @@
 # usage: FROM=20261001-2 STAMP=20261001-3 WHEELS=<dir of wheels to install> HQ_BIN=<hq binary> build-images-update.sh
 #   WHEELS: each wheel replaces its distribution where the image has it; a distribution the image lacks is added when
 #   a lock pins this very wheel (its sha256): the science lock into /opt/rsi-python, the control lock into
-#   /opt/rsi-control (2026-12: brisc, polars, polars-runtime-32, decision 0027)
+#   /opt/rsi-control (2026-11-30: brisc, polars, polars-runtime-32, decision 0027)
 #   HQ_BIN: a HyperQueue binary for /opt/rsi-bin/hq in both images (server and workers must run one version)
 # Settings: ~/.config/ecarsi/deployment.env (the images' directory, DEV_WORKTREE, HOSTPY, BUILD_DIR).
 set -euo pipefail
