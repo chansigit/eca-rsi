@@ -13,7 +13,7 @@
 - **Doublet detection is cxds by default**, Scrublet on request (`per_sample.config.doublet_method`). OSP records
   `uns['doublets']` with the method and, for cxds, the threshold its calls use; cross-sample compares each score with
   its library's threshold as before (0023, 0025). Agent-facing texts no longer name Scrublet.
-- Images 20261130-1 add brisc, polars and polars-runtime-32 (science lock); `build-images-update.sh` now adds a
+- Images 20261130-2 add brisc, polars and polars-runtime-32 (science lock); `build-images-update.sh` now adds a
   package the images lack when a lock pins that wheel.
 
 ## 0.4.22 — 2026-11-06

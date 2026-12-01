@@ -66,7 +66,10 @@ for name in control science; do
         else echo "$name: $dist is neither in this image nor pinned by its lock; $(basename "$whl") skipped"; fi
         [ ${#sites[@]} -eq 0 ] || echo "$name: $dist added ($(basename "${sites[0]}"))"
       fi
-      for site in ${sites[@]+"${sites[@]}"}; do "$HP" -m pip install -q --no-deps --no-compile --target "$site" "$whl"; done
+      # the host's pip installs for the images' platform (glibc 2.36, CPython 3.12), not for the host's (CentOS 7)
+      for site in ${sites[@]+"${sites[@]}"}; do "$HP" -m pip install -q --no-deps --no-compile --only-binary=:all: \
+        --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 \
+        --target "$site" "$whl"; done
     done
   fi
   if [ -n "$HQ_BIN" ]; then mv "sb-$name/opt/rsi-bin/hq" "replaced/$name-hq"; install -m 755 "$HQ_BIN" "sb-$name/opt/rsi-bin/hq"; fi
