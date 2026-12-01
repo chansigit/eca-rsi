@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.23 — 2026-12-01
+
+- **PCA, Harmony, neighbours, Leiden, UMAP and doublet scores on brisc** (decision 0027). A new package `cellgraph`
+  wraps brisc 0.2.6 for OSP (coarse and main clustering), MSP's integration and the PAGA graph of the DEG plan, and
+  so zoom-in; CPU runs of 100 cells or more use it, smaller ones scanpy, GPU runs RAPIDS. Leiden now runs on the
+  shared-nearest-neighbour graph, which is stored as `obsp['connectivities']` with the kNN distances, so PAGA, the
+  subcluster tools and the over-clustering read it as before. Results are the same for any number of threads. On
+  tabula-sapiens-clean Lymph_Node (122,695 cells, 4 threads) these steps took 44 s instead of 164 s; clusters
+  differ (ARI 0.61 against scanpy at resolution 1.0). HVG selection stays scanpy's.
+- **OSP no longer appends QC metrics to its PCA input.**
+- **Doublet detection is cxds by default**, Scrublet on request (`per_sample.config.doublet_method`). OSP records
+  `uns['doublets']` with the method and, for cxds, the threshold its calls use; cross-sample compares each score with
+  its library's threshold as before (0023, 0025). Agent-facing texts no longer name Scrublet.
+- Images 20261201-1 add brisc, polars and polars-runtime-32 (science lock); `build-images-update.sh` now adds a
+  package the images lack when a lock pins that wheel.
+
 ## 0.4.22 — 2026-11-06
 
 The cross-sample (MSP) review with the owner, #73; decision 0025 amended.

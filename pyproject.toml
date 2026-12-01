@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecarsi"
-version = "0.4.22"
+version = "0.4.23"
 description = "eca-rsi: organize → persample (osp) → self-driving rounds of crosssample (msp) + zoomin (zmip), ledger, landing pages and serving; the kernels and the agent harness live in this repository (decision 0018)"
 readme = "README.md"
 license = "MIT"
@@ -41,7 +41,7 @@ coordinator = ["temporalio==1.32.0", "openai-agents==0.22.3", "jsonschema>=4,<5"
 
 [tool.setuptools]
 packages = ["ecarsi", "ecarsi.warm_pool", "ecarsi.agent", "ecarsi.control", "ecarsi.stages", "ecarsi.ui",
-            "osp", "osp._decontx", "msp", "msp.integrate", "zmip", "standissect_lite", "harness_bridge", "genesets"]
+            "osp", "osp._decontx", "msp", "msp.integrate", "zmip", "standissect_lite", "harness_bridge", "genesets", "cellgraph"]
 
 [tool.setuptools.package-data]
 ecarsi = ["prompts/*.md", "*.html"]
