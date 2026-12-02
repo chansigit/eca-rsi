@@ -60,13 +60,22 @@ twice the fragments on brisc's, also at lower resolutions).
   from main at f7b9812 (0.2.7.dev6), the build eca-pp's probe uses.
 - `graph` takes each cell's neighbours from brisc's search and builds scanpy's UMAP-weighted graph on them
   (`sc.pp.neighbors` with those neighbours); Leiden runs on it as before (igraph, 2 iterations); the UMAP layout is
-  brisc's on the same neighbours. On that lineage: 10 clusters at resolution 1.0, 50 fragments, 24 s instead of 79 s,
-  ARI 0.79 against scanpy, while scanpy against itself with another seed gives 0.76-0.92.
+  brisc's on the same neighbours. On that lineage and the same PCA: 10 clusters at resolution 1.0 and 50 fragments
+  (scanpy 10 and 64), ARI 0.79 against scanpy, while scanpy against itself with another seed gives 0.76-0.92.
+- Measured on 4 CPUs once brisc kept to the task's CPUs (`fair_bench.txt`, `seed_noise.txt`, `where_differ.txt`;
+  pbmc68k and Lung, cross-sample and a zoom-in lineage, 17,756-67,573 cells): PCA 1.4-4.2 s instead of 4.1-25.6 s,
+  Harmony 0.5-3.2 s instead of 3.4-13.1 s, neighbours, graph, two Leiden resolutions and UMAP 6.6-29 s instead of
+  11-85 s, with about as many clusters and fragments. Clusters at resolution 1.0 agree with 0.4.22's at ARI
+  0.64-0.90, 0.4.22's with themselves at another seed 0.61-0.92; on pbmc68k (0.69, against 0.81-0.92) the difference
+  lies inside the T cells, 80 % of the cells (outside them 0.999).
 - Doublet detection is Scrublet by default again, cxds on request. `cellgraph.scrublet` is scanpy's Scrublet with
   its two slow steps on brisc: the PCA (fitted to the observed cells, the simulated doublets projected onto its
   axes, recovered from the PCs) and the neighbour search (approximate, Scrublet's own default; a point's score
   counts its k_adj - 1 nearest other points over k_adj, as scanpy's). On a 20,000-cell sample with 2 threads the
   exact search took 10.5 s and the PCA 6.3 s of Scrublet's 26.5 s. On the 8 libraries of pbmc68k and 4 of
-  Lymph_Node the scores correlate 0.996-1.000 with scanpy's, thresholds and calls are nearly the same, and it takes
-  1-4.5 s instead of 4.4-17 s (`runs/scrublet-speed-20261201/validate2.txt`).
+  Lymph_Node the scores correlate 0.996-1.000 with scanpy's, thresholds and calls are nearly the same, and on 2 CPUs
+  it takes 1.6-6.4 s instead of 4.6-17.9 s per library (`runs/scrublet-speed-20261201/validate3.txt`). On 20,000
+  Lymph_Node cells: 9 s instead of 28 s, the same 6 cells above the library threshold; brisc's search finds 99.6 % of
+  a point's 212 exact neighbours on average (5th percentile 99.1 %), and the count of simulated doublets among them
+  differs by more than 5 for 0.8 % of the points (`recall.txt`).
 - Harmony stays brisc's.

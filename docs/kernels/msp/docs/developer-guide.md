@@ -75,10 +75,10 @@ neighbours (`obsp["connectivities"]`, which Leiden, PAGA, the restricted Leiden
 of `subcluster_once` and `overcluster` read) and brisc's UMAP layout
 (min_dist 0.5). Every result is the same for any number of threads. A GPU
 run keeps RAPIDS and a smaller one scanpy and harmonypy, below.
-On a T-cell lineage of pbmc68k (57,592 cells, 4 threads) neighbours, graph,
-two Leiden resolutions and UMAP took 24 s instead of 79 s, with 10 clusters at
-resolution 1.0 as before (ARI 0.79 against scanpy; scanpy against itself with
-another seed: 0.76-0.92).
+On a T-cell lineage of pbmc68k (57,592 cells, 4 CPUs) the PCA took 1.6 s
+instead of 26 s, and neighbours, graph, two Leiden resolutions and UMAP 23 s
+instead of 38 s; 9 clusters at resolution 1.0 instead of 11 (ARI 0.90 against
+0.4.22; 0.4.22 against itself with another seed: 0.76-0.92).
 
 The scanpy path requires `harmonypy>=2.0`
 (the C++ rewrite: numpy-only, no torch, no device selection) and passes

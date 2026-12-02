@@ -18,16 +18,30 @@ import scipy.sparse as sp
 # cluster of its own and stopped); callers keep their scanpy path, as they do on a GPU worker.
 MIN_CELLS = 100
 SCALE_MAX = 10.0  # sc.pp.scale(max_value=10): each gene's z-scores are clipped here before the PCA
+# The CPUs this task may use: the pool pins each task to its own (warm_pool --pin). Read before brisc is imported, whose
+# __init__ widens the affinity to every CPU of the job (os.sched_setaffinity(0, range(os.cpu_count()))); _brisc() puts
+# it back, so brisc and everything after it in the process keep to the task's CPUs.
+_AFFINITY = os.sched_getaffinity(0)
 
 
 def threads() -> int:
-    """The CPUs this process may use (its affinity mask, not the node's core count)."""
-    return max(1, len(os.sched_getaffinity(0)))
+    """The CPUs this process may use (its affinity mask when cellgraph was imported, not the node's core count)."""
+    return max(1, len(_AFFINITY))
+
+
+def _brisc():
+    """brisc's SingleCell, with the task's CPU affinity restored after brisc's import widened it."""
+    from brisc import SingleCell
+
+    if os.sched_getaffinity(0) != _AFFINITY:
+        os.sched_setaffinity(0, _AFFINITY)
+    return SingleCell
 
 
 def _cells(n_obs, X=None, var=None, obs=None, obsm=None):
     import polars as pl
-    from brisc import SingleCell
+
+    SingleCell = _brisc()
 
     X = sp.csr_array((n_obs, 1), dtype=np.float32) if X is None else sp.csr_array(X, dtype=np.float32)
     var = pl.DataFrame({"_gene": np.arange(X.shape[1]).astype(str), **(var or {})})
@@ -65,10 +79,10 @@ def pca(counts, hvg, n_comps) -> np.ndarray:
     gene of `hvg` scaled to zero mean and unit variance and clipped at SCALE_MAX, then IRLBA. float32, cells x n_comps;
     the PCA of sc.pp.normalize_total, log1p, scale(max_value=10) and PCA."""
     X = sp.csr_matrix(counts, dtype=np.float32)
-    size = np.asarray(X.sum(axis=1)).ravel()
-    X = sp.diags(np.divide(1e4, size, out=np.zeros_like(size), where=size > 0)) @ X
+    size = np.asarray(X.sum(axis=1)).ravel()  # over all genes; only the HVG columns are normalised and kept
+    X = sp.diags(np.divide(1e4, size, out=np.zeros_like(size), where=size > 0)) @ X[:, np.asarray(hvg, dtype=bool)]
     X.data = np.log1p(X.data)
-    return _pcs(_clipped_scaled(X[:, np.asarray(hvg, dtype=bool)]), n_comps)
+    return _pcs(_clipped_scaled(X), n_comps)
 
 
 def harmony(rep, batch) -> np.ndarray:

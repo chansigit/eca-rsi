@@ -7,15 +7,28 @@ Decision 0027 amended after the 0.4.23 release test (pbmc68k from scratch kept 5
   cells and 32 % of dendritic cells above its threshold (B cells 0.2 %), and MSP's doublet checks removed 63 % of
   the NK cells. Scrublet now runs its PCA and its neighbour search on brisc (`cellgraph.scrublet`): on the 8
   libraries of pbmc68k and 4 of Lymph_Node its scores correlate 0.996-1.000 with scanpy's, its thresholds and calls
-  are nearly the same (Lymph_Node: 33 cells called by both, 1 more by the new one), and it takes 1-4.5 s instead of
-  4.4-17 s (2 threads).
+  are nearly the same (Lymph_Node: 33 cells called by both, 1 more by the new one), and on 2 CPUs it takes 1.6-6.4 s
+  instead of 4.6-17.9 s per library, 9 s instead of 28 s on 20,000 cells, where brisc's approximate search finds
+  99.6 % of the 212 exact neighbours of a point on average.
 - **The PCA clips each scaled gene at 10 again**, as `sc.pp.scale(max_value=10)` and eca-pp's probe: unclipped,
   brisc's PCA cut a T-cell lineage into 22 Leiden clusters instead of 10. brisc's IRLBA still computes it, without
   densifying (brisc built from main at f7b9812 for `pca(scale=False)`).
 - **Leiden runs on scanpy's graph again**, built on brisc's neighbours; the UMAP layout stays brisc's. brisc's
   shared-nearest-neighbour graph had 16 clusters and twice the standissect fragments, whose figures took 7 minutes
-  on that lineage. Now 10 clusters, 50 fragments, 24 s instead of 79 s for the graph, Leiden and UMAP.
+  on that lineage; on scanpy's graph over brisc's neighbours it has 10 clusters and 50 fragments (scanpy's own: 10
+  and 64).
+- Measured on 4 CPUs against 0.4.22 (`runs/pbmc68k-20261201/fair_bench.txt`) on pbmc68k and Lung, cross-sample and a
+  zoom-in lineage (17,756-67,573 cells): PCA 1.4-4.2 s instead of 4.1-25.6 s, Harmony 0.5-3.2 s instead of 3.4-13.1
+  s, neighbours, graph, two Leiden resolutions and UMAP 6.6-29 s instead of 11-85 s, with about as many clusters and
+  fragments. Clusters at resolution 1.0 agree with 0.4.22's at ARI 0.64-0.90, 0.4.22's with themselves at another
+  seed 0.61-0.92; on pbmc68k (0.69, against 0.81-0.92) the difference lies inside the T cells, 80 % of the cells
+  (outside them 0.999).
 - Harmony stays brisc's. `build-images-update.sh` installs wheels for the images' platform (Debian 13, glibc 2.41).
+- **brisc no longer unpins a task from its CPUs.** brisc's `__init__` widens the process's CPU affinity to every CPU
+  of the job; the pool pins each task to its own (`--pin`), and `cellgraph.threads()` read the mask after that
+  import. On 0.4.23 an OSP compute task granted 2 CPUs used up to 9.4 on average. cellgraph now reads the mask
+  before importing brisc and puts it back after (found by the eca-pp session's review). `pca` normalises only the
+  HVG columns (the size factors still come from all genes), sparing two full-matrix copies.
 
 ## 0.4.23 — 2026-11-30
 

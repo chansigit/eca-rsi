@@ -116,3 +116,15 @@ def test_scrublet_follows_scanpys():
     assert spearmanr(ref.obs["doublet_score"], res["doublet_score"])[0] > 0.9
     assert res["doublet_score"][600:].mean() > 2 * res["doublet_score"][:600].mean()
     assert len(res["uns"]["doublet_scores_sim"]) == 2 * 640 and res["predicted_doublet"].dtype == bool
+
+
+def test_importing_brisc_keeps_the_task_on_its_cpus():
+    """brisc's __init__ widens the CPU affinity to the whole job; the pool pins each task to its own CPUs
+    (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it."""
+    import subprocess
+    import sys
+
+    code = ("import os; cpu = min(os.sched_getaffinity(0)); os.sched_setaffinity(0, {cpu}); import cellgraph; "
+            "cellgraph._cells(5); print(os.sched_getaffinity(0) == {cpu}, cellgraph.threads())")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["True", "1"]
