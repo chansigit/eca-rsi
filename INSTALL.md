@@ -336,10 +336,11 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 
 ```bash
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
-  --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock
+  --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
+  --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812
 ```
 
-(3.6 GB of wheels; docrep comes as an sdist). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
+(3.6 GB of wheels; docrep comes as an sdist; `--find-links` is for brisc, our own build, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
 
 ### B.6 Source repositories
 
@@ -347,6 +348,13 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
 [osp](https://github.com/chansigit/osp), [msp](https://github.com/chansigit/msp), [zmip](https://github.com/chansigit/zmip),
 [agent-harness-bridge](https://github.com/chansigit/agent-harness-bridge) and
 [standissect-lite](https://github.com/chansigit/standissect-lite) are archived; their histories are part of eca-rsi's.
+
+brisc is the one third-party package we build ourselves (owner 2026-12-01: always our own build). Its source is our
+fork [chansigit/brisc](https://github.com/chansigit/brisc), branch `eca`: upstream
+[briscverse/brisc](https://github.com/briscverse/brisc) at f7b9812 plus our commits. The wheel is published there as
+release [`wheel-0.2.7.dev6-gf7b9812`](https://github.com/chansigit/brisc/releases/tag/wheel-0.2.7.dev6-gf7b9812), and the
+science lock pins its sha256. For a new commit, `OUT=<dir> bash ops/build-brisc-main.sh` builds the wheel from the
+checkout `$CODE_HOME/src/brisc`; publish it as a release of the fork before the lock pins it (the fork's `WHEELS.md`).
 
 ## C. Run-time configuration
 

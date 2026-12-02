@@ -20,6 +20,7 @@ Logs of builds and switches go to `$BASE/control-logs/`.
 | `replay-check.py` | replays workflow histories against the dev checkout; no longer a deployment step, since a version replays only its own histories (0019) |
 | `build-images-update.sh` | new image pair from the current one with a fresh eca-rsi snapshot (and optional wheels) |
 | `build-images.sh` | full rebuild from base images (Temporal, PostgreSQL, HQ added) |
+| `OUT=<dir> build-brisc-main.sh [ref]` | our brisc wheel, built from `$CODE_HOME/src/brisc` (the checkout of our fork `chansigit/brisc`, branch `eca`); published as a release of the fork, pinned by sha256 in the science lock, installed by `build-images-update.sh WHEELS=` |
 | `switch-images.sh <stamp> <science sha256> <host:job>…` | stop, repoint `deployment.env`, start, re-add workers |
 | `gate.py start\|wait <run_id>\|check <run root>` | the release gate after a switch: `~/.config/ecarsi/gate-dataset.json` end to end, then the checks (released, nothing degraded, lineage reports, display zone, archive) |
 | `node-check.sh` | one look: Slurm jobs, HQ, scheduler, productivity, recent failures, coordinator memory |

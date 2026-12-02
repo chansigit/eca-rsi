@@ -1,8 +1,9 @@
 # CPython 3.12, Linux x86_64: /opt/rsi-python of the compute image (decision 0019, step 5). Wheels from
 # PyPI and https://pypi.nvidia.com (RAPIDS); docrep has no wheel and installs from its sdist.
-# brisc is built from upstream main at f7b9812 (pca(scale=False), in no release yet; decision 0027) by
-# ops/build-brisc-main.sh; the wheel is in $GROUP_SCRATCH/chensj16/eca/runs/brisc-eval-20261130/wheels-brisc-main/,
-# and pip -r this lock needs it in --find-links. Back to PyPI once a release has scale=False.
+# brisc is our own build (owner 2026-12-01), published as a release of our fork github.com/chansigit/brisc: its branch
+# eca (= upstream main at f7b9812, which adds pca(scale=False); decision 0027), built by ops/build-brisc-main.sh.
+# pip -r this lock needs --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812
+# The hash below is that file's: a rebuild of the same commit has the same contents and another archive hash.
 adjustText==1.4.0 --hash=sha256:6febd6484c0d45c39a22f44b2c1f4a8cd01ef58fada565cab4b629c771df79b5
 anndata==0.13.3.post0 --hash=sha256:9e5eab0abadff2e97e9ea913d7f234c50bb6bea14e27acf7a5ecf14373e7e18b
 annotated-types==0.7.0 --hash=sha256:1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53

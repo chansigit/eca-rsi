@@ -57,7 +57,11 @@ twice the fragments on brisc's, also at lower resolutions).
   without densifying: the non-zero entries are scaled, clipped and shifted by the value the gene's zeros take, which
   a centred PCA removes, and brisc's IRLBA runs centred only (`pca(scale=False)`; the PCs correlate 1.000 with
   scanpy's). That option is on brisc's main branch since 2026-11-29, in no release yet: the images carry brisc built
-  from main at f7b9812 (0.2.7.dev6), the build eca-pp's probe uses.
+  from main at f7b9812 (0.2.7.dev6), the build eca-pp's probe uses. The owner the same day: brisc is always our own
+  build, also once an upstream release has that option. The source is our fork
+  [chansigit/brisc](https://github.com/chansigit/brisc), branch `eca` (checked out at `$CODE_HOME/src/brisc`),
+  `ops/build-brisc-main.sh` builds the wheel, the fork publishes it as release `wheel-0.2.7.dev6-gf7b9812`, and the
+  lock pins that file by its hash, so an install depends on no local path.
 - `graph` takes each cell's neighbours from brisc's search and builds scanpy's UMAP-weighted graph on them
   (`sc.pp.neighbors` with those neighbours); Leiden runs on it as before (igraph, 2 iterations); the UMAP layout is
   brisc's on the same neighbours. On that lineage and the same PCA: 10 clusters at resolution 1.0 and 50 fragments
