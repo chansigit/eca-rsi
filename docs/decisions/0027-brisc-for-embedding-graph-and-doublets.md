@@ -36,3 +36,37 @@ read it unchanged) and `doublets` (cxds). Every result is the same for any numbe
 **Consequences.** Released runs are not redone; a new run (OSP included) uses the new methods, and a restart from
 cross-sample reuses the old OSP results with the new integration. brisc, polars and polars-runtime-32 join the
 science lock; `build-images-update.sh` adds a lock-pinned package the images lack (images 20261130-2).
+
+## Amended 2026-12-01 (0.4.24)
+
+Decided by the owner after the 0.4.23 release test (pbmc68k from scratch, `runs/pbmc68k-20261201/`): "双细胞换回
+scrublet", "pca用brisc+截断" (as eca-pp's probe, session 5d5cf150), "harmony用brisc", the clustering "调节回原来的",
+and Scrublet's neighbour search "要换的".
+
+**What the release test showed.** 54,216 cells kept instead of 64,739 (0.4.22). cxds called 16 % of the cells
+doublets and put 37 % of NK cells, 38 % of plasma cells and 32 % of dendritic cells above its threshold, against
+0.2 % of B cells; MSP's doublet checks then removed 63 % of the NK cells, 98 % of the plasma cells. Zoom-in cut the
+T-cell lineage into 40 Leiden clusters instead of 10 and 556 standissect fragments instead of 45, and its figures
+took 7 minutes instead of 21 s. On the same cells: brisc's PCA does not clip the scaled genes (scanpy's
+`scale(max_value=10)` does), and unclipped a gene detected in a few cells pulls them apart (10 clusters with the clip,
+22 without); the shared-nearest-neighbour graph adds the rest (with the clip, 10 clusters on scanpy's graph, 16 and
+twice the fragments on brisc's, also at lower resolutions).
+
+**Now.**
+- `pca` scales each highly variable gene and clips it at 10 (`cellgraph.SCALE_MAX`) as `sc.pp.scale(max_value=10)`,
+  without densifying: the non-zero entries are scaled, clipped and shifted by the value the gene's zeros take, which
+  a centred PCA removes, and brisc's IRLBA runs centred only (`pca(scale=False)`; the PCs correlate 1.000 with
+  scanpy's). That option is on brisc's main branch since 2026-11-29, in no release yet: the images carry brisc built
+  from main at f7b9812 (0.2.7.dev6), the build eca-pp's probe uses.
+- `graph` takes each cell's neighbours from brisc's search and builds scanpy's UMAP-weighted graph on them
+  (`sc.pp.neighbors` with those neighbours); Leiden runs on it as before (igraph, 2 iterations); the UMAP layout is
+  brisc's on the same neighbours. On that lineage: 10 clusters at resolution 1.0, 50 fragments, 24 s instead of 79 s,
+  ARI 0.79 against scanpy, while scanpy against itself with another seed gives 0.76-0.92.
+- Doublet detection is Scrublet by default again, cxds on request. `cellgraph.scrublet` is scanpy's Scrublet with
+  its two slow steps on brisc: the PCA (fitted to the observed cells, the simulated doublets projected onto its
+  axes, recovered from the PCs) and the neighbour search (approximate, Scrublet's own default; a point's score
+  counts its k_adj - 1 nearest other points over k_adj, as scanpy's). On a 20,000-cell sample with 2 threads the
+  exact search took 10.5 s and the PCA 6.3 s of Scrublet's 26.5 s. On the 8 libraries of pbmc68k and 4 of
+  Lymph_Node the scores correlate 0.996-1.000 with scanpy's, thresholds and calls are nearly the same, and it takes
+  1-4.5 s instead of 4.4-17 s (`runs/scrublet-speed-20261201/validate2.txt`).
+- Harmony stays brisc's.

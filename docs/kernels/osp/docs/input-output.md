@@ -86,11 +86,11 @@ its image lookup uses `qc_figures/` and `figures/` under the output directory.
 
 OSP keeps the full gene matrix; HVG selection is used for PCA input. QC
 metrics are not part of the PCA input (decision 0027). On the CPU, from
-`cellgraph.MIN_CELLS` (100) cells, PCA, neighbours, Leiden and UMAP run on
-brisc through the `cellgraph` package: PCA of the scaled HVGs by IRLBA, an
-approximate kNN, Leiden on the shared-nearest-neighbour graph (stored as
-`obsp["connectivities"]`, the kNN distances as `obsp["distances"]`) and brisc's
-UMAP. Smaller samples keep scanpy, and a GPU run keeps RAPIDS. A DecontX fit
+`cellgraph.MIN_CELLS` (100) cells, the PCA, the neighbour search and the UMAP
+layout run on brisc through the `cellgraph` package: IRLBA PCA of the scaled
+HVGs clipped at 10, brisc's approximate neighbours (`obsp["distances"]`),
+scanpy's UMAP-weighted graph on them (`obsp["connectivities"]`) with Leiden as
+before, and brisc's UMAP. Smaller samples keep scanpy, and a GPU run keeps RAPIDS. A DecontX fit
 marked with `uns["osp_decontx_degenerate"]` retains its values for inspection.
 
 The historical summary value `decontx_z_source="leiden_fallback"` denotes
@@ -101,9 +101,11 @@ labels are recorded as `decontx_z_source="user"`. The same summary carries
 and the annotation agent all see the degenerate flag without opening the
 H5AD.
 
-Doublet detection (`run_scrublet=True`) uses `doublet_method="cxds"` by
-default (brisc's co-expression score; a cell above the median score of
-doublets simulated from the sample is called) or `"scrublet"` (decision 0027).
+Doublet detection (`run_scrublet=True`) uses `doublet_method="scrublet"` by
+default (scanpy's Scrublet with its PCA and neighbour search on brisc,
+`cellgraph.scrublet`) or `"cxds"` (brisc's co-expression score; a cell above
+the median score of doublets simulated from the sample is called; on pbmc68k
+it favoured NK, plasma and dendritic cells; decision 0027).
 `uns["doublets"]` records the method, and for cxds its threshold; MSP compares
 each `doublet_score` with its library's threshold. The QC summary carries
 `doublet_method`, the threshold (`doublet_threshold` for cxds;

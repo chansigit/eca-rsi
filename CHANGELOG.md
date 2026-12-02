@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.24 — 2026-12-01
+
+Decision 0027 amended after the 0.4.23 release test (pbmc68k from scratch kept 54,216 cells instead of 64,739).
+- **Doublet detection is Scrublet by default again**, cxds on request: cxds put 37 % of NK cells, 38 % of plasma
+  cells and 32 % of dendritic cells above its threshold (B cells 0.2 %), and MSP's doublet checks removed 63 % of
+  the NK cells. Scrublet now runs its PCA and its neighbour search on brisc (`cellgraph.scrublet`): on the 8
+  libraries of pbmc68k and 4 of Lymph_Node its scores correlate 0.996-1.000 with scanpy's, its thresholds and calls
+  are nearly the same (Lymph_Node: 33 cells called by both, 1 more by the new one), and it takes 1-4.5 s instead of
+  4.4-17 s (2 threads).
+- **The PCA clips each scaled gene at 10 again**, as `sc.pp.scale(max_value=10)` and eca-pp's probe: unclipped,
+  brisc's PCA cut a T-cell lineage into 22 Leiden clusters instead of 10. brisc's IRLBA still computes it, without
+  densifying (brisc built from main at f7b9812 for `pca(scale=False)`).
+- **Leiden runs on scanpy's graph again**, built on brisc's neighbours; the UMAP layout stays brisc's. brisc's
+  shared-nearest-neighbour graph had 16 clusters and twice the standissect fragments, whose figures took 7 minutes
+  on that lineage. Now 10 clusters, 50 fragments, 24 s instead of 79 s for the graph, Leiden and UMAP.
+- Harmony stays brisc's. `build-images-update.sh` installs wheels for the images' platform (Debian 13, glibc 2.41).
+
 ## 0.4.23 — 2026-11-30
 
 - **PCA, Harmony, neighbours, Leiden, UMAP and doublet scores on brisc** (decision 0027). A new package `cellgraph`

@@ -67,16 +67,18 @@ applies log1p, selects HVGs by batch (scanpy, seurat flavour), and runs
 scaled-HVG PCA, Harmony, neighbors, Leiden, and UMAP. All genes remain in the
 output. A single batch skips Harmony and uses PCA directly.
 
-Since decision 0027 a CPU run of 100 cells or more computes PCA, Harmony,
-neighbours, Leiden and UMAP with brisc through the `cellgraph` package: IRLBA
-PCA, brisc's Harmony2, an approximate kNN (`obsp["distances"]`), Leiden on the
-shared-nearest-neighbour graph (`obsp["connectivities"]`, which PAGA, the
-restricted Leiden of `subcluster_once` and `overcluster` also read) and brisc's
-UMAP (min_dist 0.5). Every result is the same for any number of threads. A GPU
+Since decision 0027 (amended in 0.4.24) a CPU run of 100 cells or more goes
+through the `cellgraph` package: brisc's IRLBA PCA of the scaled HVGs clipped
+at 10 (as `sc.pp.scale(max_value=10)`), brisc's Harmony2, brisc's approximate
+neighbour search (`obsp["distances"]`), scanpy's UMAP-weighted graph on those
+neighbours (`obsp["connectivities"]`, which Leiden, PAGA, the restricted Leiden
+of `subcluster_once` and `overcluster` read) and brisc's UMAP layout
+(min_dist 0.5). Every result is the same for any number of threads. A GPU
 run keeps RAPIDS and a smaller one scanpy and harmonypy, below.
-On Lymph_Node of tabula-sapiens-clean (122,695 cells, 4 threads) PCA,
-neighbours, three Leiden resolutions and UMAP took 44 s instead of 164 s; the
-Leiden clusters differ (ARI 0.61 against the scanpy run at resolution 1.0).
+On a T-cell lineage of pbmc68k (57,592 cells, 4 threads) neighbours, graph,
+two Leiden resolutions and UMAP took 24 s instead of 79 s, with 10 clusters at
+resolution 1.0 as before (ARI 0.79 against scanpy; scanpy against itself with
+another seed: 0.76-0.92).
 
 The scanpy path requires `harmonypy>=2.0`
 (the C++ rewrite: numpy-only, no torch, no device selection) and passes
@@ -104,7 +106,7 @@ clusters agree with those labels at ARI 0.51 vs 0.53. Running 2.0.0 with
 | `var["highly_variable"]` | Genes selected for PCA. |
 | `obsm["X_pca"]`, `obsm["X_pca_harmony"]` | Original and corrected PCA coordinates. |
 | `obsm["X_umap"]` | UMAP coordinates from the integrated neighbor graph. |
-| `obsp["distances"]`, `obsp["connectivities"]`, `uns["neighbors"]` | The kNN and the graph Leiden ran on (brisc: shared-nearest-neighbour Jaccard; scanpy: UMAP connectivities). |
+| `obsp["distances"]`, `obsp["connectivities"]`, `uns["neighbors"]` | The kNN and the graph Leiden ran on (scanpy's UMAP connectivities; on the CPU from 100 cells on brisc's neighbours). |
 | `obs["msp_leiden_r..."]` | Clusters at each requested resolution; CLI defaults are 0.3, 1.0, and 2.0. |
 | `obs["standissect_product"]` | Fragment labels used in geometry and QC evidence. |
 | `uns["msp"]` | Input paths, species, batch column, dimensions, and integration settings. |

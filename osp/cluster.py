@@ -8,10 +8,11 @@ separate downstream step run after several OSP outputs exist; it does not
 belong in this module.
 
 Standard scRNA-seq clustering flow:
-  HVG(seurat) → PCA(50) of the scaled HVGs → neighbors → leiden (adjustable
-  resolution) → umap, on brisc through cellgraph from cellgraph.MIN_CELLS
-  cells on the CPU (decision 0027; Leiden on the shared-nearest-neighbour
-  graph), scanpy below it and RAPIDS on a GPU → rank_genes_groups
+  HVG(seurat) → PCA(50) of the scaled HVGs, clipped at 10 → neighbors →
+  leiden (adjustable resolution) → umap; from cellgraph.MIN_CELLS cells on the
+  CPU the PCA, the neighbour search and the UMAP layout run on brisc through
+  cellgraph (decision 0027; scanpy's graph and Leiden on brisc's neighbours),
+  scanpy below it and RAPIDS on a GPU → rank_genes_groups
   (wilcoxon on the log-normalized X) → per-cluster top-N DE gene table → PAGA
   (cluster-cluster connectivity over the neighbors graph).
 
@@ -134,8 +135,9 @@ def cluster_and_deg(
     """Normalize→HVG→PCA→neighbors→Leiden→UMAP→DEG on an already-QC'ed
     single-sample adata.
 
-    On the CPU, from cellgraph.MIN_CELLS cells, PCA, neighbours, Leiden and UMAP run on brisc (decision 0027:
-    PCA of the scaled HVGs by IRLBA, Leiden on the shared-nearest-neighbour graph); smaller samples keep scanpy.
+    On the CPU, from cellgraph.MIN_CELLS cells, the PCA, the neighbour search and the UMAP run on brisc (decision
+    0027: IRLBA PCA of the scaled HVGs clipped at 10, scanpy's graph and Leiden on brisc's neighbours); smaller
+    samples keep scanpy.
     ``compute_backend="rapids"`` runs PCA, neighbors and UMAP on one visible GPU (Leiden on the CPU). QC, HVG
     selection, DEG, plotting and output contracts are shared. QC metrics are no longer appended to the PCA input
     (decision 0027).

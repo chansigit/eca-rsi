@@ -332,7 +332,7 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     sc.pp.log1p(tmp)
     sc.pp.highly_variable_genes(tmp, n_top_genes=n_top_genes, flavor="seurat")
     if ad.n_obs >= cellgraph.MIN_CELLS:
-        # brisc (decision 0027): PCA of the HVGs, kNN, shared-neighbour graph, Leiden
+        # cellgraph (decision 0027): brisc's PCA and neighbour search, scanpy's graph and Leiden
         hvg = tmp.var["highly_variable"].to_numpy()
         hvg = hvg if hvg.sum() >= 2 else np.ones(ad.n_vars, dtype=bool)
         pcs = cellgraph.pca(ad.X, hvg, min(n_pcs, int(hvg.sum()) - 1, ad.n_obs - 1))
@@ -383,7 +383,7 @@ def assert_single_sample(adata, sample_col="sample"):
 # this many cells that distribution is not statistically meaningful (plate
 # wells this small have been observed to have scrublet flag every cell)
 MIN_CELLS_FOR_SCRUBLET = 100
-DOUBLET_METHODS = ("cxds", "scrublet")  # decision 0027: cxds by default, Scrublet on request
+DOUBLET_METHODS = ("scrublet", "cxds")  # decision 0027 as amended 2026-12-01: Scrublet by default, cxds on request
 
 
 def qc_one_sample(
@@ -401,7 +401,7 @@ def qc_one_sample(
     hard_min_counts=400,
     hard_max_mt_pct=40.0,
     run_scrublet=True,
-    doublet_method="cxds",
+    doublet_method="scrublet",
     run_decontx=True,
     decontx_kwargs=None,
     run_dissociation_score=True,
@@ -430,10 +430,12 @@ def qc_one_sample(
          and summary["n_mito_genes"] is 0)
       4. Not a removal (#70): with run_scrublet=True, doublet detection sets
          obs["doublet_score"] and obs["qc_doublet"] and keeps the cell; MSP decides
-         doublets against uns["doublets"]["threshold"] (decision 0027). doublet_method
-         "cxds" (default; brisc, cellgraph.doublets) calls a cell above the median score
-         of doublets simulated from the sample. "scrublet" runs within the
-         single sample; no batch_key needed. Its predicted_doublet call rests
+         doublets against the library's threshold (decision 0027). doublet_method
+         "scrublet" (default; cellgraph.scrublet: scanpy's Scrublet with its PCA and
+         neighbour search on brisc) runs within the single sample; no batch_key
+         needed. "cxds" (brisc, cellgraph.doublets) calls a cell above the median
+         score of doublets simulated from the sample; on pbmc68k it put 37 % of NK
+         cells above it and 0.2 % of B cells. Scrublet's predicted_doublet call rests
          on an automatic threshold that is unreliable when the simulated score
          histogram is not bimodal, so the summary also records the threshold
          (``scrublet_threshold``, ``None`` when scanpy found none) and the
@@ -617,11 +619,11 @@ def qc_one_sample(
         doublet_flag = score > threshold
     elif run_scrublet:
         n_prin_comps = min(30, ad.n_obs - 1, ad.n_vars - 1)
-        # Exact kNN (sklearn) instead of pynndescent: the approximate index
-        # cost 131 of scrublet's 169 s on a 19k-cell sample, 55 s of it numba
-        # JIT that every OSP subprocess repeats, and exact neighbours are the
-        # better estimate anyway (scores may differ marginally from approx).
-        sc.pp.scrublet(ad, n_prin_comps=max(1, n_prin_comps), use_approx_neighbors=False)
+        # scanpy's Scrublet with its PCA and neighbour search on brisc (decision 0027, owner 2026-12-01): the exact
+        # search was 10.5 and the PCA 6.3 of its 26.5 s on a 20,000-cell sample (2 threads)
+        res = cellgraph.scrublet(ad.X, n_prin_comps=max(1, n_prin_comps))
+        ad.obs["doublet_score"], ad.obs["predicted_doublet"] = res["doublet_score"], res["predicted_doublet"]
+        ad.uns["scrublet"] = res["uns"]
         ad.uns["doublets"] = {"method": "scrublet"}  # its threshold: uns["scrublet"], judged by msp.library_threshold
         called, sim_above = _scrublet_call(ad)
         if called:

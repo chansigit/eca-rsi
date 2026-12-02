@@ -1,4 +1,4 @@
-"""Doublets from OSP's doublet scores (cxds or Scrublet, decision 0027), contamination from decontX (#70).
+"""Doublets from OSP's doublet scores (Scrublet or cxds, decision 0027), contamination from decontX (#70).
 
 Three doublet checks run on every cell before annotation; any one removes the cell:
   cell level      doublet_score above its library's threshold, and at least DOUBLET_RNA_FACTOR x the RNA of
@@ -8,8 +8,8 @@ Three doublet checks run on every cell before annotation; any one removes the ce
                   there with the ones it scores high;
   decontX-assisted a decontX candidate whose doublet_score is high for its own r1.0 cluster and whose RNA is
                   raised as above (decontX alone only says "carries another cluster's genes").
-The library threshold is cxds's own (the median score of its simulated doublets), or OSP's Scrublet threshold
-when enough simulated doublets exceed it, else a quantile of the simulated scores (library_threshold); eca-rsi
+The library threshold is OSP's Scrublet threshold when enough simulated doublets exceed it, else a quantile of the
+simulated scores (library_threshold), or cxds's own (the median score of its simulated doublets); eca-rsi
 writes it per cell into obs[THRESHOLD_COL].
 
 decontX decides contamination only, after the type agent (contamination_check): a candidate whose share of
@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-THRESHOLD_COL = "osp_doublet_threshold"  # per cell: its library's doublet threshold, cxds or Scrublet (eca-rsi fills it)
+THRESHOLD_COL = "osp_doublet_threshold"  # per cell: its library's doublet threshold, Scrublet or cxds (eca-rsi fills it)
 SIM_FALLBACK_QUANTILE = (
     0.75  # an untrusted threshold is replaced by this quantile of the simulated scores
 )

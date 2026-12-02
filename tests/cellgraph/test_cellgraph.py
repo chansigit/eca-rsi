@@ -1,4 +1,5 @@
-"""cellgraph (decision 0027): brisc's PCA, kNN, shared-neighbour Leiden, UMAP and cxds behind arrays in, arrays out."""
+"""cellgraph (decision 0027, amended 2026-12-01): brisc's clipped PCA, neighbour search, UMAP, cxds and Scrublet's
+PCA and neighbours; scanpy's graph and Leiden. Arrays in, arrays out."""
 import anndata as ad
 import numpy as np
 import pytest
@@ -33,7 +34,9 @@ def test_leiden_finds_the_planted_populations():
     for c in range(len(cats)):
         assert np.bincount(truth[codes == c]).max() / (codes == c).sum() > 0.9, "each cluster is one population"
     assert g["umap"].shape == (360, 2) and g["distances"].shape == g["connectivities"].shape == (360, 360)
-    assert (np.diff(g["distances"].indptr) == 15).all()
+    d = g["distances"]
+    assert (np.diff(d.indptr) == 14).all() and d.diagonal().sum() == 0, "14 other cells: scanpy counts the cell itself"
+    assert g["neighbors"]["params"]["method"] == "umap", "scanpy's UMAP-weighted graph"
 
 
 def test_results_do_not_depend_on_the_number_of_threads(monkeypatch):
@@ -73,3 +76,43 @@ def test_cxds_threshold_reproduces_its_calls():
 def test_too_few_cells_are_refused():
     with pytest.raises(ValueError, match="at least"):
         cellgraph.graph(np.zeros((cellgraph.MIN_CELLS - 1, 5), dtype=np.float32), 15, (1.0,))
+
+
+def test_pca_is_scanpys_clipped_pca():
+    """normalize_total, log1p, scale(max_value=10) and PCA, as the kernels ran it through 0.4.22; the data has a gene
+    seen in 3 cells, whose z-scores go past the clip."""
+    from sklearn.decomposition import PCA
+
+    counts, _ = populations()
+    counts = counts.tolil()
+    counts[:, 0] = 0
+    counts[:3, 0] = 50
+    counts = counts.tocsr()
+    x = ad.AnnData(counts.copy())
+    sc.pp.normalize_total(x, target_sum=1e4)
+    sc.pp.log1p(x)
+    z = np.asarray(x.X.todense())
+    z = (z - z.mean(0)) / z.std(0, ddof=1)
+    assert np.abs(z).max() > 10, "the test must exercise the clip"
+    sc.pp.scale(x, max_value=10)
+    ref = PCA(n_components=5, svd_solver="arpack", random_state=0).fit_transform(np.asarray(x.X))
+    pcs = cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 5)
+    for i in range(5):
+        assert abs(np.corrcoef(ref[:, i], pcs[:, i])[0, 1]) > 0.999
+
+
+def test_scrublet_follows_scanpys():
+    """The same scores as sc.pp.scrublet with exact neighbours, up to the approximate search; planted doublets
+    score above the cells they were made from."""
+    counts, _ = populations(n=200, genes=300)
+    rng = np.random.default_rng(1)
+    a, b = rng.choice(200, 40), 200 + rng.choice(200, 40)
+    counts = sp.vstack([counts, counts[a] + counts[b]]).tocsr()
+    ref = ad.AnnData(counts.copy())
+    sc.pp.scrublet(ref, n_prin_comps=30, use_approx_neighbors=False, verbose=False)
+    res = cellgraph.scrublet(counts, n_prin_comps=30)
+    from scipy.stats import spearmanr
+
+    assert spearmanr(ref.obs["doublet_score"], res["doublet_score"])[0] > 0.9
+    assert res["doublet_score"][600:].mean() > 2 * res["doublet_score"][:600].mean()
+    assert len(res["uns"]["doublet_scores_sim"]) == 2 * 640 and res["predicted_doublet"].dtype == bool

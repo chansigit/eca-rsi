@@ -40,7 +40,7 @@ MAY_IMPORT = {  # the kernels run no agents since #28: eca-rsi's sessions do, so
     "standissect_lite": set(),
     "harness_bridge": set(),
     "genesets": set(),  # gene sets the kernels share (decision 0020)
-    "cellgraph": set(),  # the embedding, graph, clusters and doublet scores the kernels compute on brisc (decision 0027)
+    "cellgraph": set(),  # the embedding, graph, clusters and doublet scores the kernels compute, partly on brisc (decision 0027)
 }
 
 

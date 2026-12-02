@@ -66,9 +66,10 @@ for name in control science; do
         else echo "$name: $dist is neither in this image nor pinned by its lock; $(basename "$whl") skipped"; fi
         [ ${#sites[@]} -eq 0 ] || echo "$name: $dist added ($(basename "${sites[0]}"))"
       fi
-      # the host's pip installs for the images' platform (glibc 2.36, CPython 3.12), not for the host's (CentOS 7)
+      # the host's pip installs for the images' platform (Debian 13: glibc 2.41, CPython 3.12), not the host's (CentOS 7);
+      # pip accepts every older manylinux tag under the newest one given
       for site in ${sites[@]+"${sites[@]}"}; do "$HP" -m pip install -q --no-deps --no-compile --only-binary=:all: \
-        --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 \
+        --platform manylinux_2_41_x86_64 --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 \
         --target "$site" "$whl"; done
     done
   fi

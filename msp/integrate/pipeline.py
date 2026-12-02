@@ -282,12 +282,12 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts
 
 
 def _run_cluster_brisc(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """:func:`_run_cluster` on brisc (cellgraph, decision 0027): kNN, Leiden on the shared-nearest-neighbour graph,
-    UMAP; the same return structure."""
+    """:func:`_run_cluster` through cellgraph (decision 0027): brisc's neighbour search and UMAP layout, scanpy's
+    graph and Leiden on those neighbours; the same return structure."""
     g = cellgraph.graph(rep, n_neighbors, resolutions)
     return {
         "obsp": {"distances": g["distances"], "connectivities": g["connectivities"]},
-        "uns": {"neighbors": g["neighbors"], **{f"msp_leiden_r{r}": {"params": {"resolution": r, "method": "brisc"}} for r in resolutions}},
+        "uns": {"neighbors": g["neighbors"], **{f"msp_leiden_r{r}": {"params": {"resolution": r, "random_state": 0, "n_iterations": 2}} for r in resolutions}},
         "leiden": {f"msp_leiden_r{r}": g["labels"][float(r)] for r in resolutions},
         "umap": g["umap"],
     }

@@ -215,19 +215,21 @@ def test_failed_pipeline_rerun_invalidates_old_completion_markers(tmp_path):
 
 
 def _fake_scrublet(threshold, sim=None):
-    def run(adata, **kwargs):
-        adata.obs["doublet_score"] = np.linspace(0.0, 0.6, adata.n_obs)
-        adata.obs["predicted_doublet"] = adata.obs["doublet_score"] > threshold if threshold is not None else False
-        adata.uns["scrublet"] = {} if threshold is None else {"threshold": threshold}
+    """cellgraph.scrublet's result (osp runs Scrublet through it, decision 0027)."""
+    def run(counts, **kwargs):
+        score = np.linspace(0.0, 0.6, counts.shape[0])
+        record = {} if threshold is None else {"threshold": threshold}
         if sim is not None:
-            adata.uns["scrublet"]["doublet_scores_sim"] = np.asarray(sim)
+            record["doublet_scores_sim"] = np.asarray(sim)
+        return {"doublet_score": score, "predicted_doublet": score > threshold if threshold is not None else np.zeros(len(score), bool),
+                "uns": record}
 
     return run
 
 
 @pytest.mark.parametrize("threshold", [0.5, None])
 def test_qc_summary_reports_scrublet_threshold_and_score_distribution(monkeypatch, threshold):
-    monkeypatch.setattr("scanpy.pp.scrublet", _fake_scrublet(threshold))
+    monkeypatch.setattr("cellgraph.scrublet", _fake_scrublet(threshold))
     monkeypatch.setattr(qc, "MIN_CELLS_FOR_SCRUBLET", 0)  # below-threshold gate is covered separately
     data = ad.AnnData(
         np.ones((5, 3)),
@@ -245,7 +247,7 @@ def test_qc_summary_reports_scrublet_threshold_and_score_distribution(monkeypatc
 
 def test_qc_skips_scrublet_below_min_cells(monkeypatch):
     calls = []
-    monkeypatch.setattr("scanpy.pp.scrublet", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr("cellgraph.scrublet", lambda *a, **k: calls.append(1))
     data = ad.AnnData(
         np.ones((5, 3)),
         obs=pd.DataFrame({"sample": ["A"] * 5}),
@@ -359,7 +361,7 @@ def test_qc_trusts_scrublet_threshold_only_when_enough_simulated_doublets_exceed
     (pbmc68k per library: 2-4 % of simulated doublets above it); below SCRUBLET_MIN_SIM_ABOVE it
     counts as failed, no cell is called and the scores stay."""
     sim = np.r_[np.full(int(100 * sim_above), 0.9), np.full(100 - int(100 * sim_above), 0.1)]
-    monkeypatch.setattr("scanpy.pp.scrublet", _fake_scrublet(0.5, sim))
+    monkeypatch.setattr("cellgraph.scrublet", _fake_scrublet(0.5, sim))
     monkeypatch.setattr(qc, "MIN_CELLS_FOR_SCRUBLET", 0)
     data = ad.AnnData(
         np.ones((5, 3)),
@@ -406,7 +408,7 @@ def test_osp_flags_scrublet_doublets_and_keeps_them_for_cross_sample(monkeypatch
     """#70: a trusted Scrublet call sets qc_doublet but removes nothing; MSP decides doublets after integration,
     where the flagged ones mark the cluster the missed ones gather in."""
     sim = np.r_[np.full(30, 0.9), np.full(70, 0.1)]
-    monkeypatch.setattr("scanpy.pp.scrublet", _fake_scrublet(0.5, sim))
+    monkeypatch.setattr("cellgraph.scrublet", _fake_scrublet(0.5, sim))
     monkeypatch.setattr(qc, "MIN_CELLS_FOR_SCRUBLET", 0)
     data = ad.AnnData(np.ones((5, 3)), obs=pd.DataFrame({"sample": ["A"] * 5}), var=pd.DataFrame(index=["G1", "G2", "G3"]))
     result, summary = qc_one_sample(data, doublet_method="scrublet", run_decontx=False, run_dissociation_score=False,
@@ -417,7 +419,7 @@ def test_osp_flags_scrublet_doublets_and_keeps_them_for_cross_sample(monkeypatch
 
 
 def test_cxds_flags_doublets_above_its_threshold_and_records_it_for_cross_sample():
-    """Decision 0027: cxds (brisc) is the default; uns['doublets'] carries the threshold MSP compares each score
+    """Decision 0027: cxds (brisc) on request; uns['doublets'] carries the threshold MSP compares each score
     with, and qc_doublet is exactly the cells above it."""
     rng = np.random.default_rng(0)
     a, b = rng.poisson(0.2, (150, 80)), rng.poisson(0.2, (150, 80))
@@ -426,8 +428,8 @@ def test_cxds_flags_doublets_above_its_threshold_and_records_it_for_cross_sample
     doublets = a[:15] + b[:15]
     X = np.vstack([a, b, doublets]).astype(float)
     data = ad.AnnData(X, obs=pd.DataFrame({"sample": ["A"] * len(X)}), var=pd.DataFrame(index=[f"G{i}" for i in range(80)]))
-    result, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False, make_plots=False,
-                                    hard_min_genes=0, hard_min_counts=0)
+    result, summary = qc_one_sample(data, doublet_method="cxds", run_decontx=False, run_dissociation_score=False,
+                                    make_plots=False, hard_min_genes=0, hard_min_counts=0)
     record = result.uns["doublets"]
     assert record["method"] == "cxds" and summary["doublet_method"] == "cxds"
     called = result.obs["doublet_score"].to_numpy() > record["threshold"]
