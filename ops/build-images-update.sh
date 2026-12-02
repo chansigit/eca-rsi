@@ -67,10 +67,11 @@ for name in control science; do
         [ ${#sites[@]} -eq 0 ] || echo "$name: $dist added ($(basename "${sites[0]}"))"
       fi
       # the host's pip installs for the images' platform (Debian 13: glibc 2.41, CPython 3.12), not the host's (CentOS 7);
-      # pip accepts every older manylinux tag under the newest one given
+      # pip takes a manylinux_2_Y tag literally (a wheel built for glibc 2.39 does not match 2_41), so name every glibc
+      # from 2.41 down to 2.17 (manylinux2014, which pip expands to the older legacy tags)
       for site in ${sites[@]+"${sites[@]}"}; do "$HP" -m pip install -q --no-deps --no-compile --only-binary=:all: \
-        --platform manylinux_2_41_x86_64 --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 \
-        --target "$site" "$whl"; done
+        $(for y in $(seq 41 -1 17); do echo "--platform manylinux_2_${y}_x86_64"; done) --platform manylinux2014_x86_64 \
+        --implementation cp --python-version 3.12 --target "$site" "$whl"; done
     done
   fi
   if [ -n "$HQ_BIN" ]; then mv "sb-$name/opt/rsi-bin/hq" "replaced/$name-hq"; install -m 755 "$HQ_BIN" "sb-$name/opt/rsi-bin/hq"; fi
