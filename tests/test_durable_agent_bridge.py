@@ -50,6 +50,7 @@ else:
             result = bridge.run_organize(request)
         self.assertTrue(agent.call_args.kwargs['prompt'].startswith(request['brief']))
         self.assertEqual(agent.call_args.kwargs['cwd'], '/tmp')
+        self.assertEqual(agent.call_args.kwargs['effort'], 'high')
         self.assertEqual(result['plan'], proposal)
         self.assertEqual(result['usage'], {'tokens_in': 12, 'tokens_out': None, 'cost_usd': None})
 

@@ -11,6 +11,11 @@
   sm_60-sm_90, CPU part for x86-64-v3); the science lock pins it and the images 20261203-1 carry it. Built so,
   eca-harmony's own check lets NaN input through (`-Ofast`), so cellgraph refuses non-finite input first. The
   corrected embeddings differ from brisc's about as two seeds do.
+- **Every agent call asks for thinking effort high by name** (owner 2026-12-03: "显式地传入high", not the provider's
+  default left blank). `model_web.REASONING_EFFORT = "high"`: the durable sessions pass it as the model settings'
+  `reasoning.effort` (Responses API; the chat-completions API sends it as `reasoning_effort`), the planning agent of
+  organize as `run_agent(effort=...)`. For Ark's Doubao Seed 2.1 models high is the default and the highest level
+  (xhigh and max map to it), so their answers do not change.
 
 ## 0.4.26 — 2026-12-02
 

@@ -273,6 +273,9 @@ async def run_turn(request, folder, *, model=None, portable_upgrade=False):
     if adapter is not None:
         return await adapter.run_turn(request, folder, model=model)
     from agents import Agent, FunctionTool, ModelSettings, RunConfig, Runner, RunState
+    from openai.types.shared import Reasoning
+
+    from ..model_web import REASONING_EFFORT
     import agents
     from harness_bridge._harness_openai import _client, _model, PROVIDERS
 
@@ -326,7 +329,8 @@ async def run_turn(request, folder, *, model=None, portable_upgrade=False):
                       model=_model(chosen["model"], session["api_mode"], client), tools=tools,
                       # Completion is enforced by the host, not provider-specific
                       # forced-call decoding (which can return an empty response).
-                      model_settings=ModelSettings(parallel_tool_calls=bool(batchable), store=False))
+                      model_settings=ModelSettings(parallel_tool_calls=bool(batchable), store=False,
+                                                   reasoning=Reasoning(effort=REASONING_EFFORT)))
         run_input = "Carry out the task using the registered tools, then report the result."
         before_in = before_out = 0
         if context and portable:

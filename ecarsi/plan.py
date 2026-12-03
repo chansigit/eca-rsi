@@ -18,6 +18,8 @@ from pathlib import Path
 
 from harness_bridge import ToolSpec, run_agent
 
+from .model_web import REASONING_EFFORT
+
 PLAN_SCHEMA = {
     "type": "object",
     "properties": {
@@ -119,7 +121,7 @@ async def _propose(profiles: list[dict], *, brief=None, cwd=None, full_result=Fa
     )
     result = await run_agent(
         tools=[tool], submit_tool="submit_plan", prompt=prompt,
-        cwd=cwd or os.getcwd(), model=model(),
+        cwd=cwd or os.getcwd(), model=model(), effort=REASONING_EFFORT,
         max_turns=30, allowed_builtin=("read", "glob", "grep"), label="organize plan",
     )
     return result if full_result else result.submitted

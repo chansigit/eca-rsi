@@ -8,6 +8,10 @@ import re
 from pathlib import Path
 
 
+# Every agent call asks for this thinking effort by name instead of leaving the provider's default (owner 2026-12-03):
+# high is Ark's default and its highest level for the Doubao Seed 2.1 models (xhigh and max map to it).
+REASONING_EFFORT = "high"
+
 # Environment names are bridge contracts; model names and URLs live only in the catalog.
 PROVIDERS = {
     'openai': ('ARK_API_KEY', 'DOUBAO_BASE_URL'),
