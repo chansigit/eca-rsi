@@ -88,6 +88,10 @@ def validate_matrix(a, result: dict | None = None) -> None:
         values = chunk.data if sparse.issparse(chunk) else np.asarray(chunk)
         if not np.isfinite(values).all() or (values < 0).any():
             raise ValueError("counts contain negative or non-finite values")
+        # Whole numbers only (ECA-PP 0.6 refuses the same at 1e-6): a normalized matrix handed over as counts
+        # would be normalized again by every stage, silently.
+        if values.dtype.kind == "f" and (np.abs(values - np.rint(values)) > 1e-6).any():
+            raise ValueError("counts are not whole numbers (a normalized matrix?)")
     if result:
         metrics = result.get("metrics") or {}
         if (metrics.get("n_cells"), metrics.get("n_vars")) != a.shape:

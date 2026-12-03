@@ -160,6 +160,14 @@ def test_an_eca_pp_06_product_keeps_its_counts_in_x(tmp_path):
     assert old.is_dir()
 
 
+def test_counts_must_be_whole_numbers():
+    counts = sparse.csr_matrix(np.array([[0, 2], [3, 0]], dtype=np.float32))
+    O.validate_matrix(ad.AnnData(X=counts.copy(), layers={"counts": counts}))   # float but whole: accepted
+    counts.data = np.log1p(counts.data)                                           # a normalized matrix as counts
+    with pytest.raises(ValueError, match="not whole numbers"):
+        O.validate_matrix(ad.AnnData(X=counts.copy(), layers={"counts": counts}))
+
+
 @pytest.mark.parametrize("problem", ["counts", "negative", "dimensions", "species", "schema"])
 def test_upstream_validation(tmp_path, problem):
     step = source(tmp_path)
