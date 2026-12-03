@@ -1,4 +1,4 @@
-"""File-only ECA-PP schema 2 adapter (0.2.x through the 0.5.x contract)."""
+"""File-only ECA-PP schema 2 adapter (0.2.x through the 0.5.x contract, and the 0.6 product form)."""
 from __future__ import annotations
 
 import json
@@ -94,6 +94,32 @@ def validate_matrix(a, result: dict | None = None) -> None:
             raise ValueError(f"result dimensions disagree with H5AD: {a.shape}")
         if not (result.get("species") or {}).get("resolved"):
             raise ValueError("upstream species is unresolved")
+
+
+def counts_in_layer(a):
+    """An ECA-PP product as ECA-RSI carries one: the counts in layers["counts"], X not used.
+
+    ECA-PP 0.6 keeps the counts in X (uns eca_pp_standardize X = "counts"; uint32) and lays the genes on the
+    species' whole gene list, where a gene the source does not have is an all-zero column (var in_source
+    False). Those columns are left out: a unit's genes stay the genes its sources have, as with the 0.5
+    products, and no test or gene count sees genes nobody measured. The counts become int32 (the kernels
+    have never met unsigned counts, whose differences wrap around), X the empty placeholder, and the X mark
+    goes, since it no longer holds. A 0.5 product, its counts already in the layer, is returned as it is."""
+    import numpy as np
+    from scipy import sparse
+
+    provenance = a.uns.get("eca_pp_standardize")
+    if not isinstance(provenance, dict) or provenance.get("X") != "counts":
+        return a
+    if "in_source" in a.var:
+        a = a[:, a.var["in_source"].to_numpy(dtype=bool)].copy()
+    counts = a.X
+    if counts.dtype.kind == "u" and counts.max() <= np.iinfo(np.int32).max:
+        counts = counts.astype(np.int32)
+    a.layers["counts"] = counts
+    a.X = sparse.csr_matrix(a.shape, dtype=np.float32)
+    a.uns["eca_pp_standardize"] = {k: v for k, v in provenance.items() if k != "X"}
+    return a
 
 
 def column_values(obs, designation, folder: Path):

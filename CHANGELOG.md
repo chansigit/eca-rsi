@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.25 — 2026-12-02
+
+- **ECA-PP 0.6 products are read.** ECA-PP 0.6 keeps a product's counts in `X` (uint32, the only matrix) and marks
+  it in `uns["eca_pp_standardize"]["X"] == "counts"`; its genes lie on the species' whole gene list, where a gene
+  the source does not have is an all-zero column (`var["in_source"]` false). 0.4.24 refused such a product at the
+  entrance for its missing `layers["counts"]`. Input processing now reads the counts from `X` when the mark is
+  present, and only then (`stages/h5ad.py`); at load the product takes the form the stages have always had
+  (`upstream.counts_in_layer`): the counts in `layers["counts"]` as int32, `X` the empty placeholder, without the
+  genes its source does not have, so a unit's genes stay those its sources have. Products of 0.5 and earlier are
+  read as before, and a unit may hold both forms. On the 0.6 products of Tabula Sapiens Eye (34,273 cells) and
+  mca3.0 Bladder (32,665 cells) the entrance accepted them and the loaded counts equal those of the existing 0.5
+  products summed by gene, with no entry different.
+
 ## 0.4.24 — 2026-12-01
 
 Decision 0027 amended after the 0.4.23 release test (pbmc68k from scratch kept 54,216 cells instead of 64,739).

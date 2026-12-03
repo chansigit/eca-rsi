@@ -14,9 +14,15 @@ class Counts:
             self.var_names = read_elem(self.file['var']).index
             self.n_obs, self.n_vars = len(self.obs_names), len(self.var_names)
             self.shape = (self.n_obs, self.n_vars)
-            if 'counts' not in self.file.get('layers', {}):
+            # ECA-PP 0.6 keeps a product's counts in X and says so in uns (eca_pp_standardize X = "counts").
+            # Nothing else makes X the counts: before 0.6 it held normalized values.
+            marker = self.file.get('uns/eca_pp_standardize/X')
+            if 'counts' in self.file.get('layers', {}):
+                node = self.file['layers']['counts']
+            elif marker is not None and read_elem(marker) == 'counts':
+                node = self.file['X']
+            else:
                 raise ValueError('required raw counts layer is missing; X is not a counts fallback')
-            node = self.file['layers']['counts']
             self.counts = sparse_dataset(node) if isinstance(node, h5py.Group) else node
             self.layers = {'counts': self.counts}
             if not self.obs_names.is_unique or not self.var_names.is_unique or self.n_obs == 0 or self.n_vars < min_vars:

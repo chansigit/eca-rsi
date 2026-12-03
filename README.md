@@ -4,7 +4,7 @@
 
 ECA-RSI coordinates sample-level QC, cross-sample integration, and lineage-level refinement. The workflow starts from [ECA-PP](https://github.com/chansigit/eca-pp) outputs. It runs dedicated analysis packages. It repeats integration and refinement on the surviving cells until the process meets a numerical stopping rule. Each analysis unit receives an annotated H5AD, reports, a cell ledger, and unresolved questions for review.
 
-The `ecarsi` Python package (0.4.24) provides the implementation, with its analysis kernels in the same repository. It runs from two Apptainer images and installs nothing on the host. New to the code: read [docs/OVERVIEW.md](docs/OVERVIEW.md). To deploy: [INSTALL.md](INSTALL.md).
+The `ecarsi` Python package (0.4.25) provides the implementation, with its analysis kernels in the same repository. It runs from two Apptainer images and installs nothing on the host. New to the code: read [docs/OVERVIEW.md](docs/OVERVIEW.md). To deploy: [INSTALL.md](INSTALL.md).
 
 ## Install
 
@@ -68,7 +68,7 @@ eca-pp-output/
 
 The input can also be a single source directory that contains `standardize/`. Source directory names must be unique. The system ignores ECA-PP step-local `.history/` archives. The system also ignores any ECA-RSI run root, which is a directory that holds `organize/manifest.json`. Other unexpected H5AD files cause validation to fail. Keep ECA-RSI outputs outside the input tree and the source repository.
 
-The organize stage checks upstream status and exit codes. It opens each accepted H5AD. It validates cell/gene IDs, dimensions, and finite nonnegative values in the required `layers["counts"]`. Failed or inconsistent results block processing. Rejected sources remain in the source inventory even without an H5AD. Nonblocking `needs_review` results can proceed. The system preserves their reasons. The system saves upstream results and metadata evidence as snapshots for later review.
+The organize stage checks upstream status and exit codes. It opens each accepted H5AD. It validates cell/gene IDs, dimensions, and finite nonnegative values in the counts: the required `layers["counts"]`, or `X` for an ECA-PP 0.6 product, which marks its `X` as counts. Failed or inconsistent results block processing. Rejected sources remain in the source inventory even without an H5AD. Nonblocking `needs_review` results can proceed. The system preserves their reasons. The system saves upstream results and metadata evidence as snapshots for later review.
 
 Samples and batches come from ECA-PP's `identify_columns/result.json` (eca-pp 0.5.4 or later, [decision 0016](docs/decisions/0016-samples-and-batches-from-eca-pp.md)): its `sample_unit` names the unit (`library`, `batch`, `whole`, or `stop`), and Harmony runs only when ECA-PP recommends a batch correction. Samples above 20,000 cells run as chunks that keep their sample as the batch. A `stop` unit (a large droplet-like source with neither batch nor library) or an older ECA-PP result stops the organize stage: re-run ECA-PP's identify-columns first. Two sources that both use `sample=S1` remain separate OSP inputs. See [docs/front-integration.md](docs/front-integration.md) for mapping formats.
 

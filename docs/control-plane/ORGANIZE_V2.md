@@ -14,7 +14,7 @@ The plan session has a 30-turn budget. Rejected proposals return concrete errors
 
 The coordinator verifies the receipt, H5ADs, manifests, upstream snapshots, and mapping. Then, the coordinator publishes atomically to a fresh output root. Per-sample reads the confirmed map. It does not identify the sample column again. It also skips its optional batch-key suggestion for this path.
 
-The organized matrix keeps expression only in `layers["counts"]`. `X` is an empty placeholder (`uns["X_placeholder"]`). Integer counts wider than 4 bytes become int32. The reserved obs columns are `source_unit`, `eca_source_cell_id`, `eca_pp_batch`, and `eca_pp_cell_type`. See [front-integration.md](../front-integration.md) for the input rules and the sample-map policies.
+The organized matrix keeps expression only in `layers["counts"]`. `X` is an empty placeholder (`uns["X_placeholder"]`). Integer counts wider than 4 bytes become int32. An ECA-PP 0.6 product, which keeps its counts in `X` on the species' whole gene list, is turned into this form at load, without the genes its source does not have. The reserved obs columns are `source_unit`, `eca_source_cell_id`, `eca_pp_batch`, and `eca_pp_cell_type`. See [front-integration.md](../front-integration.md) for the input rules and the sample-map policies.
 
 ## Spec and commands
 

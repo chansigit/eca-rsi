@@ -41,6 +41,21 @@ def source(root, name="A", *, status="ok", code=0, species="mouse", n=6, write_h
     return step
 
 
+def as_eca_pp_06(step):
+    """Rewrite a source() product in ECA-PP 0.6's form: the counts in X (uint32) and no other matrix, on a gene
+    list with one gene the source does not have. Returns the counts."""
+    a = ad.read_h5ad(step / "standardized.h5ad")
+    counts = a.layers["counts"]
+    var = pd.DataFrame({"in_source": [True] * a.n_vars + [False]}, index=[*a.var_names, "nobody-measured"])
+    b = ad.AnnData(sparse.hstack([counts, sparse.csr_matrix((a.n_obs, 1))]).tocsr().astype(np.uint32), obs=a.obs,
+                   var=var, uns={"eca_pp_standardize": {"species": "mouse", "X": "counts"}})
+    b.write_h5ad(step / "standardized.h5ad")
+    result = read_json(step / "result.json")
+    result.update(step_version="0.6.0", metrics={"n_cells": b.n_obs, "n_vars": b.n_vars})
+    write_json(step / "result.json", result)
+    return counts
+
+
 def plan_file(path, names=("A",), split=False):
     members = [{"source": name, "obs_filter": None} for name in names]
     plan = {"analysis_units": [{"name": "test-unit", "members": members,
@@ -116,6 +131,33 @@ def test_a_subset_product_of_eca_pp_is_accepted_like_a_standardized_one(tmp_path
     source(tmp_path / "in2", step_name="probe")
     with pytest.raises(ValueError, match="unsupported result schema/step"):
         organize(tmp_path / "in2", tmp_path / "out2", plan_file(tmp_path / "p2.json"))
+
+
+def test_an_eca_pp_06_product_keeps_its_counts_in_x(tmp_path):
+    """ECA-PP 0.6: X holds the counts and uns says so; organized.h5ad is the same internal form as ever, on the
+    genes the sources have. X without that mark is still no counts."""
+    root, out = tmp_path / "in", tmp_path / "out"
+    old, new = source(root, "A"), source(root, "B")
+    counts = as_eca_pp_06(new)
+    assert [inspect_unit(u)["state"] for u in O.discover(root)[0]] == ["accepted", "accepted"]
+    organize(root, out, plan_file(tmp_path / "p.json", ("A", "B")))
+    o = ad.read_h5ad(L.input_h5ad(L.unit_dir(out, "test-unit")))
+    assert o.X.nnz == 0 and list(o.var_names) == ["0", "1", "2", "3"]      # not the gene nobody measured
+    for name in ("A", "B"):                                                 # a 0.5 and a 0.6 source, one unit
+        assert (o[o.obs.source_unit == name].layers["counts"] != counts).nnz == 0
+    alone = tmp_path / "in-alone"                                           # a unit of one source is not concatenated
+    as_eca_pp_06(source(alone))
+    organize(alone, tmp_path / "out-alone", plan_file(tmp_path / "p-alone.json"))
+    o = ad.read_h5ad(L.input_h5ad(L.unit_dir(tmp_path / "out-alone", "test-unit")))
+    assert o.layers["counts"].dtype == np.int32 and (o.layers["counts"] != counts).nnz == 0
+    assert o.X.nnz == 0 and list(o.var_names) == ["0", "1", "2", "3"]
+    assert o.uns["eca_pp_standardize"] == {"species": "mouse"}             # the X mark no longer holds
+    a = ad.read_h5ad(new / "standardized.h5ad")
+    del a.uns["eca_pp_standardize"]
+    a.write_h5ad(new / "standardized.h5ad")
+    with pytest.raises(ValueError, match="X is not a counts fallback"):
+        inspect_unit(O.discover(root)[0][1])
+    assert old.is_dir()
 
 
 @pytest.mark.parametrize("problem", ["counts", "negative", "dimensions", "species", "schema"])

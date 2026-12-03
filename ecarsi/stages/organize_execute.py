@@ -36,7 +36,9 @@ def _keep_mask(obs, flt):
 def _slim(a) -> None:
     """organized.h5ad is a counts carrier: every consumer (persample subsets,
     OSP QC/cluster, MSP) rebuilds X from layers["counts"], and
-    validate_matrix() refuses X as a counts fallback -- so the upstream's
+    validate_matrix() refuses X as a counts fallback (an ECA-PP 0.6 product,
+    which keeps its counts in X, was turned into this form at load:
+    upstream.counts_in_layer) -- so the upstream's
     normalized X was dead weight, half the matrix bytes of a file kept for
     the unit's lifetime and mirrored. X becomes an empty placeholder rather
     than None: anndata's backed mode needs an X group to serve layers
@@ -56,8 +58,8 @@ def _slim(a) -> None:
 def _load_member(units_by_name: dict, member: dict):
     import anndata as ad
 
-    a = ad.read_h5ad(units_by_name[member["source"]]["h5ad"])
-    from .upstream import load_evidence
+    from .upstream import counts_in_layer, load_evidence
+    a = counts_in_layer(ad.read_h5ad(units_by_name[member["source"]]["h5ad"]))
     _, values, _ = load_evidence(units_by_name[member["source"]], a.obs)
     a.obs["eca_source_cell_id"] = a.obs_names.astype(str)
     for col, s in values.items():
