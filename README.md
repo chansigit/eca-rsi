@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/eca-rsi-logo.svg" alt="ECA-RSI logo: a recursive tiling; each round splits one part finer, and the finer parts get their own colours" width="160" height="160">
+</p>
+
 # ECA-RSI: Recursive Self-Improvement for an Ensemble Cell Atlas
 
 **This workflow provides iterative quality review and cell-type annotation. It converts standardized inputs into a dataset with cell-level decision records.**
