@@ -155,8 +155,6 @@ def test_completed_integration_allows_external_annotation_report(completed_run, 
         lambda **kwargs: SimpleNamespace(fit_transform=lambda x: np.zeros((len(x), kwargs["n_components"]))),
     )
     data.obs["batch"] = "A"  # One batch takes the existing Harmony skip branch.
-    # Isolate numerical libraries from this filesystem recovery test.
-    monkeypatch.setitem(sys.modules, "harmonypy", SimpleNamespace())
     partition = SimpleNamespace(
         labels=pd.DataFrame({"subcluster": ["c0_0"] * data.n_obs}, index=data.obs_names),
         fragments=pd.DataFrame({"subcluster": ["c0_0"]}),

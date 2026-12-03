@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.27 — 2026-12-03
+
+- **Harmony is our own eca-harmony, on the CPU and on a GPU** (decision 0028, owner 2026-12-03). `cellgraph.harmony`
+  calls `eharmonize` of github.com/chansigit/eca-harmony (commit 2bf6b9c, wheel 0.1.0+g2bf6b9c) on the task's CPUs,
+  `cellgraph.harmony_gpu` its CUDA `eharmonize_gpu` on a GPU task; MSP's integration (and zoom-in's) uses one of them
+  whenever there are two batches or more, whatever the number of cells. brisc's Harmony (CPU, from 100 cells),
+  harmonypy (fewer cells, or Harmony parameters given) and rapids-singlecell's (GPU) are no longer called;
+  `harmony_kwargs` are eca-harmony's own parameters. `ops/build-eca-harmony.sh` builds the wheel (CUDA 12.4 for
+  sm_60-sm_90, CPU part for x86-64-v3); the science lock pins it and the images 20261203-1 carry it. Built so,
+  eca-harmony's own check lets NaN input through (`-Ofast`), so cellgraph refuses non-finite input first. The
+  corrected embeddings differ from brisc's about as two seeds do.
+
 ## 0.4.26 — 2026-12-02
 
 - **Counts must be whole numbers.** `upstream.validate_matrix`, which the entrance, the merged unit and each OSP sample

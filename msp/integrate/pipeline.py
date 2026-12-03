@@ -174,30 +174,6 @@ def _preprocess(ad, batch_col, n_top_genes):
         ad.uns["hvg"] = {"flavor": "seurat"}
 
 
-def _run_harmony(pca: np.ndarray, batch_labels: pd.DataFrame, batch_col: str, kwargs: dict) -> np.ndarray:
-    """Array-in/array-out so this can go through a ComputeEndpoint that is
-    not necessarily this process: never pass the AnnData itself, only the
-    PCA matrix and the one obs column harmonypy needs."""
-    import harmonypy
-
-    ho = harmonypy.run_harmony(pca, batch_labels, batch_col, **kwargs)
-    return np.asarray(ho.Z_corr)
-
-
-def _run_harmony_gpu(pca: np.ndarray, batch_labels: pd.DataFrame, batch_col: str, kwargs: dict) -> np.ndarray:
-    """rapids-singlecell's Harmony (C++ kernel, Harmony2 algorithm) -- the
-    GPU counterpart of :func:`_run_harmony`. Only the harmonypy overrides
-    that have the same name and meaning are forwarded."""
-    import anndata as an
-    import rapids_singlecell as rsc
-
-    shared = {k: v for k, v in kwargs.items() if k in ("theta", "sigma", "tau", "ridge_lambda", "max_iter_harmony")}
-    tmp = an.AnnData(obs=batch_labels.reset_index(drop=True), obsm={"X_pca": np.asarray(pca, dtype=np.float32)})
-    rsc.pp.harmony_integrate(tmp, key=batch_col, basis="X_pca", adjusted_basis="X_h", rng=0, **shared)
-    Z = tmp.obsm["X_h"]
-    return np.asarray(Z.get() if hasattr(Z, "get") else Z)
-
-
 def _brisc(ad):
     """The CPU runs on brisc (cellgraph, decision 0027) from cellgraph.MIN_CELLS cells; a GPU run keeps RAPIDS and a
     smaller one scanpy."""
@@ -232,8 +208,6 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts
         )
     del hvg
 
-    # harmonypy >= 2.0 (C++ backend, numpy-only): Z_corr is cells-by-PCs.
-    # Accept either orientation anyway and assert the final shape below.
     if n_samples < 2:
         # nothing to correct across: one sample / one batch level. The rest of
         # the chain (neighbors, leiden, UMAP, QC tables, agents) runs unchanged
@@ -241,39 +215,18 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts
         log.info("== harmony skipped: single batch — X_pca_harmony = X_pca")
         Z = np.array(ad.obsm["X_pca"], copy=True)
         harmony_record = "skipped: single batch"
-    elif _brisc(ad) and not harmony_kwargs:  # the overrides are harmonypy's; they keep harmonypy
-        log.info(f"== harmony (brisc, {cellgraph.threads()} thread(s))")
-        Z = cellgraph.harmony(ad.obsm["X_pca"], ad.obs[batch_col].astype(str).to_numpy())
-        harmony_record = {}
     else:
-        import harmonypy
+        # eca-harmony (decision 0028): on the CPU, or on the GPU of a GPU task; the overrides are its own parameters
+        from importlib.metadata import version
 
-        from ..resources import available_cpus
-
-        # BLAS threads for the C++ solver: the CPUs this process may really
-        # use (affinity mask / cgroup), not the node's core count.
-        kwargs = {"random_state": 0, "ncores": available_cpus(), "verbose": False, **harmony_kwargs}
-        log.info(
-            f"== harmony (harmonypy {getattr(harmonypy, '__version__', '?')}, {kwargs['ncores']} thread(s))"
-            + (f", overrides {harmony_kwargs}" if harmony_kwargs else ", harmonypy defaults"),
-        )
-        # Categorical dtype (the usual obs dtype for a batch column) fails to
-        # deserialize through distributed's task-graph protocol -- decategorize
-        # to plain object dtype before it crosses a ComputeEndpoint boundary.
-        batch_labels = ad.obs[[batch_col]].astype({batch_col: "object"})
         gpu = gpu_requested()
-        with resolve_endpoint() as ep:
-            fut = ep.submit(
-                _run_harmony_gpu if gpu else _run_harmony,
-                ad.obsm["X_pca"],
-                batch_labels,
-                batch_col,
-                kwargs,
-                tier="gpu" if gpu else "cpu",
-            )
-            Z = fut.result()
-        if Z.shape[0] != ad.n_obs:
-            Z = Z.T
+        log.info(
+            f"== harmony (eca-harmony {version('eca-harmony')}, "
+            + ("GPU" if gpu else f"{cellgraph.threads()} thread(s)")
+            + (f"), overrides {harmony_kwargs}" if harmony_kwargs else ")"),
+        )
+        labels = ad.obs[batch_col].astype(str).to_numpy()
+        Z = (cellgraph.harmony_gpu if gpu else cellgraph.harmony)(ad.obsm["X_pca"], labels, **harmony_kwargs)
         harmony_record = {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in harmony_kwargs.items()}
     if Z.shape != (ad.n_obs, n_comps):
         raise ValueError(f"harmony returned shape {Z.shape}, expected ({ad.n_obs}, {n_comps})")
@@ -294,7 +247,7 @@ def _run_cluster_brisc(rep: np.ndarray, n_neighbors: int, resolutions: tuple) ->
 
 
 def _run_cluster(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """Array-in/array-out (see :func:`_run_harmony`): neighbors + leiden at
+    """Array-in/array-out: neighbors + leiden at
     every resolution + UMAP on a bare AnnData that carries only the
     embedding, so the whole graph stage can run on any ComputeEndpoint.
     Leiden partitions travel as ``(codes, categories)`` -- a pandas
@@ -516,13 +469,10 @@ def integrate_adata(
     on merged osp outputs and by zmip on one lineage subset of annotated.h5ad
     (same artifacts, same report).
 
-    harmony_kwargs: passed straight to harmonypy.run_harmony (>= 2.0) on top
-    of msp's fixed random_state=0 and ncores=available_cpus() — theta
-    (diversity penalty, default 2 per covariate), lamb (ridge; default None =
-    auto-estimate), sigma (soft k-means width, 0.1), nclust (default
-    min(round(N/30), 100)), tau, block_size, max_iter_harmony (10),
-    max_iter_kmeans (4), epsilon_cluster (1e-3), epsilon_harmony (1e-2),
-    alpha, batch_prop_cutoff. Recorded in uns["msp"]["harmony"].
+    harmony_kwargs: passed straight to eca-harmony (decision 0028; eharmonize, or eharmonize_gpu on a GPU task) on
+    top of msp's fixed seed=0 and the task's threads, under its own names: theta (diversity penalty, 2), sigma
+    (soft-clustering bandwidth, 0.1), alpha (ridge factor, 0.2), tau (0), num_clusters (min(100, N/30)),
+    max_iterations (10), tolerance (0.01), ... Recorded in uns["msp"]["harmony"].
     meta_extra: extra keys merged into uns["msp"] (zmip records its lineage).
     library_col: the obs column naming each cell's OSP library (its doublet detection run); the doublet checks compare
     RNA within a cluster and library (#70). None compares within the cluster only."""
@@ -566,10 +516,9 @@ def integrate_adata(
         "n_pcs_requested": n_pcs,
         "n_pcs": n_comps,
         "n_neighbors": n_neighbors,
-        # what actually reached harmonypy.run_harmony beyond its defaults
-        # (empty dict = harmonypy defaults: theta=2/covariate, lamb=1,
-        # sigma=0.1, nclust=min(round(N/30),100), max_iter_harmony=10)
-        "harmony": harmony_record,  # kwargs beyond harmonypy defaults, or "skipped: single batch"
+        # what reached eca-harmony beyond its defaults (empty dict = its defaults: theta 2, sigma 0.1, alpha 0.2,
+        # num_clusters min(100, N/30), max_iterations 10)
+        "harmony": harmony_record,  # kwargs beyond eca-harmony's defaults, or "skipped: single batch"
         "n_batches": int(n_samples),
         **(meta_extra or {}),
     }

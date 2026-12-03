@@ -82,4 +82,4 @@ twice the fragments on brisc's, also at lower resolutions).
   Lymph_Node cells: 9 s instead of 28 s, the same 6 cells above the library threshold; brisc's search finds 99.6 % of
   a point's 212 exact neighbours on average (5th percentile 99.1 %), and the count of simulated doublets among them
   differs by more than 5 for 0.8 % of the points (`recall.txt`).
-- Harmony stays brisc's.
+- Harmony stays brisc's (until 0.4.27: since then eca-harmony, [0028](0028-eca-harmony.md)).

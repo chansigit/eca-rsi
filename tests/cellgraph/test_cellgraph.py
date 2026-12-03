@@ -1,5 +1,8 @@
 """cellgraph (decision 0027, amended 2026-12-01): brisc's clipped PCA, neighbour search, UMAP, cxds and Scrublet's
-PCA and neighbours; scanpy's graph and Leiden. Arrays in, arrays out."""
+PCA and neighbours; scanpy's graph and Leiden; eca-harmony's Harmony on the CPU and the GPU (decision 0028). Arrays in,
+arrays out."""
+import shutil
+
 import anndata as ad
 import numpy as np
 import pytest
@@ -118,13 +121,51 @@ def test_scrublet_follows_scanpys():
     assert len(res["uns"]["doublet_scores_sim"]) == 2 * 640 and res["predicted_doublet"].dtype == bool
 
 
-def test_importing_brisc_keeps_the_task_on_its_cpus():
-    """brisc's __init__ widens the CPU affinity to the whole job; the pool pins each task to its own CPUs
-    (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it."""
+def test_importing_brisc_or_eca_harmony_keeps_the_task_on_its_cpus():
+    """brisc's and eca-harmony's __init__ widen the CPU affinity to the whole job; the pool pins each task to its own
+    CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it."""
     import subprocess
     import sys
 
     code = ("import os; cpu = min(os.sched_getaffinity(0)); os.sched_setaffinity(0, {cpu}); import cellgraph; "
-            "cellgraph._cells(5); print(os.sched_getaffinity(0) == {cpu}, cellgraph.threads())")
+            "cellgraph._cells(5); a = os.sched_getaffinity(0) == {cpu}; import numpy as np; "
+            "cellgraph.harmony(np.random.default_rng(0).normal(size=(40, 3)), ['a', 'b'] * 20); "
+            "print(a, os.sched_getaffinity(0) == {cpu}, cellgraph.threads())")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
-    assert out == ["True", "1"]
+    assert out == ["True", "True", "1"]
+
+
+def planted(n=100, seed=0):
+    """Principal components of three populations of n cells, each split over batches a and b, b shifted by 4 on PC 1."""
+    rng = np.random.default_rng(seed)
+    pop, batch = np.repeat([0, 1, 2], n), np.tile(["a", "b"], 3 * n // 2)
+    rep = rng.normal(0, 5, (3, 10))[pop] + rng.normal(0, 1, (3 * n, 10))
+    rep[batch == "b", 0] += 4
+    return rep.astype(np.float32), batch, pop
+
+
+def corrected(z, rep, batch, pop):
+    """The batch shift is mostly gone and every cell still lies nearest its own population's centre."""
+    gap = lambda x: abs(x[batch == "a", 0].mean() - x[batch == "b", 0].mean())  # noqa: E731
+    centres = np.stack([z[pop == p].mean(0) for p in range(3)])
+    nearest = ((z[:, None] - centres[None]) ** 2).sum(-1).argmin(1)
+    return z.shape == rep.shape and z.dtype == np.float32 and gap(z) < gap(rep) / 4 and (nearest == pop).mean() > 0.95
+
+
+def test_harmony_mixes_the_batches_and_keeps_the_populations():
+    rep, batch, pop = planted()
+    z = cellgraph.harmony(rep, batch)
+    assert corrected(z, rep, batch, pop)
+    assert np.array_equal(z, cellgraph.harmony(rep, batch)), "same input, same result"
+    assert cellgraph.harmony(rep[:50], batch[:50]).shape == (50, 10), "a few cells: one cluster, still corrected"
+    rep[5, 3] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        cellgraph.harmony(rep, batch)
+
+
+@pytest.mark.skipif(shutil.which("nvidia-smi") is None, reason="no GPU")
+def test_harmony_on_the_gpu_agrees_with_the_cpu():
+    rep, batch, pop = planted()
+    gpu, cpu = cellgraph.harmony_gpu(rep, batch), cellgraph.harmony(rep, batch)
+    assert corrected(gpu, rep, batch, pop)
+    assert np.linalg.norm(gpu - cpu) / np.linalg.norm(cpu) < 0.05, "the same model; they differ like two seeds"

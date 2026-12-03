@@ -27,8 +27,9 @@ The files `container/control-requirements.lock` and `container/science-requireme
 
 | Package | Version |
 |---|---|
-| ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph` (one repository, decision 0018) | 0.4.26 |
+| ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph` (one repository, decision 0018) | 0.4.27 |
 | brisc / polars (compute image; `cellgraph`, decision 0027) | 0.2.7.dev6+gf7b9812 (built from main, see the science lock) / 2.2.0 |
+| eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.1.0+g2bf6b9c (our own build, see the science lock) |
 | openai-agents / openai | 0.22.3 / 3.23.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
 | temporalio | 1.32.0 |
@@ -337,10 +338,11 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 ```bash
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
-  --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812
+  --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812 \
+  --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/wheel-0.1.0-g2bf6b9c
 ```
 
-(3.6 GB of wheels; docrep comes as an sdist; `--find-links` is for brisc, our own build, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
+(3.6 GB of wheels; docrep comes as an sdist; the two `--find-links` are for brisc and eca-harmony, our own builds, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
 
 ### B.6 Source repositories
 
@@ -355,6 +357,13 @@ fork [chansigit/brisc](https://github.com/chansigit/brisc), branch `eca`: upstre
 release [`wheel-0.2.7.dev6-gf7b9812`](https://github.com/chansigit/brisc/releases/tag/wheel-0.2.7.dev6-gf7b9812), and the
 science lock pins its sha256. For a new commit, `OUT=<dir> bash ops/build-brisc-main.sh` builds the wheel from the
 checkout `$CODE_HOME/src/brisc`; publish it as a release of the fork before the lock pins it (the fork's `WHEELS.md`).
+
+eca-harmony ([chansigit/eca-harmony](https://github.com/chansigit/eca-harmony), the owner's own Harmony, decision 0028)
+is built the same way: `OUT=<dir> bash ops/build-eca-harmony.sh [commit]` builds one wheel from the checkout
+`$CODE_HOME/src/eca-harmony`, the CUDA library with Sherlock's CUDA 12.4 (the release of the image's cuBLAS and
+cuSOLVER) for sm_60 to sm_90 and the CPU part for x86-64-v3. Commit 2bf6b9c is release
+[`wheel-0.1.0-g2bf6b9c`](https://github.com/chansigit/eca-harmony/releases/tag/wheel-0.1.0-g2bf6b9c); the science lock
+pins its sha256. Built so, its own check misses NaN input (`-Ofast`); `cellgraph` checks the input first.
 
 ## C. Run-time configuration
 

@@ -1,7 +1,8 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
-0027, amended 2026-12-01): brisc runs the PCA, Harmony, the neighbour search, the UMAP layout and cxds; scanpy builds the
-graph and its Leiden runs on it, as before 0.4.23. Arrays in, arrays out. osp and msp import it (zmip through msp); a
-GPU worker keeps the RAPIDS path of its kernel. Every result is deterministic for any number of threads.
+0027, amended 2026-12-01): brisc runs the PCA, the neighbour search, the UMAP layout and cxds; scanpy builds the graph
+and its Leiden runs on it, as before 0.4.23. Arrays in, arrays out. osp and msp import it (zmip through msp); a GPU
+worker keeps the RAPIDS path of its kernel. Every result is deterministic for any number of threads. Harmony, on the CPU
+and on a GPU, is our own eca-harmony (decision 0028).
 
 pca() clips each scaled gene at SCALE_MAX, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
 unclipped, a gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on
@@ -29,12 +30,17 @@ def threads() -> int:
     return max(1, len(_AFFINITY))
 
 
+def _keep_affinity():
+    """Put back the task's CPU mask: brisc's and eca-harmony's imports widen it to every CPU of the job."""
+    if os.sched_getaffinity(0) != _AFFINITY:
+        os.sched_setaffinity(0, _AFFINITY)
+
+
 def _brisc():
     """brisc's SingleCell, with the task's CPU affinity restored after brisc's import widened it."""
     from brisc import SingleCell
 
-    if os.sched_getaffinity(0) != _AFFINITY:
-        os.sched_setaffinity(0, _AFFINITY)
+    _keep_affinity()
     return SingleCell
 
 
@@ -85,10 +91,42 @@ def pca(counts, hvg, n_comps) -> np.ndarray:
     return _pcs(_clipped_scaled(X), n_comps)
 
 
-def harmony(rep, batch) -> np.ndarray:
-    """Harmony (brisc's Harmony2) on the embedding `rep`, one batch label per cell. float32."""
-    s = _cells(rep.shape[0], obs={"batch": np.asarray(batch).astype(str)}, obsm={"pca": np.ascontiguousarray(rep, dtype=np.float32)})
-    return np.ascontiguousarray(s.harmonize(QC_column=None, batch_column="batch").obsm["harmony"], dtype=np.float32)
+def _finite(rep) -> np.ndarray:
+    """`rep` as eca-harmony takes it, refused when not finite: its own check misses NaN in our build (-Ofast)."""
+    rep = np.ascontiguousarray(rep, dtype=np.float32)
+    if not np.isfinite(rep).all():
+        raise ValueError("Harmony input has NaN or infinite values")
+    return rep
+
+
+def harmony(rep, batch, **overrides) -> np.ndarray:
+    """Harmony2 on the embedding `rep`, one batch label per cell, by eca-harmony on the task's CPUs (decision 0028).
+    `overrides` are eca-harmony's own parameters (theta, sigma, tau, alpha, max_iterations, ...). float32."""
+    from eca_harmony import eharmonize
+
+    _keep_affinity()
+    z = eharmonize(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), **overrides)
+    return np.ascontiguousarray(z, dtype=np.float32)
+
+
+# The image's CUDA libraries (nvidia-*-cu12 wheels), in dependency order: the GPU library is linked against them by name.
+_CUDA_LIBS = ("nvjitlink/lib/libnvJitLink.so.12", "cublas/lib/libcublasLt.so.12", "cublas/lib/libcublas.so.12",
+              "cusparse/lib/libcusparse.so.12", "cusolver/lib/libcusolver.so.11")
+
+
+def harmony_gpu(rep, batch, **overrides) -> np.ndarray:
+    """harmony() on the GPU this task holds (eca-harmony's CUDA implementation, the same model and parameters)."""
+    import ctypes
+
+    import nvidia
+
+    for lib in _CUDA_LIBS:
+        ctypes.CDLL(os.path.join(nvidia.__path__[0], lib), mode=ctypes.RTLD_GLOBAL)
+    from eca_harmony.gpu import eharmonize_gpu
+
+    _keep_affinity()
+    z = eharmonize_gpu(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), **overrides)
+    return np.ascontiguousarray(z, dtype=np.float32)
 
 
 class _Neighbours:

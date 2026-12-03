@@ -1,0 +1,27 @@
+# 0028 Harmony is our own eca-harmony, on the CPU and on a GPU
+
+Decided 2026-12-03 by the owner ("默认用这个我们的版本，自主可控").
+
+**Context.** Until 0.4.26 three outside implementations ran Harmony: brisc's on the CPU from 100 cells (0027),
+harmonypy below that and whenever a caller passed Harmony parameters, rapids-singlecell's on a GPU worker. The owner
+wrote eca-harmony (github.com/chansigit/eca-harmony, MIT), the same Harmony2 model in a CPU implementation (Cython,
+taken from brisc and made faster: cells reordered into batch-sorted blocks, centroids updated per block, two
+clustering passes per iteration, half-precision storage of the two largest working arrays) and a CUDA one. On its
+README's five atlases (39k-384k cells, 50 PCs) it takes 43-217 ms on the CPU where brisc takes 173-560 ms, and
+6-22 ms on a GPU where rapids-singlecell takes 94-412 ms, with the same batch mixing and cell-type purity.
+
+**Decision.** `cellgraph.harmony` (CPU) and `cellgraph.harmony_gpu` (a GPU task) call eca-harmony's `eharmonize` and
+`eharmonize_gpu` with seed 0 and the task's CPUs as threads; MSP's integration (and so zoom-in's) calls one of them
+whenever there are two batches or more, whatever the number of cells. `harmony_kwargs` of `integrate_adata` are
+eca-harmony's own parameters now (theta, sigma, alpha, tau, num_clusters, max_iterations, ...); no stage passes any.
+harmonypy and rapids-singlecell's Harmony are no longer called (harmonypy stays in the image, eca-harmony's tests
+compare with it).
+
+**Build.** `ops/build-eca-harmony.sh` builds one wheel from a commit of the checkout `$CODE_HOME/src/eca-harmony`
+(the version names it: 0.1.0+g2bf6b9c): the CUDA library with Sherlock's CUDA 12.4, the release of the image's
+cuBLAS and cuSOLVER wheels, for sm_60 to sm_90; the CPU part for x86-64-v3 (AVX2), not the build machine's own CPU.
+The wheel is a release of the repository and the science lock pins its sha256. cellgraph loads the image's CUDA
+libraries before the GPU library, which names them without a path.
+
+**Consequences.** Corrected embeddings differ from brisc's about as much as two seeds do, so clusters of a new run
+or a restart from cross-sample may differ slightly. Released runs are not redone.
