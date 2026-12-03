@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.26 — 2026-12-02
 
 - **Counts must be whole numbers.** `upstream.validate_matrix`, which the entrance, the merged unit and each OSP sample
   pass through, refuses counts with a value more than 1e-6 from a whole number, as ECA-PP 0.6 does when it writes a
