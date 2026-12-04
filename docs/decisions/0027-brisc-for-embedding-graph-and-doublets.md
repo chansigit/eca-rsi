@@ -83,3 +83,10 @@ twice the fragments on brisc's, also at lower resolutions).
   a point's 212 exact neighbours on average (5th percentile 99.1 %), and the count of simulated doublets among them
   differs by more than 5 for 0.8 % of the points (`recall.txt`).
 - Harmony stays brisc's (until 0.4.27: since then eca-harmony, [0028](0028-eca-harmony.md)).
+- Leiden (0.4.29, owner 2026-12-04): `cellgraph.leiden` and `cellgraph.leiden_search` call igraph themselves, and
+  nothing calls `sc.tl.leiden` any more. The igraph graph is the one scanpy builds (same edges and weights), built
+  once for all the resolutions run on it; scanpy rebuilt it on every call (1.0 s of 3.4 s on 67,588 cells). The random
+  numbers come from `random.Random(seed)`, not scanpy's numpy wrapper, which igraph called back for every draw: labels
+  change, modularity does not. msp's overcluster search brackets by factors of 4, interpolates, and stops once the
+  median cluster size is within 15 % of 200: 1-5 Leiden runs instead of 7-10. Numbers in
+  [PERF_20261204](../history/PERF_20261204.md).

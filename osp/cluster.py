@@ -11,7 +11,7 @@ Standard scRNA-seq clustering flow:
   HVG(seurat) → PCA(50) of the scaled HVGs, clipped at 10 → neighbors →
   leiden (adjustable resolution) → umap; from cellgraph.MIN_CELLS cells on the
   CPU the PCA, the neighbour search and the UMAP layout run on brisc through
-  cellgraph (decision 0027; scanpy's graph and Leiden on brisc's neighbours),
+  cellgraph (decision 0027; scanpy's graph on brisc's neighbours, igraph's Leiden through cellgraph.leiden),
   scanpy below it and RAPIDS on a GPU → rank_genes_groups
   (wilcoxon on the log-normalized X) → per-cluster top-N DE gene table → PAGA
   (cluster-cluster connectivity over the neighbors graph).
@@ -137,7 +137,7 @@ def cluster_and_deg(
     single-sample adata.
 
     On the CPU, from cellgraph.MIN_CELLS cells, the PCA, the neighbour search and the UMAP run on brisc (decision
-    0027: IRLBA PCA of the scaled HVGs clipped at 10, scanpy's graph and Leiden on brisc's neighbours); smaller
+    0027: IRLBA PCA of the scaled HVGs clipped at 10, scanpy's graph on brisc's neighbours, cellgraph.leiden); smaller
     samples keep scanpy.
     ``compute_backend="rapids"`` runs PCA, neighbors and UMAP on one visible GPU (Leiden on the CPU). QC, HVG
     selection, DEG, plotting and output contracts are shared. QC metrics are no longer appended to the PCA input
@@ -286,9 +286,8 @@ def cluster_and_deg(
         del hvg
         log.info("== neighbors (use_rep=X_pca)")
         (rsc.pp if rsc else sc.pp).neighbors(ad, use_rep="X_pca", n_neighbors=k)
-        for res, key in zip(resolutions, leiden_keys, strict=True):
-            log.info(f"== leiden {key}")
-            sc.tl.leiden(ad, resolution=float(res), key_added=key, flavor="igraph", n_iterations=2)
+        log.info(f"== leiden {leiden_keys}")
+        cellgraph.leiden(ad, {float(res): key for res, key in zip(resolutions, leiden_keys, strict=True)})
         log.info("== umap")
         # umap-learn's spectral initialisation solves for n_components+1 = 3
         # eigenvectors and crashes when the graph has <= 3 nodes (k >= N); a

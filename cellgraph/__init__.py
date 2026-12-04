@@ -1,6 +1,7 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
 0027, amended 2026-12-01): brisc runs the PCA, the neighbour search, the UMAP layout and cxds; scanpy builds the graph
-and its Leiden runs on it, as before 0.4.23. Arrays in, arrays out. osp and msp import it (zmip through msp); a GPU
+(as before 0.4.23), and igraph's Leiden runs on it through leiden() / leiden_search(): the igraph graph built once for
+all resolutions, the random numbers from random.Random (0.4.29). Arrays in, arrays out. osp and msp import it (zmip through msp); a GPU
 worker keeps the RAPIDS path of its kernel. Every result is deterministic for any number of threads. Harmony, on the CPU
 and on a GPU, is our own eca-harmony (decision 0028).
 
@@ -172,11 +173,9 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     knn = sp.csr_matrix((dist.ravel(), idx.ravel(), np.arange(0, n * (k - 1) + 1, k - 1)), shape=(n, n))
     tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(n).astype(str)), obsm={"X": rep})
     sc.pp.neighbors(tmp, n_neighbors=k, use_rep="X", transformer=_Neighbours(knn, k))
-    labels = {}
-    for r in resolutions:
-        sc.tl.leiden(tmp, resolution=float(r), key_added="_leiden", flavor="igraph", n_iterations=2)
-        col = tmp.obs["_leiden"]
-        labels[float(r)] = (col.cat.codes.to_numpy().astype(np.int32), list(col.cat.categories))
+    keys = {float(r): f"_leiden_{i}" for i, r in enumerate(resolutions)}
+    leiden(tmp, keys)
+    labels = {r: (tmp.obs[k].cat.codes.to_numpy().astype(np.int32), list(tmp.obs[k].cat.categories)) for r, k in keys.items()}
     embedding = np.ascontiguousarray(s.umap(QC_column=None).obsm["umap"], dtype=np.float32) if umap else None
     record = dict(tmp.uns["neighbors"])
     record["params"] = {key: v for key, v in record["params"].items() if key != "use_rep"} | {"knn": "brisc"}
@@ -196,6 +195,110 @@ def store(ad, g, keys):
         ad.uns[key] = {"params": {"resolution": float(r), "random_state": 0, "n_iterations": 2}}
     if g["umap"] is not None:
         ad.obsm["X_umap"] = g["umap"]
+
+
+def _igraph(adjacency):
+    """The igraph graph scanpy's leiden(flavor="igraph") builds: every stored entry of the symmetric adjacency an
+    undirected edge in row-major order, its value the weight (same edges, weights and labels as scanpy's
+    get_igraph_from_adjacency on PBMC68k). From numpy arrays, not a list of tuples: 0.6 s instead of 1.0 s on 67,588
+    cells, and built once for all the resolutions run on it (owner 2026-12-04)."""
+    import igraph as ig
+
+    coo = sp.coo_matrix(adjacency, copy=True)
+    coo.sum_duplicates()
+    nz = coo.data != 0
+    g = ig.Graph(n=coo.shape[0], edges=np.column_stack([coo.row[nz], coo.col[nz]]), directed=False)
+    g.es["weight"] = coo.data[nz]
+    return g
+
+
+def _membership(g, resolution, seed):
+    """(membership, modularity): igraph's Leiden as scanpy's flavor="igraph" runs it (modularity, 2 iterations), with
+    the random numbers of random.Random(seed), whose getrandbits is C; scanpy's wrapper calls numpy back for every draw
+    (0.15-0.25 s of 2.4 s per run on PBMC68k). The labels differ from scanpy's, the quality does not (modularity 0.7747
+    vs 0.7751 at r 1, 0.4924 vs 0.4915 at r 9.9). igraph's own C generator would be as fast, but python-igraph gives no
+    way to seed it (owner 2026-12-04)."""
+    import random
+
+    import igraph as ig
+
+    ig.set_random_number_generator(random.Random(seed))
+    try:
+        p = g.community_leiden(objective_function="modularity", weights="weight", resolution=resolution, n_iterations=2)
+    finally:
+        ig.set_random_number_generator(random)  # python-igraph's default
+    return np.asarray(p.membership), p.modularity
+
+
+def leiden(ad, keys, *, adjacency=None, seed=0, restrict_to=None):
+    """Leiden at each resolution of `keys` ({resolution: obs key}) on one graph built once (ad.obsp["connectivities"]
+    unless `adjacency`), written as scanpy's tl.leiden writes it: obs[key] categorical with natsorted string
+    categories, uns[key] {"params", "modularity"}. restrict_to=(obs key, [categories]) clusters only those cells; they
+    get scanpy's labels ("3,0", "3,1"), every other cell keeps its own."""
+    import pandas as pd
+    from natsort import natsorted
+
+    adjacency = ad.obsp["connectivities"] if adjacency is None else adjacency
+    inside = None
+    if restrict_to is not None:
+        rkey, cats = restrict_to
+        for c in cats:
+            if c not in ad.obs[rkey].cat.categories:
+                raise ValueError(f"{c!r} is not a valid category for {rkey!r}")
+        inside = ad.obs[rkey].isin(cats).to_numpy()
+        adjacency = sp.csr_matrix(adjacency)[inside][:, inside]
+    g = _igraph(adjacency)
+    for r, key in keys.items():
+        m, q = _membership(g, float(r), seed)
+        groups = m.astype(str)
+        if inside is not None:
+            whole = ad.obs[rkey].astype(str).to_numpy(dtype=object)
+            whole[inside] = [f"{'-'.join(cats)},{x}" for x in groups]
+            groups = whole
+        ad.obs[key] = pd.Categorical(values=groups, categories=natsorted(map(str, np.unique(groups))))
+        ad.uns[key] = {"params": {"resolution": r, "random_state": seed, "n_iterations": 2}, "modularity": q}
+
+
+def leiden_search(adjacency, target, tolerance, seed=0) -> tuple[np.ndarray, float]:
+    """(labels, resolution): Leiden at the first resolution whose median cluster size is within `tolerance` (a
+    fraction) of `target`, else the closest one tried. From resolution 1 by factors of 4 until the target is
+    bracketed, then up to 5 steps that interpolate log resolution against log median size (close to a line). The
+    median is not monotone in the resolution (a PBMC68k lineage: r 1.41 -> 233, 1.68 -> 344, 2 -> 193), so a finer
+    search only chases noise: on PBMC68k and five lineages this takes 1-5 runs where doubling and 5 bisections took
+    7-10 (owner 2026-12-04: 15 %). Fewer than 2 x target cells: resolution 0.1."""
+    import math
+
+    g = _igraph(adjacency)
+    tried = {}
+
+    def median(r):
+        if r not in tried:
+            m, _ = _membership(g, r, seed)
+            tried[r] = (float(np.median(np.bincount(m))), m)
+        return tried[r][0]
+
+    def off(r):
+        return abs(math.log(tried[r][0] / target))
+
+    tol = math.log(1 + tolerance)
+    if g.vcount() < 2 * target:
+        median(0.1)
+    else:
+        lo = hi = 1.0
+        if median(1.0) > target:
+            while median(hi) > target and off(hi) > tol and hi < 512:
+                lo, hi = hi, hi * 4
+        else:
+            while median(lo) < target and off(lo) > tol and lo > 0.02:
+                lo, hi = lo / 4, lo
+        for _ in range(5):
+            if min(off(r) for r in tried) <= tol:
+                break
+            a, b = math.log(tried[lo][0] / target), math.log(tried[hi][0] / target)
+            mid = math.exp(math.log(lo) + a / (a - b) * math.log(hi / lo)) if a > 0 > b else math.sqrt(lo * hi)
+            lo, hi = (mid, hi) if median(mid) > target else (lo, mid)
+    best = min(tried, key=lambda r: (off(r), r))
+    return tried[best][1].astype(str), best
 
 
 def doublets(counts) -> tuple[np.ndarray, float]:

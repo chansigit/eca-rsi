@@ -19,6 +19,8 @@ import pandas as pd
 import scanpy as sc
 import scipy.sparse as sp
 
+import cellgraph
+
 from .cluster import (  # importing osp.cluster also selects the Agg backend
     _UMAP_AXES_RECT,
     _UMAP_DPI,
@@ -116,14 +118,7 @@ def _subcluster_once(ad, key, cluster, resolution, new_key):
     cell keeps its previous label. Returns (n_subclusters, summary_text);
     n_subclusters == 0 means no split happened (column removed again)."""
     parent_mask = (ad.obs[key].astype(str) == cluster).values
-    sc.tl.leiden(
-        ad,
-        restrict_to=(key, [cluster]),
-        resolution=resolution,
-        key_added=new_key,
-        flavor="igraph",
-        n_iterations=2,
-    )
+    cellgraph.leiden(ad, {resolution: new_key}, restrict_to=(key, [cluster]))
     sub_labels = ad.obs[new_key][parent_mask].astype(str)
     subs = cluster_order(sub_labels)
     if len(subs) < 2:

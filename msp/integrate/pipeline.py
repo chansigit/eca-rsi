@@ -258,12 +258,9 @@ def _run_cluster(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
 
     tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(rep.shape[0]).astype(str)), obsm={"X_pca_harmony": rep})
     sc.pp.neighbors(tmp, use_rep="X_pca_harmony", n_neighbors=n_neighbors)
-    leiden = {}
-    for r in resolutions:
-        key = f"msp_leiden_r{r}"
-        sc.tl.leiden(tmp, resolution=r, key_added=key, flavor="igraph", n_iterations=2)
-        col = tmp.obs[key]
-        leiden[key] = (col.cat.codes.to_numpy(), list(col.cat.categories))
+    keys = {r: f"msp_leiden_r{r}" for r in resolutions}
+    cellgraph.leiden(tmp, keys)
+    leiden = {key: (tmp.obs[key].cat.codes.to_numpy(), list(tmp.obs[key].cat.categories)) for key in keys.values()}
     sc.tl.umap(tmp)
     return {
         "obsp": {k: tmp.obsp[k] for k in tmp.obsp},
@@ -291,12 +288,9 @@ def _run_cluster_gpu(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> d
         obsm={"X_pca_harmony": np.asarray(rep, dtype=np.float32)},
     )
     rsc.pp.neighbors(tmp, use_rep="X_pca_harmony", n_neighbors=n_neighbors, rng=0)
-    leiden = {}
-    for r in resolutions:
-        key = f"msp_leiden_r{r}"
-        sc.tl.leiden(tmp, resolution=r, key_added=key, flavor="igraph", n_iterations=2)
-        col = tmp.obs[key]
-        leiden[key] = (col.cat.codes.to_numpy(), list(col.cat.categories))
+    keys = {r: f"msp_leiden_r{r}" for r in resolutions}
+    cellgraph.leiden(tmp, keys, adjacency=_to_host(tmp.obsp["connectivities"]))
+    leiden = {key: (tmp.obs[key].cat.codes.to_numpy(), list(tmp.obs[key].cat.categories)) for key in keys.values()}
     rsc.tl.umap(tmp, rng=0)
     return {
         "obsp": {k: _to_host(tmp.obsp[k]) for k in tmp.obsp},

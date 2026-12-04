@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.29 — not released yet
+
+- **Leiden builds its graph once and draws seeded random numbers in C** (owner 2026-12-04): `cellgraph.leiden` and
+  `cellgraph.leiden_search` replace every `sc.tl.leiden` (osp's and msp's resolutions, DecontX's coarse clusters, the
+  subcluster tools, msp's overcluster, zoom-in's stress check). The igraph graph is scanpy's, built once for all
+  resolutions instead of once per call; the random numbers come from `random.Random(seed)` instead of scanpy's numpy
+  wrapper, so the labels change and their quality does not.
+- **The overcluster search stops within 15 %** (owner 2026-12-04): it brackets the resolution by factors of 4,
+  interpolates log resolution against log median cluster size, and stops at a median within 15 % of 200 cells; on
+  PBMC68k and five zoom-in lineages 1-5 Leiden runs instead of 7-10 (67,588 cells: 10.7 s instead of 21.6 s).
+  PBMC68k's cross-sample compute on 4 CPUs: 194 s → 171 s (docs/history/PERF_20261204.md).
+- **Repelled UMAP labels are capped at 10 s** (owner 2026-12-04): adjustText had no limit of its own; below the cap
+  every panel is pixel-identical.
+
 ## 0.4.28 — 2026-12-04
 
 - **The numerical stack is current** (owner 2026-12-04: "跟得上趟更久"): numpy 2.2.6 → 2.5.5, scipy 1.16.3 → 1.18.1,

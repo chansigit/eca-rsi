@@ -1,5 +1,5 @@
 """cellgraph (decision 0027, amended 2026-12-01): brisc's clipped PCA, neighbour search, UMAP, cxds and Scrublet's
-PCA and neighbours; scanpy's graph and Leiden; eca-harmony's Harmony on the CPU and the GPU (decision 0028). Arrays in,
+PCA and neighbours; scanpy's graph; igraph's Leiden through leiden() and leiden_search(); eca-harmony's Harmony on the CPU and the GPU (decision 0028). Arrays in,
 arrays out."""
 import shutil
 
@@ -64,8 +64,46 @@ def test_the_stored_graph_serves_paga_and_a_restricted_leiden():
     n = a.obs["leiden_r1.0"].nunique()
     assert a.uns["paga"]["connectivities"].shape == (n, n)
     first = a.obs["leiden_r1.0"].cat.categories[0]
-    sc.tl.leiden(a, restrict_to=("leiden_r1.0", [first]), resolution=2.0, key_added="sub", flavor="igraph", n_iterations=2)
-    assert a.obs["sub"].nunique() >= n
+    cellgraph.leiden(a, {2.0: "sub"}, restrict_to=("leiden_r1.0", [first]))
+    inside = (a.obs["leiden_r1.0"] == first).to_numpy()
+    assert a.obs["sub"].nunique() >= n and a.obs["sub"][inside].str.startswith(f"{first},").all(), "scanpy's names"
+    assert (a.obs["sub"][~inside].astype(str) == a.obs["leiden_r1.0"][~inside].astype(str)).all()
+    with pytest.raises(ValueError, match="not a valid category"):
+        cellgraph.leiden(a, {2.0: "sub"}, restrict_to=("leiden_r1.0", ["no such cluster"]))
+
+
+def test_leiden_runs_on_scanpys_graph_built_once_and_its_seed_fixes_the_labels():
+    """leiden(): the igraph graph is the one scanpy builds (edges, weights); random.Random(seed) repeats the labels;
+    obs and uns are written as scanpy's tl.leiden writes them."""
+    from natsort import natsorted
+    from scanpy._utils import get_igraph_from_adjacency
+
+    counts, _ = populations()
+    _, g = run(counts)
+    mine, scanpys = cellgraph._igraph(g["connectivities"]), get_igraph_from_adjacency(g["connectivities"], directed=False)
+    assert mine.get_edgelist() == scanpys.get_edgelist() and np.array_equal(mine.es["weight"], scanpys.es["weight"])
+    runs = []
+    for _ in range(2):
+        a = ad.AnnData(np.zeros((360, 1), dtype=np.float32))
+        a.obsp["connectivities"] = g["connectivities"]
+        cellgraph.leiden(a, {0.5: "a", 3.0: "b"})
+        runs.append(a)
+    assert all(runs[0].obs[k].equals(runs[1].obs[k]) for k in ("a", "b")), "same seed, same labels"
+    cats = list(runs[0].obs["b"].cat.categories)
+    assert cats == natsorted(cats) and cats[0] == "0" and runs[0].obs["b"].nunique() > runs[0].obs["a"].nunique()
+    assert runs[0].uns["a"]["params"] == {"resolution": 0.5, "random_state": 0, "n_iterations": 2}
+    assert 0 < runs[0].uns["a"]["modularity"] < 1
+
+
+def test_leiden_search_stops_within_the_tolerance():
+    counts, _ = populations()
+    _, g = run(counts)
+    labels, r = cellgraph.leiden_search(g["connectivities"], 30, 0.15)
+    median = np.median(np.unique(labels, return_counts=True)[1])
+    assert labels.shape == (360,) and 30 / 1.15 <= median <= 30 * 1.15 and r > 1
+    again, same = cellgraph.leiden_search(g["connectivities"], 30, 0.15)
+    assert same == r and np.array_equal(again, labels)
+    assert cellgraph.leiden_search(g["connectivities"], 200, 0.15)[1] == 0.1, "fewer than 2 x target cells"
 
 
 def test_cxds_threshold_reproduces_its_calls():

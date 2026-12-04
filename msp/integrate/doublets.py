@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
+import cellgraph
+
 THRESHOLD_COL = "osp_doublet_threshold"  # per cell: its library's doublet threshold, Scrublet or cxds (eca-rsi fills it)
 SIM_FALLBACK_QUANTILE = (
     0.75  # an untrusted threshold is replaced by this quantile of the simulated scores
@@ -35,6 +37,7 @@ OVERCLUSTER_SIZE = (
     200  # median cluster size of the over-clustering the doublet-cluster check uses
 )
 OVERCLUSTER_SEED = 0
+OVERCLUSTER_TOLERANCE = 0.15  # the search stops within 15 % of OVERCLUSTER_SIZE (owner 2026-12-04)
 DOUBLET_CLUSTER_SHARE = 0.5
 DOUBLET_CLUSTER_MIN_CELLS = 20
 OWN_GENE_IN, OWN_GENE_OUT = (
@@ -142,48 +145,12 @@ def own_gene_counts(X, groups, targets, min_cells=DOUBLET_CLUSTER_MIN_CELLS):
     return out
 
 
-def overcluster(ad, target=OVERCLUSTER_SIZE, seed=OVERCLUSTER_SEED, key="_overcluster"):
-    """(labels, resolution): Leiden on ad's kNN graph at the resolution whose median cluster size is closest to
-    `target` (a fixed resolution would give different sizes in datasets of different sizes). Bracketed by
-    doubling, then a few log-scale bisections; the seed is fixed."""
-    import scanpy as sc
-
-    tried = {}
-
-    def run(r):
-        if r not in tried:
-            sc.tl.leiden(
-                ad,
-                resolution=r,
-                key_added=key,
-                flavor="igraph",
-                n_iterations=2,
-                random_state=seed,
-                adjacency=ad.obsp["connectivities"],
-            )
-            labels = ad.obs.pop(key).astype(str)
-            tried[r] = (float(np.median(labels.value_counts().to_numpy())), labels)
-        return tried[r][0]
-
-    if ad.n_obs < 2 * target:
-        run(0.1)
-        return tried[0.1][1], 0.1
-    lo = hi = 1.0
-    if run(1.0) > target:
-        while run(hi) > target and hi < 512:
-            lo, hi = hi, hi * 2
-    else:
-        while run(lo) < target and lo > 0.02:
-            lo, hi = lo / 2, lo
-    for _ in range(5):
-        mid = math.sqrt(lo * hi)
-        if run(mid) > target:
-            lo = mid
-        else:
-            hi = mid
-    best = min(tried, key=lambda r: (abs(math.log(tried[r][0] / target)), r))
-    return tried[best][1], best
-
+def overcluster(ad, target=OVERCLUSTER_SIZE, seed=OVERCLUSTER_SEED):
+    """(labels, resolution): Leiden on ad's kNN graph at a resolution whose median cluster size is within
+    OVERCLUSTER_TOLERANCE of `target` (a fixed resolution would give different sizes in datasets of different sizes);
+    cellgraph.leiden_search, the seed fixed."""
+    labels, resolution = cellgraph.leiden_search(ad.obsp["connectivities"], target, OVERCLUSTER_TOLERANCE, seed)
+    return pd.Series(labels, index=ad.obs_names.copy(), dtype=object), resolution
 
 def doublet_clusters(X, labels, above, min_cells=DOUBLET_CLUSTER_MIN_CELLS):
     """(removed cells, per-cluster table): clusters of at least min_cells cells with at least

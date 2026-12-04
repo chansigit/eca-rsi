@@ -18,6 +18,8 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 
+import cellgraph
+
 from .deg_logging import rank_genes_groups
 from .evidence import (
     QC_COLS,
@@ -37,9 +39,7 @@ def _subcluster_once(ad, key, cluster, resolution, new_key, remove_mask, *, comp
     remove_mask cells — same DEG-only exclusion as check_deg / the
     precomputed deg_global_*/deg_local_* CSVs."""
     parent_mask = (ad.obs[key].astype(str) == cluster).values
-    sc.tl.leiden(
-        ad, restrict_to=(key, [cluster]), resolution=resolution, key_added=new_key, flavor="igraph", n_iterations=2
-    )
+    cellgraph.leiden(ad, {resolution: new_key}, restrict_to=(key, [cluster]))
     sub_labels = ad.obs[new_key][parent_mask].astype(str)
     subs = cluster_order(sub_labels)
     if len(subs) < 2:

@@ -138,8 +138,9 @@ def test_completed_integration_allows_external_annotation_report(completed_run, 
     def hvg(subset, **kwargs):
         subset.var["highly_variable"] = True
 
-    def leiden(subset, key_added, **kwargs):
-        subset.obs[key_added] = pd.Categorical(["0"] * subset.n_obs)
+    def leiden(subset, keys, **kwargs):
+        for key in keys.values():
+            subset.obs[key] = pd.Categorical(["0"] * subset.n_obs)
 
     def umap(subset):
         subset.obsm["X_umap"] = np.arange(subset.n_obs * 2).reshape(-1, 2).astype(float)
@@ -147,7 +148,7 @@ def test_completed_integration_allows_external_annotation_report(completed_run, 
     monkeypatch.setattr(pipeline.sc.pp, "highly_variable_genes", hvg)
     monkeypatch.setattr(pipeline.sc.pp, "scale", lambda *args, **kwargs: None)
     monkeypatch.setattr(pipeline.sc.pp, "neighbors", lambda *args, **kwargs: None)
-    monkeypatch.setattr(pipeline.sc.tl, "leiden", leiden)
+    monkeypatch.setattr(pipeline.cellgraph, "leiden", leiden)
     monkeypatch.setattr(pipeline.sc.tl, "umap", umap)
     monkeypatch.setattr(
         pipeline,

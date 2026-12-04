@@ -342,7 +342,7 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
             tmp = tmp[:, tmp.var["highly_variable"]].copy()
         sc.pp.pca(tmp, n_comps=min(n_pcs, tmp.n_vars - 1, tmp.n_obs - 1), random_state=0)
         sc.pp.neighbors(tmp, n_neighbors=min(15, tmp.n_obs - 1), random_state=0)
-        sc.tl.leiden(tmp, resolution=resolution, key_added="z", flavor="igraph", n_iterations=2)
+        cellgraph.leiden(tmp, {resolution: "z"})
         z = tmp.obs["z"].cat.codes.to_numpy()
     if len(np.unique(z)) < 2:
         raise ValueError(
