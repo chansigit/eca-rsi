@@ -26,14 +26,24 @@ mkdir -p "$WORK/replaced"; cd "$WORK"
 PACKAGES="ecarsi osp msp zmip standissect_lite harness_bridge genesets cellgraph violins"   # decision 0018: one repository
 git -C "$REPO" archive HEAD $PACKAGES container pyproject.toml README.md > eca-rsi.tar
 # A distribution's own files by its RECORD (a hand-installed one has only top_level.txt) and its dist-info, moved
-# aside; never "..", "bin" (shared console scripts) or hidden names. Prints each site it was in.
+# aside; never "..", "bin" (shared console scripts) or hidden names. Prints each site it was in. A directory other
+# distributions' RECORDs also list (a namespace, like scverse's testing/: anndata, scanpy, fast-array-utils, ...) loses
+# only this distribution's entries in it (images 20261204-1 lost four packages' testing/<name> by moving it whole).
 take_out() {  # <image name> <site> <distribution>
-  local info tops top
+  local info paths top others sub
   for info in "$2"/"$3"-*.dist-info; do
     [ -d "$info" ] || continue
-    if [ -f "$info/RECORD" ]; then tops=$(cut -d, -f1 "$info/RECORD" | cut -d/ -f1); else tops=$(cat "$info/top_level.txt"); fi
-    for top in $(printf '%s\n' $tops "$(basename "$info")" | sort -u | grep -vxE '\.\.?|bin|__pycache__|\..*'); do
-      [ -e "$2/$top" ] && mv "$2/$top" "replaced/$1-$(basename "$2")-$top-$RANDOM"
+    # read first: the dist-info itself is one of the entries moved below
+    if [ -f "$info/RECORD" ]; then paths=$(cut -d, -f1 "$info/RECORD"); else paths=$(cat "$info/top_level.txt"); fi
+    for top in $(printf '%s\n' $paths "$(basename "$info")" | cut -d/ -f1 | sort -u | grep -vxE '\.\.?|bin|__pycache__|\..*'); do
+      others=$(grep -lE "^${top//./\\.}/" "$2"/*.dist-info/RECORD | grep -vxF "$info/RECORD" || true)
+      if [ -d "$2/$top" ] && [ -n "$others" ]; then
+        for sub in $(printf '%s\n' $paths | grep "^$top/" | cut -d/ -f2 | sort -u | grep -vxE '__pycache__|\..*'); do
+          [ -e "$2/$top/$sub" ] && mv "$2/$top/$sub" "replaced/$1-$(basename "$2")-$top-$sub-$RANDOM"
+        done
+      else
+        [ -e "$2/$top" ] && mv "$2/$top" "replaced/$1-$(basename "$2")-$top-$RANDOM"
+      fi
     done
     echo "$2"
   done
@@ -68,10 +78,17 @@ for name in control science; do
       fi
       # the host's pip installs for the images' platform (Debian 13: glibc 2.41, CPython 3.12), not the host's (CentOS 7);
       # pip takes a manylinux_2_Y tag literally (a wheel built for glibc 2.39 does not match 2_41), so name every glibc
-      # from 2.41 down to 2.17 (manylinux2014, which pip expands to the older legacy tags)
-      for site in ${sites[@]+"${sites[@]}"}; do "$HP" -m pip install -q --no-deps --no-compile --only-binary=:all: \
-        $(for y in $(seq 41 -1 17); do echo "--platform manylinux_2_${y}_x86_64"; done) --platform manylinux2014_x86_64 \
-        --implementation cp --python-version 3.12 --target "$site" "$whl"; done
+      # from 2.41 down to 2.17 (manylinux2014, which pip expands to the older legacy tags). Into an empty directory, then
+      # merged: pip --target skips a directory the site already has, so a namespace one (above) would stay without this
+      # wheel's part. Its bin/ stays out (the scripts would name the host's python).
+      for site in ${sites[@]+"${sites[@]}"}; do
+        t=$(mktemp -d "$PWD/wheel.XXXXXX")
+        "$HP" -m pip install -q --no-deps --no-compile --only-binary=:all: \
+          $(for y in $(seq 41 -1 17); do echo "--platform manylinux_2_${y}_x86_64"; done) --platform manylinux2014_x86_64 \
+          --implementation cp --python-version 3.12 --target "$t" "$whl"
+        if [ -d "$t/bin" ]; then mv "$t/bin" "replaced/$name-$(basename "$site")-bin-$RANDOM"; fi
+        cp -a "$t"/. "$site"/
+      done
     done
   fi
   if [ -n "$HQ_BIN" ]; then mv "sb-$name/opt/rsi-bin/hq" "replaced/$name-hq"; install -m 755 "$HQ_BIN" "sb-$name/opt/rsi-bin/hq"; fi
@@ -95,6 +112,14 @@ import subprocess
 print('$name', json.load(open('/opt/eca-rsi/BUILD.json'))['eca_rsi_commit'], v, 'duplicates:', dups or 'none', 'ecarsi:', ecarsi.__file__,
       subprocess.run(['/opt/rsi-bin/hq', '--version'], capture_output=True, text=True).stdout.strip())
 if dups: raise SystemExit('two versions of one distribution: a wheel did not replace the old one')
+import csv
+lost = {}
+for d in m.distributions():  # every file a RECORD lists is there (3.12's Distribution.files leaves missing ones out)
+    for row in csv.reader((d.read_text('RECORD') or '').splitlines()):
+        p = row[0] if row else ''
+        if p and not p.startswith(('..', 'bin/')) and '__pycache__' not in p and not d.locate_file(p).exists():
+            lost.setdefault(d.metadata['Name'], []).append(p)
+if lost: raise SystemExit('files of installed distributions are missing: ' + str({k: x[:3] for k, x in lost.items()}))
 import importlib
 # decision 0018: the repository's packages come from the snapshot, never from an installed copy
 for k in ('harness_bridge',) + (('osp', 'msp', 'zmip', 'standissect_lite', 'cellgraph', 'violins') if '$name' == 'science' else ()):
