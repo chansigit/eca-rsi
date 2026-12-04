@@ -176,3 +176,18 @@ def test_the_pool_names_no_stage_operation():
                   if isinstance(node, ast.Constant) and node.value in names and id(node) not in docstrings}
     assert not found, sorted(found)
 
+
+
+def test_every_package_is_shipped():
+    """Every top-level package of pyproject goes into a published version and into the images (their archive lists
+    name the packages: a new one left out of them fails at its first import in production)."""
+    import re
+    import tomllib
+
+    packages = {p.split(".")[0] for p in tomllib.loads((REPO / "pyproject.toml").read_text())["tool"]["setuptools"]["packages"]}
+    for script in ("ops/publish-version.sh", "ops/build-images.sh", "ops/build-images-update.sh"):
+        text = (REPO / script).read_text()
+        listed = set()
+        for archived, variable in re.findall(r'archive (?:HEAD|"\$COMMIT") ([^|>]*)|PACKAGES="([^"]*)"', text):
+            listed |= set((archived or variable).split())
+        assert packages <= listed, f"{script} does not ship {sorted(packages - listed)}"

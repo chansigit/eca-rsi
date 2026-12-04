@@ -67,6 +67,7 @@ SCIENCE_ONLY = [
     "test_top.py",
     "test_zoomin_reassign_guard.py",
     "test_zoomin_v2.py",
+    "violins/test_violins.py",
     "zmip/test_api.py",
     "zmip/test_pipeline_guards.py",
     "zmip/test_publication_runtime.py",

@@ -23,7 +23,7 @@ WORK=$BUILD_DIR/images-$STAMP
 git -C "$REPO" diff --quiet && git -C "$REPO" diff --cached --quiet || { echo "eca-rsi checkout is dirty"; exit 2; }
 COMMIT=$(git -C "$REPO" rev-parse --short HEAD)
 mkdir -p "$WORK/replaced"; cd "$WORK"
-PACKAGES="ecarsi osp msp zmip standissect_lite harness_bridge genesets cellgraph"   # decision 0018: one repository
+PACKAGES="ecarsi osp msp zmip standissect_lite harness_bridge genesets cellgraph violins"   # decision 0018: one repository
 git -C "$REPO" archive HEAD $PACKAGES container pyproject.toml README.md > eca-rsi.tar
 # A distribution's own files by its RECORD (a hand-installed one has only top_level.txt) and its dist-info, moved
 # aside; never "..", "bin" (shared console scripts) or hidden names. Prints each site it was in.
@@ -97,7 +97,7 @@ print('$name', json.load(open('/opt/eca-rsi/BUILD.json'))['eca_rsi_commit'], v, 
 if dups: raise SystemExit('two versions of one distribution: a wheel did not replace the old one')
 import importlib
 # decision 0018: the repository's packages come from the snapshot, never from an installed copy
-for k in ('harness_bridge',) + (('osp', 'msp', 'zmip', 'standissect_lite', 'cellgraph') if '$name' == 'science' else ()):
+for k in ('harness_bridge',) + (('osp', 'msp', 'zmip', 'standissect_lite', 'cellgraph', 'violins') if '$name' == 'science' else ()):
     if not importlib.import_module(k).__file__.startswith('/opt/eca-rsi/'): raise SystemExit(k + ' does not come from /opt/eca-rsi')
 if '$name' == 'science':  # every kernel name eca-rsi uses resolves (decision 0014)
     for k in ('osp', 'msp', 'zmip'):

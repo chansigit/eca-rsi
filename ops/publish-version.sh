@@ -16,7 +16,7 @@ VERSIONS=$CODE_HOME/versions; DEST=$VERSIONS/$NAME
 [ -e "$DEST" ] && { echo "already published: $DEST"; exit 0; }
 mkdir -p "$VERSIONS"; chmod 700 "$VERSIONS"
 TMP=$(mktemp -d "$VERSIONS/.$NAME.XXXX")
-git -C "$REPO" archive "$COMMIT" ecarsi osp msp zmip standissect_lite harness_bridge genesets cellgraph container | tar -x -C "$TMP"
+git -C "$REPO" archive "$COMMIT" ecarsi osp msp zmip standissect_lite harness_bridge genesets cellgraph violins container | tar -x -C "$TMP"
 PACKAGE=$(git -C "$REPO" show "$COMMIT:pyproject.toml" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -1)   # #50
 printf '{"name": "%s", "commit": "%s", "package_version": "%s", "published": "%s", "control_image": "%s", "science_image": "%s"}\n' \
   "$NAME" "$COMMIT" "$PACKAGE" "$(date -Iseconds)" "$IMG" "$SCIENCE_IMG" > "$TMP/version.json"
