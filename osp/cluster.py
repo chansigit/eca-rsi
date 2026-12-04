@@ -87,6 +87,7 @@ import scipy.sparse as sp
 from sklearn.decomposition import PCA
 
 import cellgraph
+from violins import cluster_colors, violins
 
 from ._io import atomic_write_dataframe_csv, atomic_write_h5ad
 from .qc import assert_single_sample, cluster_order, decontx_top_genes, qc_one_sample
@@ -593,10 +594,12 @@ def _plot_qc_violin(ad, cluster_key, figdir):
     if not qc_cols:
         return
     log.info(f"== plotting QC violin by {cluster_key} -> {figdir}")
+    colors = cluster_colors(ad, cluster_key)
 
     for col in qc_cols:
         fig, ax = plt.subplots(figsize=_PLOT_FIGSIZE)
-        sc.pl.violin(ad, keys=col, groupby=cluster_key, rotation=90, stripplot=False, ax=ax, show=False)
+        violins(ax, ad.obs[col], ad.obs[cluster_key], colors=colors)  # matplotlib alone: sc.pl.violin took 3x as long
+        ax.tick_params(axis="x", labelrotation=90)
         ax.set_title(col)
         ax.set_ylabel("")
         fig.tight_layout()

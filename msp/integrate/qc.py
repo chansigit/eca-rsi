@@ -10,7 +10,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
-import scanpy as sc
+
+from violins import cluster_colors, violins
 
 from ..plots import UMAP_DPI, save_single_umap, slug
 
@@ -44,10 +45,17 @@ def _qc_outputs(ad, batch_col, primary_key, outdir, figdir, leiden_keys=(), reso
     # see whether a minor sibling's QC profile diverges from its main core
     violin_key = "standissect_product" if "standissect_product" in ad.obs else primary_key
     log_metrics = {"n_genes_by_counts", "total_counts"}  # heavy-tailed counts
+    colors = cluster_colors(ad, violin_key)
     for m, _ in metrics:
-        sc.pl.violin(ad, m, groupby=violin_key, stripplot=False, rotation=90, show=False, log=m in log_metrics)
-        plt.savefig(os.path.join(figdir, f"qc_violin_{slug(m)}.png"), dpi=UMAP_DPI, bbox_inches="tight")
-        plt.close("all")
+        # drawn with matplotlib alone (violins): sc.pl.violin's scanpy and seaborn took 3x as long for the same figure;
+        # sc.pl.violin's canvas for one panel, so the image keeps its size
+        fig = plt.figure(figsize=(8.046, 4.8))
+        ax = fig.add_axes((0.124, 0.15, 0.674, 0.73))
+        violins(ax, ad.obs[m], ad.obs[violin_key], colors=colors, log=m in log_metrics)
+        ax.tick_params(axis="x", labelrotation=90)
+        ax.set_ylabel(m)
+        fig.savefig(os.path.join(figdir, f"qc_violin_{slug(m)}.png"), dpi=UMAP_DPI, bbox_inches="tight")
+        plt.close(fig)
 
     if "_qc_action" in ad.obs:
         order = [c for c in ("keep", "flag", "drop") if c in set(ad.obs["_qc_action"].astype(str))]

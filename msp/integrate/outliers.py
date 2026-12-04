@@ -13,7 +13,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import seaborn as sns
+
+from violins import violins
 
 from ..plots import UMAP_DPI, save_single_umap, slug
 
@@ -113,9 +114,8 @@ def _leiden_cluster_qc_violins(ad, leiden_keys, resolutions, figdir):
                 cutoff = cutoff.iloc[:0]
 
             fig, ax = plt.subplots(figsize=(max(6, len(order) * 0.5), 4))
-            sns.violinplot(
-                data=ad.obs, x=key, y=m, order=order, cut=0, inner="quartile", color="#cfe3f7", linewidth=0.8, ax=ax
-            )
+            violins(ax, ad.obs[m], ad.obs[key].astype(str), order=order, norm="area", quartiles=True, linewidth=0.8)
+            ax.set_ylabel(m)
             for xi, cl in enumerate(order):
                 if cl in cutoff.index:
                     ax.hlines(cutoff.loc[cl], xi - 0.4, xi + 0.4, colors="#c0392b", linewidth=2, zorder=5)
