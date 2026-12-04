@@ -100,6 +100,10 @@ def _repel_on_data_labels(ad, color_col, ax, fontsize=12, fontweight="bold"):
         expand=(1.2, 1.4),
         force_text=(0.5, 0.7),
         max_move=200,
+        # it pushes until no label needs to move and has no limit of its own: crowded PBMC68k panels take ~900 rounds,
+        # ~1 s; 120 long labels on one spot of a 3-inch canvas 6 s. The cap guards a worse case (owner 2026-12-04);
+        # below it the panel is pixel-identical
+        time_lim=10,
     )
 
 
