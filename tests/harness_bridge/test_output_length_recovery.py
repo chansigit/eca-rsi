@@ -13,7 +13,7 @@ def failure(reason="length"):
     return response_terminal_failure_error(
         "response.incomplete",
         SimpleNamespace(
-            status="incomplete", error=None, incomplete_details={"reason": reason}
+            status="incomplete", error=None, incomplete_details={"reason": reason}, usage=None
         ),
     )
 

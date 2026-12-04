@@ -11,6 +11,11 @@
   interpolates log resolution against log median cluster size, and stops at a median within 15 % of 200 cells; on
   PBMC68k and five zoom-in lineages 1-5 Leiden runs instead of 7-10 (67,588 cells: 10.7 s instead of 21.6 s).
   PBMC68k's cross-sample compute on 4 CPUs: 194 s → 171 s (docs/history/PERF_20261204.md).
+- **The agent SDK is current** (owner 2026-12-04, not to fall behind): openai-agents 0.22.3 → 0.26.2 and openai
+  3.23.0 → 3.63.0 in the control lock, with certifi 2025.10.5 → 2026.11.20 and PyJWT 2.13.0 → 2.15.1, which 0.26.2
+  requires (certifi in both locks). The saved RunState schema moves on (1.17 → 1.26): 0.26.2 reads the old ones,
+  0.22.3 cannot read the new ones, and a version only continues its own sessions. claude-agent-sdk stays 0.2.163
+  (no production path uses it).
 - **Repelled UMAP labels are capped at 10 s** (owner 2026-12-04): adjustText had no limit of its own; below the cap
   every panel is pixel-identical.
 

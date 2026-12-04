@@ -30,7 +30,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.4.28 |
 | brisc / polars (compute image; `cellgraph`, decision 0027) | 0.2.7.dev6+gf7b9812 (built from main, see the science lock) / 2.2.0 |
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.1.0+g2bf6b9c (our own build, see the science lock) |
-| openai-agents / openai | 0.22.3 / 3.23.0 |
+| openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
 | temporalio | 1.32.0 |
 

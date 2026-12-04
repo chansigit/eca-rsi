@@ -34,9 +34,9 @@ dependencies = [
 eca-rsi = "ecarsi.__main__:main"
 
 [project.optional-dependencies]
-agent = ["openai-agents==0.22.3", "claude-agent-sdk>=0.2.163"]
+agent = ["openai-agents==0.26.2", "claude-agent-sdk>=0.2.163"]
 deepseek = ["mcp>=1.19,<2", "PyYAML>=6", "uvicorn>=0.30", "sse-starlette>=3,<4"]
-coordinator = ["temporalio==1.32.0", "openai-agents==0.22.3", "jsonschema>=4,<5"]
+coordinator = ["temporalio==1.32.0", "openai-agents==0.26.2", "jsonschema>=4,<5"]
 
 [tool.setuptools]
 packages = ["ecarsi", "ecarsi.warm_pool", "ecarsi.agent", "ecarsi.control", "ecarsi.stages", "ecarsi.ui",
