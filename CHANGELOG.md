@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.28 — 2026-12-04
+
+- **The numerical stack is current** (owner 2026-12-04: "跟得上趟更久"): numpy 2.2.6 → 2.5.5, scipy 1.16.3 → 1.18.1,
+  numba 0.61.2 → 0.68.1 (with llvmlite 0.44.0 → 0.50.0: numba 0.61 was what held numpy at 2.2), matplotlib 3.10.7 →
+  3.11.2, scanpy 1.12.4 → 1.12.6, anndata 0.13.3.post0 → 0.13.4; seaborn 0.13.2 is already its latest. Images
+  20261204-1. Not for speed: replaying PBMC68k's pool tasks, only a DEG batch was faster (9 %), the stages were not
+  (docs/history/PERF_20261204.md). matplotlib 3.11 renders text anew, so every figure's pixels move a little and the
+  repelled cluster labels on the UMAPs land in other places; scanpy's Wilcoxon, which msp's fast rank sums replace,
+  is unchanged.
+- **QC violins drawn with matplotlib alone** (owner 2026-12-04): the new package `violins` draws seaborn's violins
+  (cut 0, Scott's bandwidth, width or area norm, quartile dashes) with the densities computed once in numpy; osp's
+  and msp's QC violins and msp's per-cluster cutoff violins use it instead of `sc.pl.violin` / `sns.violinplot`, on the
+  same canvases and in the clusters' UMAP colours. A 67,588-cell integration's QC violin 1.05 → 0.33 s, all its
+  figures 24.5 → 19.2 s; an OSP sample's seven violins 3.1 → 1.0 s.
+
 ## 0.4.27 — 2026-12-03
 
 - **Harmony is our own eca-harmony, on the CPU and on a GPU** (decision 0028, owner 2026-12-03). `cellgraph.harmony`

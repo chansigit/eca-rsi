@@ -55,7 +55,7 @@ def _rank_sums(indptr, indices, data, codes, sizes, n_cells):
 
 
 def _wilcoxon(self, *, tie_correct):
-    """Scanpy 1.12.4's _RankGenes.wilcoxon for reference "rest" without tie correction on sparse X, the
+    """Scanpy 1.12's _RankGenes.wilcoxon (the same from 1.12.4 to 1.12.6) for reference "rest" without tie correction on sparse X, the
     only form msp and zmip run, with the rank sums of _rank_sums in place of a dense rankdata of every gene
     chunk (single-threaded under Scanpy's n_jobs=1: 15-31 min of a 230k-cell parent-core DEG). Everything
     after the rank sums is Scanpy's code. Other forms run Scanpy's own method. Installed process-wide when
