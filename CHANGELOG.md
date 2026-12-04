@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.29 — not released yet
+## 0.4.29 — 2026-12-04
 
 - **Leiden builds its graph once and draws seeded random numbers in C** (owner 2026-12-04): `cellgraph.leiden` and
   `cellgraph.leiden_search` replace every `sc.tl.leiden` (osp's and msp's resolutions, DecontX's coarse clusters, the
@@ -15,7 +15,7 @@
   3.23.0 → 3.63.0 in the control lock, with certifi 2025.10.5 → 2026.11.20 and PyJWT 2.13.0 → 2.15.1, which 0.26.2
   requires (certifi in both locks). The saved RunState schema moves on (1.17 → 1.26): 0.26.2 reads the old ones,
   0.22.3 cannot read the new ones, and a version only continues its own sessions. claude-agent-sdk stays 0.2.163
-  (no production path uses it).
+  (no production path uses it). Images 20261204-3.
 - **Repelled UMAP labels are capped at 10 s** (owner 2026-12-04): adjustText had no limit of its own; below the cap
   every panel is pixel-identical.
 
