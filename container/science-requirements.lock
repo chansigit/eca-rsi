@@ -15,8 +15,9 @@
 # (commits 7d7b48c and 86bd84a, built for this image's glibc):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0
 # and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1
-# eca-pca is our own PCA (decision 0033), 0.0.1 a pure-Python stand-in on brisc: the wheel built from commit 5d83d02
-# of $GROUP_HOME/chensj16/eca/src/eca-pca, in its dist/ (INSTALL.md B.6)
+# eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), 0.0.1 a pure-Python stand-in on brisc, the
+# wheel of its release v0.0.1 (commit 460667d):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.1
 adjustText==1.4.0 --hash=sha256:6febd6484c0d45c39a22f44b2c1f4a8cd01ef58fada565cab4b629c771df79b5
 anndata==0.13.4 --hash=sha256:028c4e4f968a68965d3d0fc465c947890fa8e5aa6d2506104590f46080c7736d
 annotated-types==0.7.0 --hash=sha256:1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53

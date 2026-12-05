@@ -346,10 +346,11 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.2 \
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0 \
-  --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1
+  --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1 \
+  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.1
 ```
 
-(3.6 GB of wheels; docrep comes as an sdist; the `--find-links` are for brisc, eca-harmony, eca-umap, eca-leiden and eca-deg, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
+(3.6 GB of wheels; docrep comes as an sdist; the `--find-links` are for brisc, eca-harmony, eca-umap, eca-leiden, eca-deg and eca-pca, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
 
 ### B.6 Source repositories
 
@@ -385,9 +386,9 @@ releases `v0.1.0` and `v0.1.1` (commits 7d7b48c and 86bd84a) carry general wheel
 its GPU engine with the CUDA runtime inside); the science lock pins the image wheels (their sha256 are the releases'
 asset digests).
 
-eca-pca (`$GROUP_HOME/chensj16/eca/src/eca-pca`, our own PCA, decision 0033): 0.0.1 is pure Python on brisc; its wheel
-`eca_pca-0.0.1-py3-none-any.whl` (commit 5d83d02, `pip wheel --no-deps`) is in that checkout's `dist/` and goes to
-`build-images-update.sh` with `WHEELS=`; the science lock pins its sha256.
+eca-pca ([chansigit/eca-pca](https://github.com/chansigit/eca-pca), our own PCA, decision 0033): 0.0.1 is pure Python
+on brisc; release `v0.0.1` (commit 460667d) carries its wheel `eca_pca-0.0.1-py3-none-any.whl`, which the science lock
+pins (sha256 = the asset digest).
 
 ## C. Run-time configuration
 

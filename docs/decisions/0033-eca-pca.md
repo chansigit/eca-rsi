@@ -9,11 +9,12 @@ cuml 25.12's dense PCA ends with `float()` of a one-element array, which numpy 2
 Every GPU task with a PCA failed (OSP per-sample, cross-sample, zoom-in; measured on Lymph_Node, PERF_20261204.md).
 
 **Decision.**
-- The PCA is eca-pca (`$GROUP_HOME/chensj16/eca/src/eca-pca`): `pca(counts, hvg, n_comps)` (counts per 10,000, log1p,
+- The PCA is eca-pca (github.com/chansigit/eca-pca, checkout `$GROUP_HOME/chensj16/eca/src/eca-pca`): `pca(counts, hvg, n_comps)` (counts per 10,000, log1p,
   the HVGs scaled and clipped at 10, PCA), `pca_gpu` (the same on the GPU), `pcs(X, n_comps, scale)` (any matrix).
 - 0.0.1 is a stand-in with that API: the CPU runs brisc's IRLBA (the code `cellgraph` had, moved; Lymph_Node's 30 PCs
   identical to before, every bit), `pca_gpu` forwards to the CPU. The engines of our own replace its bodies later.
 - `cellgraph.pca` calls `pca_gpu` in a task the pool gave a GPU (`CUDA_VISIBLE_DEVICES` not empty), `pca` otherwise;
   Scrublet's PCA is `pcs`. OSP's and MSP's GPU branches no longer call rapids-singlecell's PCA; a GPU task keeps RAPIDS
   for its neighbour graph. Below 100 cells the PCA stays scikit-learn's, as before.
-- The science lock pins the wheel `eca_pca-0.0.1-py3-none-any.whl` (built from 5d83d02; pure Python, brisc imported).
+- The science lock pins the wheel `eca_pca-0.0.1-py3-none-any.whl` of release v0.0.1 (commit 460667d; pure Python,
+  brisc imported).
