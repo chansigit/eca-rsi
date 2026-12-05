@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **eca-deg 0.1.1** (owner 2026-12-05, decision 0031): the science lock pins its image wheel; on a GPU task
+  `cellgraph.wilcoxon` runs its GPU engine (the same bytes as the CPU). Against 0.1.0 on 122,695 cells: scores and
+  top 50 genes identical, p values and fold changes within 3.6e-15, the full table 2.67 -> 1.32 s on 4 CPUs.
 - **Literature search** (owner 2026-12-05, decision 0032): `search_literature` in the cross-sample type and quality
   sessions and the zoom-in lineage sessions, up to 8 questions per call, the 5 best NCBI LitSense sentences each with
   PMIDs; request starts spaced 1 s across all workers by one file lock in the bridge root, a shared cache, the bridge

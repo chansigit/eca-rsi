@@ -248,14 +248,19 @@ def test_wilcoxon_runs_scanpys_test_on_every_cpu_of_the_task(monkeypatch):
     names = [f"g{i}" for i in range(X.shape[1])]
     labels = labels.astype(str)
     seen, real = [], eca_deg.wilcoxon
-    monkeypatch.setattr(eca_deg, "wilcoxon", lambda *a, **kw: seen.append((kw["n_threads"], kw["tie_correct"])) or real(*a, **kw))
+    monkeypatch.setattr(eca_deg, "wilcoxon", lambda *a, **kw: seen.append((kw["n_threads"], kw["tie_correct"], kw["device"]))
+                        or real(*a, **{**kw, "device": "cpu"}))
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     tables = []
     for n in (1, 3):
         monkeypatch.setattr(cellgraph, "threads", lambda n=n: n)
         tables.append(cellgraph.wilcoxon(X, labels, names=names, top_n=10))
-    assert seen == [(1, False), (3, False)]
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")  # the pool gave the task a GPU: eca-deg's GPU engine, the same bytes
+    cellgraph.wilcoxon(X, labels, names=names, top_n=10)
+    assert seen == [(1, False, "cpu"), (3, False, "cpu"), (3, False, "gpu")]
     pd.testing.assert_frame_equal(tables[0], tables[1])
     t = tables[0]
+    assert t.names.dtype == object
     assert list(t.columns) == ["group", "names", "scores", "logfoldchanges", "pvals", "pvals_adj", "pct_nz_group", "pct_nz_reference"]
     assert t.groupby("group").size().to_dict() == {"0": 10, "1": 10, "2": 10}
     assert set(t.query("group == '1'").names) <= set(names[30:60]), "population 1 expresses the second third"

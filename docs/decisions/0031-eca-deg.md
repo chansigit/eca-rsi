@@ -39,3 +39,14 @@ threads 0.40 / 0.26 / 0.16 s. Stage numbers: docs/history/PERF_20261204.md.
 **Build.** Release v0.1.0 (commit 91b25a8) carries general wheels and one image wheel, `0.1.0+g91b25a8`; the science
 lock pins the image wheel by its sha256 (INSTALL.md B.6). eca-deg reads CSR with sorted column indices;
 `cellgraph.wilcoxon` sorts a matrix that is not.
+
+**0.1.1** (owner 2026-12-05, release v0.1.1, commit 86bd84a, image wheel `0.1.1+g86bd84a`): a GPU engine with the
+same bytes as the CPU, a result table about 3x faster, FreeBSD msun's exp/expm1/log2/erfc (the same bytes on every
+machine and on the GPU), and fixes from an independent review, among them rows left uncounted when OpenMP granted
+fewer threads than asked (0.1.0 too; ECA-RSI always asks for the task's CPUs). On Lymph_Node's integration (122,695
+cells, 38 clusters against the rest, every gene: 1,600,864 rows, 4 CPUs) against 0.1.0: scores, fractions of
+expressing cells and row order identical, the top 50 genes of every cluster identical, log fold changes and p values
+differ in the last bits (at most 3.6e-15); the full table 2.67 -> 1.32 s, the top 50 1.03 -> 0.82 s; 1 and 4 threads
+give identical tables. Its genes come as a Categorical; `cellgraph.wilcoxon` keeps returning strings.
+`cellgraph.wilcoxon` runs on the GPU engine in a task the pool gave a GPU (`CUDA_VISIBLE_DEVICES` not empty: the
+rapids backend), on the CPU otherwise.
