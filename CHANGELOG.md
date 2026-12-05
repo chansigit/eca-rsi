@@ -17,6 +17,11 @@
   numba compilation of a new process).
 - **Repelled UMAP labels stop after 1 s again**: 0.4.29's entry was wrong, adjustText's own default is 1 s, and its
   10 s let a crowded panel take 10 s (adjustText 20.2 s of a cross-sample compute's 24.3 s of figures).
+- **Zoom-in quality: one decision per 2.0 cluster** (owner 2026-12-05): the prompt asks for one decision naming all the
+  type clusters of a 2.0 cluster, split into parts only where they need a different action or confidence, instead of
+  one per type intersection. The check is unchanged (it always accepted this). On the 576 accepted proposals of the
+  October-November batches this leaves out 24.8 % of the characters; PBMC68k's NK lineage had written 396 decisions
+  for 53 clusters, 303 of them for pieces under 10 cells.
 - An amendment replaces every entry of its cluster: a proposal rejected for a duplicated cluster is fixed by
   amending that cluster once (before, one of the two entries stayed and the whole proposal had to be rewritten).
 - **Images carry bytecode**: `build-images-update.sh` compiles every installed package with the image's Python

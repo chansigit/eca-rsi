@@ -25,6 +25,11 @@ def test_nonnested_quality_intersections_preserve_types_and_reassignments():
     assert list(rm.cell)==['001'] and list(ra.cell)==['004']
     assert out.loc['NA','msp_ann_fine']=='Fine 1' and out.loc['003','msp_ann_fine']=='Fine 0'
     assert out.loc['004','msp_ann_coarse']=='Immune'
+    # the prompt's default (owner 2026-12-05): one keep naming all the type clusters of a 2.0 cluster; each cell keeps its type
+    whole = copy.deepcopy(quality)
+    whole['clusters'][0]['decisions'] = [decision(['0', '1'])]
+    out, rm, _, _ = apply_decisions(obs,types,whole,['Epithelial'],['Immune'],'Epithelial')
+    assert rm.empty and out.loc['001','msp_ann_fine']=='Fine 0' and out.loc['NA','msp_ann_fine']=='Fine 1'
     bad = copy.deepcopy(quality)
     bad['clusters'][0]['decisions'].append(decision(['0']))
     with pytest.raises(ValueError, match='disjoint'):
