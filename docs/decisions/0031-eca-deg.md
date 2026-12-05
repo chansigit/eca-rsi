@@ -49,4 +49,5 @@ expressing cells and row order identical, the top 50 genes of every cluster iden
 differ in the last bits (at most 3.6e-15); the full table 2.67 -> 1.32 s, the top 50 1.03 -> 0.82 s; 1 and 4 threads
 give identical tables. Its genes come as a Categorical; `cellgraph.wilcoxon` keeps returning strings.
 `cellgraph.wilcoxon` runs on the GPU engine in a task the pool gave a GPU (`CUDA_VISIBLE_DEVICES` not empty: the
-rapids backend), on the CPU otherwise.
+rapids backend), on the CPU otherwise. On an RTX 2080 Ti the GPU engine gives the CPU's table for Lymph_Node byte for byte,
+the full table in 0.28 s against 0.39 s on 8 CPUs (docs/history/PERF_20261204.md).
