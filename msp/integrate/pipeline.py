@@ -40,10 +40,17 @@ def load_and_merge(inputs, batch_col, counts_layer="counts"):
     any violation is an error, never silently papered over.
     """
     import anndata as ad
+    import h5py
 
     adatas, var_ref = [], None
     for path in inputs:
-        a = ad.read_h5ad(path)
+        # obs, var and the counts: a third of an OSP output; X, decontX, the graphs and uns are not read (X was
+        # read and copied, then dropped: anndata 0.13 lists X as layers[None])
+        with h5py.File(path, "r") as stream:
+            if counts_layer not in stream.get("layers", {}):
+                raise ValueError(f"{path}: missing layers[{counts_layer!r}]")
+            a = ad.AnnData(obs=ad.io.read_elem(stream["obs"]), var=ad.io.read_elem(stream["var"]),
+                           layers={counts_layer: ad.io.read_elem(stream["layers"][counts_layer])})
         if var_ref is None:
             var_ref = a.var_names
         elif not a.var_names.equals(var_ref):
@@ -55,16 +62,6 @@ def load_and_merge(inputs, batch_col, counts_layer="counts"):
         for c in a.obs.columns:
             if c.startswith("leiden_"):
                 a.obs[c] = (sample + ":" + a.obs[c].astype(str)).astype("category")
-        if counts_layer not in a.layers:
-            raise ValueError(f"{path}: missing layers[{counts_layer!r}]")
-        counts = a.layers[counts_layer]
-        a.X = counts.copy()
-        # per-sample embeddings/uns are meaningless after the merge; raw
-        # counts is all downstream needs
-        a.obsm.clear()
-        a.uns.clear()
-        for layer in [k for k in a.layers if k != counts_layer]:
-            del a.layers[layer]  # deleting keys never touches X, unlike reassigning .layers
         adatas.append(a)
 
     # Gene axes were checked above, so an outer join only widens obs metadata.
@@ -163,15 +160,20 @@ def _preprocess(ad, batch_col, n_top_genes):
                 log.info("== HVG: fewer than two eligible batches — global selection")
                 key, eligible = None, None
     log.info(f"== HVG per batch (n_top_genes={n_top_genes})" if key else f"== HVG (n_top_genes={n_top_genes})")
-    if eligible is None:
-        sc.pp.highly_variable_genes(ad, n_top_genes=n_top_genes, flavor="seurat", batch_key=key)
+    # on X and the batch column alone: scanpy subsets and copies the AnnData once per batch, and with every obs
+    # column and layers["counts"] those copies were most of the time (59 s of 95 batches and 411,827 cells, 2026-12-05)
+    slim = sc.AnnData(X=ad.X, obs=ad.obs[[key]] if key else pd.DataFrame(index=ad.obs_names),
+                      var=pd.DataFrame(index=ad.var_names))
+    if eligible is None:  # scanpy's own columns, order and dtypes (dispersions_norm float32)
+        sc.pp.highly_variable_genes(slim, n_top_genes=n_top_genes, flavor="seurat", batch_key=key)
+        hv = slim.var
     else:
         hv = sc.pp.highly_variable_genes(
-            ad[eligible], n_top_genes=n_top_genes, flavor="seurat", batch_key=key, inplace=False
+            slim[eligible], n_top_genes=n_top_genes, flavor="seurat", batch_key=key, inplace=False
         )
-        for col in hv.columns:
-            ad.var[col] = hv[col].to_numpy()
-        ad.uns["hvg"] = {"flavor": "seurat"}
+    for col in hv.columns:
+        ad.var[col] = hv[col].to_numpy()
+    ad.uns["hvg"] = {"flavor": "seurat"}
 
 
 def _brisc(ad):

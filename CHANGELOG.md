@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Serial parts of the stage programs** (owner 2026-12-05: "单线程部分确实要改"), each result unchanged:
+  `load_and_merge` reads obs, var and the counts layer of each OSP output (a third of the file; X, decontX, the
+  graphs and uns were read and dropped), 122,695 cells 35.5 s -> 13.5 s; cross-sample compute reads only obs and the
+  two doublet entries of uns instead of a backed read that loaded every layer; batched HVG runs scanpy on X and the
+  batch column alone (scanpy copies the AnnData once per batch), 18 / 45 batches 28.5 / 63 s -> 18.7 / 41 s;
+  `file_digest` keeps a file's digest for the process once its mtime is 10 s old and `references` hashes files side
+  by side (`sealed`, `check_bundle`, cross-sample's inputs), so a 19.6 GB integrated.h5ad and each OSP output are
+  hashed once; UMAP label centroids in one pass.
 - **The Wilcoxon DEG is our own eca-deg** (owner 2026-12-05, decision 0031): `cellgraph.wilcoxon` replaces every
   `rank_genes_groups` (OSP's markers and subcluster tool, msp's subcluster tool and live DEG, the parent-core DEG,
   cross-sample's and zoom-in's tables, zoom-in's stress test and lineage markers), scanpy's statistic on 0.01 levels,

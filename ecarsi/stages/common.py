@@ -6,22 +6,22 @@ import io
 import shutil
 from pathlib import Path
 
-from ..files import immutable, read, reference, verified, file_digest
+from ..files import immutable, read, reference, references, verified, file_digest
 
 BASE = 'msp_leiden_r2.0'  # the cross-sample annotation resolution
 
 
 def sealed(directory, destination, **metadata):
-    files = {str(p.relative_to(directory)): reference(p) for p in sorted(directory.rglob("*"))
-             if p.is_file() and not p.name.startswith(".")}
+    paths = [p for p in sorted(directory.rglob("*")) if p.is_file() and not p.name.startswith(".")]
+    files = {str(p.relative_to(directory)): ref for p, ref in zip(paths, references(paths))}
     return immutable(destination, {**metadata, "files": files})
 
 
 def check_bundle(ref):
     bundle = verified(ref)
-    for item in bundle["files"].values():
-        if reference(item["path"]) != item:
-            raise ValueError("Sample artifact changed")
+    items = list(bundle["files"].values())
+    if references([item["path"] for item in items]) != items:
+        raise ValueError("Sample artifact changed")
     return bundle
 
 

@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import shutil
 
-from ..files import immutable, reference, verified
+from ..files import immutable, reference, references, verified
 from . import PROMPTS
 from .contract import (
     LOOKUP_NOTE,
@@ -185,15 +185,21 @@ def compute(inspected_ref, inclusion_ref, destination):
 
     inputs, sources, exclusions, osp_reasons, thresholds = [], [], [], {}, {}
     reasons = {s['sample']: s['reason'] for s in decision['samples']}
-    for sample in inspected['samples']:
-        bundle = verified(sample['bundle'])
-        import anndata as an
+    bundles = [verified(sample['bundle']) for sample in inspected['samples']]
+    # every artifact read below, hashed side by side once (file_digest keeps the digests)
+    references([b['files'][n]['path'] for b in bundles for n in ('clustered.h5ad', 'annotation_proposal.json', 'input_cells.csv.gz')
+                if n in b['files']])
+    for sample, bundle in zip(inspected['samples'], bundles):
+        import h5py
+        from anndata.io import read_elem
 
-        data = an.read_h5ad(artifact(bundle, 'clustered.h5ad'), backed='r')
-        ids = data.obs_names.copy()
+        clustered = artifact(bundle, 'clustered.h5ad')
+        with h5py.File(clustered, 'r') as stream:  # obs and two uns entries, not the matrices a backed read loads
+            obs = read_elem(stream['obs'])
+            doublets, scrublet = ({} if f'uns/{k}' not in stream else read_elem(stream[f'uns/{k}']) for k in ('doublets', 'scrublet'))
+        ids = obs.index.copy()
         # the library's doublet threshold for MSP's doublet checks (#70): cxds records its own (decision 0027);
         # Scrublet's, also in OSP outputs from before 0.4.23, is judged by library_threshold
-        doublets, scrublet = data.uns.get('doublets') or {}, data.uns.get('scrublet') or {}
         thresholds.update(dict.fromkeys(ids, float(doublets['threshold']) if doublets.get('method') == 'cxds' else
                                         library_threshold(scrublet.get('threshold'), scrublet.get('doublet_scores_sim'), SCRUBLET_MIN_SIM_ABOVE)))
         from osp.api import ANNOTATION_OPS
@@ -202,12 +208,11 @@ def compute(inspected_ref, inclusion_ref, destination):
         for action in proposal.get('qc_actions', []):
             if action['action'] != 'drop':
                 continue
-            affected = data.obs[proposal['cluster_key']].astype(str).eq(str(action['cluster']))
+            affected = obs[proposal['cluster_key']].astype(str).eq(str(action['cluster']))
             if action['scope'] == 'cells':
-                affected &= ANNOTATION_OPS[action['op']](data.obs[action['metric']], float(action['value']))
-            for cid in data.obs_names[affected]:
+                affected &= ANNOTATION_OPS[action['op']](obs[action['metric']], float(action['value']))
+            for cid in obs.index[affected]:
                 osp_reasons.setdefault(cid, []).append({'action': action, 'evidence': bundle['files']['annotation_proposal.json']})
-        data.file.close()
         table = (
             pd.read_csv(artifact(bundle, 'input_cells.csv.gz'), dtype=str, keep_default_na=False)
             .set_index('cell_id')
@@ -218,7 +223,7 @@ def compute(inspected_ref, inclusion_ref, destination):
         table['sample_id'] = sample['sample']
         sources.append(table)
         if sample['sample'] in selected:
-            inputs.append(str(artifact(bundle, 'clustered.h5ad')))
+            inputs.append(str(clustered))
         else:
             table = table.copy()
             table['reason'] = reasons[sample['sample']]

@@ -70,12 +70,13 @@ def _repel_on_data_labels(ad, color_col, ax, fontsize=12, fontweight="bold"):
     clusters don't collide — scanpy's own legend_loc='on data' has no
     collision avoidance and clumps labels together."""
     xy = np.asarray(ad.obsm["X_umap"])
-    lab = ad.obs[color_col].astype(str)
+    # every centroid in one pass: a mask per category compared 411,827 strings once per label (7 s of a figure set)
+    codes, cats = pd.factorize(ad.obs[color_col].astype(str))
+    size = np.bincount(codes)
+    centers = zip(cats, np.bincount(codes, xy[:, 0]) / size, np.bincount(codes, xy[:, 1]) / size)
     texts = []
-    for cat in pd.unique(lab):
-        cat = str(cat)
-        m = (lab == cat).values
-        cx, cy = float(xy[m, 0].mean()), float(xy[m, 1].mean())
+    for cat, cx, cy in centers:
+        cat, cx, cy = str(cat), float(cx), float(cy)
         wrapped = (
             "\n".join(textwrap.wrap(cat, width=14, break_long_words=False, break_on_hyphens=False))
             if len(cat) > 14
