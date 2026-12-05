@@ -20,8 +20,18 @@ compare with it).
 **Build.** `ops/build-eca-harmony.sh` builds one wheel from a commit of the checkout `$CODE_HOME/src/eca-harmony`
 (the version names it: 0.1.0+g2bf6b9c): the CUDA library with Sherlock's CUDA 12.4, the release of the image's
 cuBLAS and cuSOLVER wheels, for sm_60 to sm_90; the CPU part for x86-64-v3 (AVX2), not the build machine's own CPU.
-The wheel is a release of the repository and the science lock pins its sha256. cellgraph loads the image's CUDA
-libraries before the GPU library, which names them without a path.
+The wheel is a release of the repository and the science lock pins its sha256. Since 0.2.1 the image takes the
+owner's own release wheel instead (below). cellgraph loads the image's CUDA libraries before the GPU library, which
+names them without a path.
 
 **Consequences.** Corrected embeddings differ from brisc's about as much as two seeds do, so clusters of a new run
 or a restart from cross-sample may differ slightly. Released runs are not redone.
+
+**Threads.** eca-harmony is fast only with threads: `cellgraph` passes `num_threads` = the CPUs the pool gave the
+task (its compute budget), never 1 and never eca-harmony's default -1, which counts every core of the node
+(owner 2026-12-04; `tests/cellgraph`).
+
+**0.2.1** (owner 2026-12-04, release v0.2.1, commit e894d01; the owner's own wheel, built in manylinux_2_28 with
+CUDA 12.8): 0.2.0's run-time AVX-512 / AVX2 kernels, e-means initial centroids and less memory, and NaN input refused
+again (0.2.0 built with gcc 14 let it through). On 4 threads about twice as fast as 0.1.0; the result changes as a
+seed does; it passes on a V100 and on an AMD CPU without AVX-512 (docs/history/PERF_20261204.md).

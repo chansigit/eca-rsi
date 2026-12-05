@@ -1,9 +1,10 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
-0027, amended 2026-12-01): brisc runs the PCA, the neighbour search, the UMAP layout and cxds; scanpy builds the graph
-(as before 0.4.23), and igraph's Leiden runs on it through leiden() / leiden_search(): the igraph graph built once for
-all resolutions, the random numbers from random.Random (0.4.29). Arrays in, arrays out. osp and msp import it (zmip through msp); a GPU
-worker keeps the RAPIDS path of its kernel. Every result is deterministic for any number of threads. Harmony, on the CPU
-and on a GPU, is our own eca-harmony (decision 0028).
+0027, amended 2026-12-01): brisc runs the PCA, the neighbour search and cxds; scanpy builds the graph (as before
+0.4.23), and igraph's Leiden runs on it through leiden() / leiden_search(): the igraph graph built once for all
+resolutions, the random numbers from random.Random (0.4.29). Arrays in, arrays out. osp and msp import it (zmip through
+msp); a GPU worker keeps the RAPIDS path of its kernel. Every result is deterministic for any number of threads.
+Harmony, on the CPU and on a GPU, is our own eca-harmony (decision 0028); the UMAP layout, on every path, our own
+eca-umap on that same graph (umap_layout, decision 0029).
 
 pca() clips each scaled gene at SCALE_MAX, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
 unclipped, a gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on
@@ -93,7 +94,8 @@ def pca(counts, hvg, n_comps) -> np.ndarray:
 
 
 def _finite(rep) -> np.ndarray:
-    """`rep` as eca-harmony takes it, refused when not finite: its own check misses NaN in our build (-Ofast)."""
+    """`rep` as eca-harmony takes it, refused when not finite (eca-harmony 0.2.1 checks too; its 0.1.0 build let NaN
+    through, -Ofast)."""
     rep = np.ascontiguousarray(rep, dtype=np.float32)
     if not np.isfinite(rep).all():
         raise ValueError("Harmony input has NaN or infinite values")
@@ -130,6 +132,17 @@ def harmony_gpu(rep, batch, **overrides) -> np.ndarray:
     return np.ascontiguousarray(z, dtype=np.float32)
 
 
+def umap_layout(rep, connectivities) -> np.ndarray:
+    """eca-umap's layout (decision 0029) of the graph `connectivities` (scanpy's, the one Leiden uses), anchored on
+    `rep`: min_dist 0.5 (scanpy's default), its own epochs (500 up to 10,000 cells, else 1200), seed 0, a thread per
+    CPU of the task, pinned (the same layout for any thread count). float32, cells x 2."""
+    import eca_umap
+
+    _keep_affinity()
+    rep = np.ascontiguousarray(rep, dtype=np.float32)
+    return eca_umap.umap(rep, graph=sp.csr_matrix(connectivities), min_dist=0.5, seed=0, num_threads=threads())
+
+
 class _Neighbours:
     """sc.pp.neighbors' transformer protocol around neighbours already found; n_neighbors counts the cell itself."""
 
@@ -151,14 +164,14 @@ class _Neighbours:
 def _knn(cells, k):
     """Each cell's k nearest other cells in brisc's IVF search: (indices, Euclidean distances), cells x k."""
     s = cells.neighbors(QC_column=None, num_neighbors=int(k))
-    return np.asarray(s.obsm["neighbors"], dtype=np.int64), np.sqrt(np.maximum(np.asarray(s.obsm["distances"], dtype=np.float64), 0)), s
+    return np.asarray(s.obsm["neighbors"], dtype=np.int64), np.sqrt(np.maximum(np.asarray(s.obsm["distances"], dtype=np.float64), 0))
 
 
 def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     """The n_neighbors nearest neighbours of each cell in `rep` (the cell itself counted, as scanpy counts it) from
     brisc's search, scanpy's UMAP-weighted graph on them (sc.pp.neighbors), a Leiden clustering per resolution
-    (igraph, 2 iterations, as the kernels ran it) and, with `umap`, brisc's UMAP layout of the same neighbours
-    (min_dist 0.5, scanpy's default). Returns distances and connectivities (scipy CSR, cells x cells), labels
+    (igraph, 2 iterations, as the kernels ran it) and, with `umap`, eca-umap's layout of the same graph
+    (umap_layout). Returns distances and connectivities (scipy CSR, cells x cells), labels
     {resolution: (codes, categories)}, umap (cells x 2 float32 or None) and the uns['neighbors'] record."""
     import anndata as an
     import pandas as pd
@@ -169,14 +182,14 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
         raise ValueError(f"cellgraph needs at least {MIN_CELLS} cells, got {n}")
     k = int(min(n_neighbors, n))
     rep = np.ascontiguousarray(rep, dtype=np.float32)
-    idx, dist, s = _knn(_cells(n, obsm={"pca": rep}), k - 1)
+    idx, dist = _knn(_cells(n, obsm={"pca": rep}), k - 1)
     knn = sp.csr_matrix((dist.ravel(), idx.ravel(), np.arange(0, n * (k - 1) + 1, k - 1)), shape=(n, n))
     tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(n).astype(str)), obsm={"X": rep})
     sc.pp.neighbors(tmp, n_neighbors=k, use_rep="X", transformer=_Neighbours(knn, k))
     keys = {float(r): f"_leiden_{i}" for i, r in enumerate(resolutions)}
     leiden(tmp, keys)
     labels = {r: (tmp.obs[k].cat.codes.to_numpy().astype(np.int32), list(tmp.obs[k].cat.categories)) for r, k in keys.items()}
-    embedding = np.ascontiguousarray(s.umap(QC_column=None).obsm["umap"], dtype=np.float32) if umap else None
+    embedding = umap_layout(rep, tmp.obsp["connectivities"]) if umap else None
     record = dict(tmp.uns["neighbors"])
     record["params"] = {key: v for key, v in record["params"].items() if key != "use_rep"} | {"knn": "brisc"}
     return {"distances": sp.csr_matrix(tmp.obsp["distances"]), "connectivities": sp.csr_matrix(tmp.obsp["connectivities"]),
@@ -358,7 +371,7 @@ def scrublet(counts, n_prin_comps=30, seed=0) -> dict:
     manifold = np.vstack([y @ axes - shift, y_sim @ axes - shift]).astype(np.float32)
     k = round(0.5 * np.sqrt(n_obs))
     k_adj = round(k * (1 + n_sim / float(n_obs)))
-    idx, _, _ = _knn(_cells(n_obs + n_sim, obsm={"pca": manifold}), k_adj - 1)
+    idx, _ = _knn(_cells(n_obs + n_sim, obsm={"pca": manifold}), k_adj - 1)
     n_sim_neigh = (idx >= n_obs).sum(axis=1)
     # Scrublet's Bayesian score: the doublet likelihood from the share of simulated doublets among the neighbours
     rho, r, nn = expected_rate, n_sim / float(n_obs), float(k_adj)

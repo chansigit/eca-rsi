@@ -64,7 +64,7 @@ twice the fragments on brisc's, also at lower resolutions).
   lock pins that file by its hash, so an install depends on no local path.
 - `graph` takes each cell's neighbours from brisc's search and builds scanpy's UMAP-weighted graph on them
   (`sc.pp.neighbors` with those neighbours); Leiden runs on it as before (igraph, 2 iterations); the UMAP layout is
-  brisc's on the same neighbours. On that lineage and the same PCA: 10 clusters at resolution 1.0 and 50 fragments
+  brisc's on the same neighbours (since 0029 eca-umap's, on scanpy's graph). On that lineage and the same PCA: 10 clusters at resolution 1.0 and 50 fragments
   (scanpy 10 and 64), ARI 0.79 against scanpy, while scanpy against itself with another seed gives 0.76-0.92.
 - Measured on 4 CPUs once brisc kept to the task's CPUs (`fair_bench.txt`, `seed_noise.txt`, `where_differ.txt`;
   pbmc68k and Lung, cross-sample and a zoom-in lineage, 17,756-67,573 cells): PCA 1.4-4.2 s instead of 4.1-25.6 s,

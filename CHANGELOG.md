@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **eca-umap 0.1.0 lays out every UMAP** (owner 2026-12-04, decision 0029): `cellgraph.umap_layout` runs the
+  owner's own eca-umap (umap-learn 0.6's layout in C++, multithreaded, the same layout for any thread count) on
+  scanpy's connectivities, the graph Leiden clusters, with min_dist 0.5, seed 0 and a thread per CPU of the task. It
+  replaces brisc's single-threaded layout, the small-input fallback's scanpy UMAP and the GPU path's RAPIDS UMAP;
+  OSP's three-cell workaround is gone. Science lock: the image wheel `0.1.0+gad41cef` of release v0.1.0.
+- **eca-harmony 0.2.1** (owner 2026-12-04): the owner's release wheel v0.2.1 (built in manylinux_2_28, CUDA 12.8)
+  instead of our own build. AVX-512 and AVX2 kernels chosen at run time, e-means initial centroids, less memory,
+  NaN input refused again; about twice as fast as 0.1.0 on 4 threads (439,891 cells: 0.71-1.07 s instead of 1.57 s)
+  and the result changes as a seed does; passes on a V100 and on an AMD CPU without AVX-512
+  (docs/history/PERF_20261204.md). Harmony keeps getting one thread per CPU of its task, never 1 (a test now checks
+  it).
+
 ## 0.4.29 — 2026-12-04
 
 - **Leiden builds its graph once and draws seeded random numbers in C** (owner 2026-12-04): `cellgraph.leiden` and

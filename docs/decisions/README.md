@@ -34,3 +34,4 @@ decision that is replaced keeps its page and says so at the top.
 | [0026](0026-osp-agent-only-flags.md) | OSP removes cells only by its QC rules; its agent only flags |
 | [0027](0027-brisc-for-embedding-graph-and-doublets.md) | The kernels compute their embedding, graph, clusters and doublet scores with brisc |
 | [0028](0028-eca-harmony.md) | Harmony is our own eca-harmony, on the CPU and on a GPU |
+| [0029](0029-eca-umap.md) | The UMAP layout is our own eca-umap |

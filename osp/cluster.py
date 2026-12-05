@@ -268,7 +268,7 @@ def cluster_and_deg(
     n_comps = min(n_pcs, n_hvg - 1, ad.n_obs - 1)
     k = min(n_neighbors, ad.n_obs - 1)
     if rsc is None and ad.n_obs >= cellgraph.MIN_CELLS:
-        log.info(f"== PCA / neighbors / leiden {leiden_keys} / umap (brisc)")
+        log.info(f"== PCA / neighbors / leiden {leiden_keys} / umap (brisc, eca-umap)")
         ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
         cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
     else:
@@ -288,11 +288,9 @@ def cluster_and_deg(
         (rsc.pp if rsc else sc.pp).neighbors(ad, use_rep="X_pca", n_neighbors=k)
         log.info(f"== leiden {leiden_keys}")
         cellgraph.leiden(ad, {float(res): key for res, key in zip(resolutions, leiden_keys, strict=True)})
-        log.info("== umap")
-        # umap-learn's spectral initialisation solves for n_components+1 = 3
-        # eigenvectors and crashes when the graph has <= 3 nodes (k >= N); a
-        # 3-cell survivor set is the smallest OSP accepts, so seed it randomly.
-        (rsc.tl if rsc else sc.tl).umap(ad, init_pos="random" if ad.n_obs <= 3 else "spectral")
+        log.info("== umap (eca-umap)")
+        conn = ad.obsp["connectivities"]
+        ad.obsm["X_umap"] = cellgraph.umap_layout(ad.obsm["X_pca"], conn.get() if hasattr(conn, "get") else conn)
 
     # A single leiden community is a legitimate outcome for a small/homogeneous
     # sample — DEG and PAGA compare clusters against each other, so with only

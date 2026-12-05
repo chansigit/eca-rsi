@@ -235,8 +235,8 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts
 
 
 def _run_cluster_brisc(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """:func:`_run_cluster` through cellgraph (decision 0027): brisc's neighbour search and UMAP layout, scanpy's
-    graph and Leiden on those neighbours; the same return structure."""
+    """:func:`_run_cluster` through cellgraph (decision 0027): brisc's neighbour search, scanpy's graph and Leiden on
+    those neighbours, eca-umap's layout of that graph (0029); the same return structure."""
     g = cellgraph.graph(rep, n_neighbors, resolutions)
     return {
         "obsp": {"distances": g["distances"], "connectivities": g["connectivities"]},
@@ -261,7 +261,7 @@ def _run_cluster(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
     keys = {r: f"msp_leiden_r{r}" for r in resolutions}
     cellgraph.leiden(tmp, keys)
     leiden = {key: (tmp.obs[key].cat.codes.to_numpy(), list(tmp.obs[key].cat.categories)) for key in keys.values()}
-    sc.tl.umap(tmp)
+    tmp.obsm["X_umap"] = cellgraph.umap_layout(rep, tmp.obsp["connectivities"])
     return {
         "obsp": {k: tmp.obsp[k] for k in tmp.obsp},
         "uns": {k: tmp.uns[k] for k in tmp.uns},
@@ -291,7 +291,7 @@ def _run_cluster_gpu(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> d
     keys = {r: f"msp_leiden_r{r}" for r in resolutions}
     cellgraph.leiden(tmp, keys, adjacency=_to_host(tmp.obsp["connectivities"]))
     leiden = {key: (tmp.obs[key].cat.codes.to_numpy(), list(tmp.obs[key].cat.categories)) for key in keys.values()}
-    rsc.tl.umap(tmp, rng=0)
+    tmp.obsm["X_umap"] = cellgraph.umap_layout(rep, _to_host(tmp.obsp["connectivities"]))  # on the CPU (0029)
     return {
         "obsp": {k: _to_host(tmp.obsp[k]) for k in tmp.obsp},
         "uns": {k: tmp.uns[k] for k in tmp.uns},
@@ -305,7 +305,7 @@ def _cluster(ad, resolutions, n_neighbors):
     ComputeEndpoint task. Returns the leiden keys in resolution order."""
     leiden_keys = [f"msp_leiden_r{r}" for r in resolutions]
     gpu = gpu_requested()
-    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap" + (" [gpu]" if gpu else " [brisc]" if _brisc(ad) else ""))
+    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap)" + (" [gpu]" if gpu else " [brisc]" if _brisc(ad) else ""))
     with resolve_endpoint() as ep:
         out = ep.submit(
             _run_cluster_gpu if gpu else _run_cluster_brisc if _brisc(ad) else _run_cluster,

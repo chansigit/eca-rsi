@@ -9,6 +9,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
+import scipy.sparse as sp
 
 import msp.integrate as integrate
 import msp.integrate.pipeline as pipeline
@@ -142,14 +143,17 @@ def test_completed_integration_allows_external_annotation_report(completed_run, 
         for key in keys.values():
             subset.obs[key] = pd.Categorical(["0"] * subset.n_obs)
 
-    def umap(subset):
-        subset.obsm["X_umap"] = np.arange(subset.n_obs * 2).reshape(-1, 2).astype(float)
+    def umap(rep, connectivities):
+        return np.arange(len(rep) * 2).reshape(-1, 2).astype(np.float32)
+
+    def neighbors(subset, **kwargs):
+        subset.obsp["connectivities"] = sp.identity(subset.n_obs, format="csr")
 
     monkeypatch.setattr(pipeline.sc.pp, "highly_variable_genes", hvg)
     monkeypatch.setattr(pipeline.sc.pp, "scale", lambda *args, **kwargs: None)
-    monkeypatch.setattr(pipeline.sc.pp, "neighbors", lambda *args, **kwargs: None)
+    monkeypatch.setattr(pipeline.sc.pp, "neighbors", neighbors)
     monkeypatch.setattr(pipeline.cellgraph, "leiden", leiden)
-    monkeypatch.setattr(pipeline.sc.tl, "umap", umap)
+    monkeypatch.setattr(pipeline.cellgraph, "umap_layout", umap)
     monkeypatch.setattr(
         pipeline,
         "PCA",

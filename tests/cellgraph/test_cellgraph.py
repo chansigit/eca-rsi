@@ -161,16 +161,20 @@ def test_scrublet_follows_scanpys():
 
 def test_importing_brisc_or_eca_harmony_keeps_the_task_on_its_cpus():
     """brisc's and eca-harmony's __init__ widen the CPU affinity to the whole job; the pool pins each task to its own
-    CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it."""
+    CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it. eca-umap pins its threads
+    during a layout and gives the task its mask back afterwards."""
     import subprocess
     import sys
 
-    code = ("import os; cpu = min(os.sched_getaffinity(0)); os.sched_setaffinity(0, {cpu}); import cellgraph; "
-            "cellgraph._cells(5); a = os.sched_getaffinity(0) == {cpu}; import numpy as np; "
-            "cellgraph.harmony(np.random.default_rng(0).normal(size=(40, 3)), ['a', 'b'] * 20); "
-            "print(a, os.sched_getaffinity(0) == {cpu}, cellgraph.threads())")
+    code = ("import os; cpus = set(sorted(os.sched_getaffinity(0))[:2]); os.sched_setaffinity(0, cpus); import cellgraph; "
+            "cellgraph._cells(5); a = os.sched_getaffinity(0) == cpus; import numpy as np, scipy.sparse as sp; "
+            "x = np.random.default_rng(0).normal(size=(40, 3)); cellgraph.harmony(x, ['a', 'b'] * 20); "
+            "b = os.sched_getaffinity(0) == cpus; "
+            "ring = sp.csr_matrix(np.roll(np.eye(40), 1, 1) + np.roll(np.eye(40), -1, 1)); "
+            "u = cellgraph.umap_layout(x, ring); "
+            "print(a, b, os.sched_getaffinity(0) == cpus, cellgraph.threads() == len(cpus), u.shape == (40, 2))")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
-    assert out == ["True", "True", "1"]
+    assert out == ["True"] * 5
 
 
 def planted(n=100, seed=0):
@@ -199,6 +203,20 @@ def test_harmony_mixes_the_batches_and_keeps_the_populations():
     rep[5, 3] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         cellgraph.harmony(rep, batch)
+
+
+def test_harmony_gets_one_thread_per_cpu_of_the_task(monkeypatch):
+    """eca-harmony is fast only with threads (owner 2026-12-04: never its single-thread mode): it gets every CPU the
+    pool gave the task, never 1 and never its own default -1 (a thread per core of the whole node)."""
+    import eca_harmony
+
+    seen = []
+    monkeypatch.setattr(cellgraph, "_AFFINITY", {0, 1, 2, 3})
+    monkeypatch.setattr(cellgraph, "_keep_affinity", lambda: None)
+    monkeypatch.setattr(eca_harmony, "eharmonize", lambda rep, batch, **kw: seen.append(kw["num_threads"]) or rep)
+    rep, batch, _ = planted()
+    cellgraph.harmony(rep, batch)
+    assert seen == [4]
 
 
 @pytest.mark.skipif(shutil.which("nvidia-smi") is None, reason="no GPU")

@@ -1,6 +1,8 @@
 #!/bin/bash
 # Our own Harmony (decision 0028, owner 2026-12-03): the wheel of github.com/chansigit/eca-harmony, built from the
-# checkout $CODE_HOME/src/eca-harmony at a commit (default 2bf6b9c), CPU part and GPU part in one wheel.
+# checkout $CODE_HOME/src/eca-harmony at a commit (default e894d01, v0.2.1), CPU part and GPU part in one wheel.
+# Since 0.2.1 the image takes the owner's own release wheel (built in manylinux_2_28, CUDA 12.8; INSTALL.md B.6): this
+# script is for a build of another commit. 0.2.0 built here lets NaN through (gcc 14 -Ofast; fixed in 0.2.1).
 # - The GPU library (libharmony_gpu.so) is compiled on the host with Sherlock's CUDA 12.4 and gcc 12 modules: the
 #   same CUDA release as the cuBLAS/cuSOLVER the compute image carries (nvidia-*-cu12 12.4 wheels), and host glibc
 #   2.17, so it loads in any newer image. Every GPU generation Sherlock has (sm_60 .. sm_90, PTX for later ones).
@@ -8,14 +10,14 @@
 # - The CPU part is compiled in python:3.12-trixie (the image brisc's build uses) for x86-64-v3 (AVX2), not the
 #   repository's default -march=native, which fits only the build machine. auditwheel vendors libgomp and leaves
 #   the CUDA libraries out.
-# The version gets the commit (0.1.0+g2bf6b9c) so a wheel names its source. Run inside a Slurm job:
+# The version gets the commit (0.2.1+ge894d01) so a wheel names its source. Run inside a Slurm job:
 #   OUT=<dir for the wheel> bash ops/build-eca-harmony.sh [commit]
 # The wheel is then published as a release of github.com/chansigit/eca-harmony, the science lock pins its sha256,
 # and build-images-update.sh installs it with WHEELS=<a dir holding that file>.
 # Settings: ~/.config/ecarsi/deployment.env (CODE_HOME); ECA_HARMONY_SRC for another checkout.
 set -euo pipefail
 set -a; . "$HOME/.config/ecarsi/deployment.env"; set +a
-SRC=${ECA_HARMONY_SRC:-$CODE_HOME/src/eca-harmony}; REF=${1:-2bf6b9c}
+SRC=${ECA_HARMONY_SRC:-$CODE_HOME/src/eca-harmony}; REF=${1:-e894d01}
 OUT=${OUT:?OUT=<dir for the wheel>}; IMG=${BUILD_IMG:-$OUT/python312-trixie-build.sif}; mkdir -p $OUT
 CUDA=${CUDA_HOME:-/share/software/user/open/cuda/12.4.0}; GCC=${GCC_HOME:-/share/software/user/open/gcc/12.4.0}
 SHA=$(git -C $SRC rev-parse --verify "$REF^{commit}"); echo "building $REF = $SHA from $SRC"
