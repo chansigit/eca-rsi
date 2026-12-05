@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Batched HVG in one numba pass** (owner 2026-12-05: faster than brisc's HVG, the batched option kept): msp's
+  per-batch seurat HVG takes numpy's expm1 of X's values in chunks of rows and every batch's means and variances in
+  one numba pass with fast_array_utils' summation order (rows by index, not copied out), then scanpy's own binning,
+  ranking and vote, instead of scanpy's subset, copy, gene filter and two more copies per batch; var columns, order,
+  dtypes and values identical to scanpy's bit for bit (`tests/msp/test_hvg_batched.py`, Lymph_Node, 45 batches of
+  five organs). Medians on a loaded Gold 5118, 1 / 4 threads: Lymph_Node (18 batches) scanpy 25.0 / 22.9 s, now
+  2.36 / 2.35 s, brisc's HVG 3.09 / 4.44 s; 45 batches scanpy 48.2 / 49.7 s, now 4.05 / 4.60 s, brisc 5.35 / 8.99 s
+  (on its 37 batches of >= 1,000 cells; its LOESS fails on the rest). The path without a batch key is scanpy's.
 - **eca-pca** (owner 2026-12-05, decision 0033): the PCA is our own package, 0.0.1 a stand-in (the CPU on brisc's
   IRLBA, the code `cellgraph` had, Lymph_Node's PCs identical; the GPU entry forwards to the CPU). A GPU task's PCA no
   longer goes through rapids-singlecell and cuml 25.12, which numpy 2.5 broke in 0.4.28 (every GPU task with a PCA

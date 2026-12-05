@@ -12,10 +12,13 @@ from __future__ import annotations
 import logging
 import math
 import os
+from concurrent.futures import ThreadPoolExecutor
 
+import numba
 import numpy as np
 import pandas as pd
 import scanpy as sc
+import scipy.sparse as sp
 from sklearn.decomposition import PCA
 
 import cellgraph
@@ -130,6 +133,105 @@ def _reset_state(ad, counts_layer):
 MIN_HVG_BATCH_CELLS = int(os.environ.get("MSP_HVG_MIN_BATCH_CELLS", "20"))
 
 
+@numba.njit(cache=True, parallel=True)
+def _add_rows(indptr, indices, values, codes, local, sums):
+    """Add CSR rows (indptr from 0) to sums[b, i, gene] = (sum, sum of squares) of their batch b = codes[r] (-1: none)
+    and thread class i = local[r] % threads, local[r] being the row's place in its batch: fast_array_utils'
+    sparse_mean_var_minor_axis partition and sums, every class's rows in order. Flat unsigned offsets: no
+    negative-index fix-ups, 2.0 against 3.8 ns per value on one thread (2026-12-05)."""
+    _, threads, n, _ = sums.shape
+    flat, two = sums.reshape(sums.size), numba.uint64(2)
+    for i in numba.prange(threads):
+        for r in range(len(indptr) - 1):
+            b = codes[r]
+            if b >= 0 and local[r] % threads == i:
+                base = (numba.uint64(b) * numba.uint64(threads) + numba.uint64(i)) * numba.uint64(n)
+                for j in range(numba.uint64(indptr[r]), numba.uint64(indptr[r + 1])):
+                    value = values[j]
+                    o = (base + numba.uint64(indices[j])) * two
+                    flat[o] += value
+                    flat[o + numba.uint64(1)] += value * value
+
+
+@numba.njit(cache=True, parallel=True)
+def _mean_var(sums, cells):
+    """sparse_mean_var_minor_axis's last loop, per batch: the classes added in order (before mean_var's correction)."""
+    nb, _, n, _ = sums.shape
+    means, variances = np.zeros((nb, n)), np.zeros((nb, n))
+    for b in range(nb):
+        major_len = cells[b]
+        for c in numba.prange(n):
+            sum = sums[b, :, c, 0].sum()
+            means[b, c] = sum / major_len
+            variances[b, c] = sums[b, :, c, 1].sum() / major_len - (sum / major_len) ** 2
+    return means, variances
+
+
+HVG_CHUNK_ROWS = 8192
+
+
+def _hvg_batched(X, batch, n_top_genes):
+    """scanpy's highly_variable_genes(flavor="seurat", batch_key=..., inplace=False) frame (by gene position) on log1p
+    CSR X and the batch column (categorical; NaN: in no batch), bit for bit (tests/msp/test_hvg_batched.py). scanpy
+    subsets and copies the AnnData per batch, filters the genes, copies X twice more and calls fast_array_utils'
+    mean_var; here one pass over X in chunks of rows: numpy's expm1 of the chunk's values into one buffer, on the CPUs,
+    then _add_rows on numba's threads with mean_var's partition of each batch's rows. X >= 0, so the genes
+    filter_genes(min_cells=1) keeps are those of positive mean, and each gene's sums do not depend on the other genes,
+    so dropping genes after them changes nothing. Bins, normalisation, the per-batch ranking and the vote are scanpy's
+    own code."""
+    from types import SimpleNamespace
+
+    from scanpy.preprocessing._highly_variable_genes import _get_disp_stats, _get_mean_bins, _subset_genes
+
+    if not (sp.issparse(X) and X.format == "csr"):  # ponytail: scanpy sums dense X / CSC otherwise (last bits)
+        X = sp.csr_matrix(X)
+    codes, nb, n, threads = batch.cat.codes.to_numpy(), len(batch.cat.categories), X.shape[1], numba.get_num_threads()
+    order = np.argsort(codes, kind="stable")  # each batch's rows in their order, as under scanpy's mask
+    local = np.empty_like(order)
+    local[order] = np.arange(len(order)) - np.searchsorted(codes[order], codes[order])
+    cells = np.bincount(codes[codes >= 0], minlength=nb)
+    # ponytail: batches x threads x genes x 2 sums (95 x 8 x 42k: 0.5 GB); per batch alone if memory binds
+    sums = np.zeros((nb, threads, n, 2))
+    bounds = np.r_[np.arange(0, X.shape[0], HVG_CHUNK_ROWS), X.shape[0]]
+    buffer = np.empty(int(np.diff(X.indptr[bounds]).max(initial=0)), X.dtype)  # reused: a new array pays page faults
+    with ThreadPoolExecutor(threads) as pool:
+        for r0, r1 in zip(bounds[:-1], bounds[1:]):
+            a, z = X.indptr[r0], X.indptr[r1]
+            step = -(-(z - a) // threads) or 1
+            list(pool.map(lambda o: np.expm1(X.data[a + o:min(a + o + step, z)], out=buffer[o:min(o + step, z - a)]),
+                          range(0, z - a, step)))
+            _add_rows(X.indptr[r0:r1 + 1] - a, X.indices[a:z], buffer, codes[r0:r1], local[r0:r1], sums)
+    means, variances = _mean_var(sums, cells)
+    del sums
+    per = np.zeros((nb, 4, n))  # means, dispersions, dispersions_norm, highly_variable; 0 for genes not expressed
+    for b in range(nb):
+        mean, var = means[b], variances[b]
+        if cells[b] != 1:  # mean_var's correction=1
+            var *= cells[b] / (cells[b] - 1)
+        expressed = mean > 0
+        mean, var = mean[expressed], var[expressed]
+        disp = var / mean
+        disp[disp == 0] = np.nan
+        df = pd.DataFrame({"means": np.log1p(mean), "dispersions": np.log(disp)})
+        df["mean_bin"] = _get_mean_bins(df["means"], "seurat", 20)
+        disp_stats = _get_disp_stats(df, "seurat")
+        norm = ((df["dispersions"] - disp_stats["avg"]) / disp_stats["dev"]).to_numpy()
+        top = _subset_genes(SimpleNamespace(n_vars=len(df)), mean=df["means"].to_numpy(), dispersion_norm=norm,
+                            cutoff=n_top_genes)  # it reads n_vars alone
+        per[b][:, expressed] = df["means"], df["dispersions"], norm, top
+    # from here scanpy's _highly_variable_genes_batched: the batches' frames one after the other, grouped by gene
+    cols = per.transpose(1, 0, 2).reshape(4, -1)
+    df = pd.DataFrame(dict(zip(("means", "dispersions", "dispersions_norm", "highly_variable"), cols)),
+                      index=np.tile(np.arange(n), nb))
+    df["highly_variable"] = df["highly_variable"].astype(int)
+    df = df.groupby(level=0).agg(dict(means="mean", dispersions="mean", dispersions_norm="mean", highly_variable="sum"))
+    df["highly_variable_nbatches"] = df["highly_variable"]
+    df["highly_variable_intersection"] = df["highly_variable_nbatches"] == nb
+    df = df.sort_values(["highly_variable_nbatches", "dispersions_norm"], ascending=False, na_position="last")
+    df["highly_variable"] = np.arange(df.shape[0]) < n_top_genes
+    return df.sort_index()
+
+
 def _preprocess(ad, batch_col, n_top_genes):
     """normalize_total(1e4) → log1p → HVG per batch. X stays the full
     log-normalized gene space from here on (HVG/scale work on copies), so
@@ -160,17 +262,19 @@ def _preprocess(ad, batch_col, n_top_genes):
                 log.info("== HVG: fewer than two eligible batches — global selection")
                 key, eligible = None, None
     log.info(f"== HVG per batch (n_top_genes={n_top_genes})" if key else f"== HVG (n_top_genes={n_top_genes})")
-    # on X and the batch column alone: scanpy subsets and copies the AnnData once per batch, and with every obs
-    # column and layers["counts"] those copies were most of the time (59 s of 95 batches and 411,827 cells, 2026-12-05)
-    slim = sc.AnnData(X=ad.X, obs=ad.obs[[key]] if key else pd.DataFrame(index=ad.obs_names),
-                      var=pd.DataFrame(index=ad.var_names))
-    if eligible is None:  # scanpy's own columns, order and dtypes (dispersions_norm float32)
-        sc.pp.highly_variable_genes(slim, n_top_genes=n_top_genes, flavor="seurat", batch_key=key)
+    if key is None:  # scanpy's own columns, order and dtypes (dispersions_norm float32); it copies X once
+        slim = sc.AnnData(X=ad.X, obs=pd.DataFrame(index=ad.obs_names), var=pd.DataFrame(index=ad.var_names))
+        sc.pp.highly_variable_genes(slim, n_top_genes=n_top_genes, flavor="seurat")
         hv = slim.var
-    else:
-        hv = sc.pp.highly_variable_genes(
-            slim[eligible], n_top_genes=n_top_genes, flavor="seurat", batch_key=key, inplace=False
-        )
+    else:  # scanpy subsets and copies per batch: 18 / 45 batches 25 / 48 s, here 2.4 / 4.1 s on 1 thread (2026-12-05)
+        obs = ad.obs[[key]]
+        ad.strings_to_categoricals(obs)  # scanpy's batch order: strings natsorted
+        batch = obs[key] if eligible is None else obs[key].where(eligible)
+        # as on scanpy's view of the eligible cells (remove_categories would sort the categories)
+        hv = _hvg_batched(ad.X, batch.cat.remove_unused_categories(), n_top_genes)
+        if eligible is None:  # as scanpy inplace: this column order, dispersions_norm float32
+            hv = hv[["highly_variable", "means", "dispersions", "dispersions_norm", "highly_variable_nbatches",
+                     "highly_variable_intersection"]].astype({"dispersions_norm": np.float32})
     for col in hv.columns:
         ad.var[col] = hv[col].to_numpy()
     ad.uns["hvg"] = {"flavor": "seurat"}

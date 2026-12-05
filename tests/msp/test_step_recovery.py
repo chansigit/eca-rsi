@@ -136,8 +136,10 @@ def test_completed_integration_allows_external_annotation_report(completed_run, 
     monkeypatch.setattr(pipeline.sc.pp, "normalize_total", lambda *args, **kwargs: None)
     monkeypatch.setattr(pipeline.sc.pp, "log1p", lambda *args, **kwargs: None)
 
-    def hvg(subset, **kwargs):
-        subset.var["highly_variable"] = True
+    def hvg(X, batch, n_top_genes):  # _hvg_batched's columns, every gene highly variable
+        columns = ["highly_variable", "means", "dispersions", "dispersions_norm", "highly_variable_nbatches",
+                   "highly_variable_intersection"]
+        return pd.DataFrame(True, index=range(X.shape[1]), columns=columns)
 
     def leiden(subset, keys, **kwargs):
         for key in keys.values():
@@ -149,7 +151,7 @@ def test_completed_integration_allows_external_annotation_report(completed_run, 
     def neighbors(subset, **kwargs):
         subset.obsp["connectivities"] = sp.identity(subset.n_obs, format="csr")
 
-    monkeypatch.setattr(pipeline.sc.pp, "highly_variable_genes", hvg)
+    monkeypatch.setattr(pipeline, "_hvg_batched", hvg)
     monkeypatch.setattr(pipeline.sc.pp, "scale", lambda *args, **kwargs: None)
     monkeypatch.setattr(pipeline.sc.pp, "neighbors", neighbors)
     monkeypatch.setattr(pipeline.cellgraph, "leiden", leiden)
