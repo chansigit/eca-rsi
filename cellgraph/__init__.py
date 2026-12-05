@@ -94,8 +94,8 @@ def pca(counts, hvg, n_comps) -> np.ndarray:
 
 
 def _finite(rep) -> np.ndarray:
-    """`rep` as eca-harmony takes it, refused when not finite (eca-harmony 0.2.1 checks too; its 0.1.0 build let NaN
-    through, -Ofast)."""
+    """`rep` as eca-harmony takes it, refused when not finite (eca-harmony checks too since 0.2.1; its 0.1.0 build let
+    NaN through, -Ofast)."""
     rep = np.ascontiguousarray(rep, dtype=np.float32)
     if not np.isfinite(rep).all():
         raise ValueError("Harmony input has NaN or infinite values")

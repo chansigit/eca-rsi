@@ -4,9 +4,9 @@
 # eca (= upstream main at f7b9812, which adds pca(scale=False); decision 0027), built by ops/build-brisc-main.sh.
 # pip -r this lock needs --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812
 # The hash below is that file's: a rebuild of the same commit has the same contents and another archive hash.
-# eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.1
-# (commit e894d01, built in manylinux_2_28):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.1
+# eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.2
+# (commit f0bea30, built in manylinux_2_28):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.2
 # eca-umap is the owner's own UMAP layout (github.com/chansigit/eca-umap; decision 0029), the image wheel of its
 # release v0.1.0 (commit ad41cef, built for this image's glibc):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0
@@ -34,7 +34,7 @@ cycler==0.12.1 --hash=sha256:85cef7cff222d8644161529808465972e51340599459b8ac3cc
 dask==2025.9.1 --hash=sha256:2a8a7dc933caaea2f47745a65a6ec93d9e616e12aab53b4f03ee161d31939110
 docrep==0.3.2 --hash=sha256:ed8a17e201abd829ef8da78a0b6f4d51fb99a4cbd0554adbed3309297f964314
 donfig==0.8.1.post1 --hash=sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4d1c6194644b8204f9d
-eca-harmony==0.2.1 --hash=sha256:6ed308960b9864806ed06597db1a0ecce793fcbba3ea79c9a188242395d65823
+eca-harmony==0.2.2 --hash=sha256:d84f5d58bc7933d6efbaa1772cab4fa23958eee78519fb90fa76eaab654801fe
 eca-umap==0.1.0+gad41cef --hash=sha256:d1f83213e62a9a8bad563038acad5f932503062d35516d94bad10bdc32711a03
 fast-array-utils==1.5 --hash=sha256:08a349dc9cbcfaa59b98bf00e7aa36ef11ddef91128784a65d2eb63c4681b282
 fastrlock==0.8.3 --hash=sha256:5f13ec08f1adb1aa916c384b05ecb7dbebb8df9ea81abd045f60941c6283a670

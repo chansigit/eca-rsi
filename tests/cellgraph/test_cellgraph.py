@@ -160,8 +160,8 @@ def test_scrublet_follows_scanpys():
 
 
 def test_importing_brisc_or_eca_harmony_keeps_the_task_on_its_cpus():
-    """brisc's and eca-harmony's __init__ widen the CPU affinity to the whole job; the pool pins each task to its own
-    CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it. eca-umap pins its threads
+    """brisc's __init__ (and eca-harmony's before 0.2.2) widens the CPU affinity to the whole job; the pool pins each
+    task to its own CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it. eca-umap pins its threads
     during a layout and gives the task its mask back afterwards."""
     import subprocess
     import sys

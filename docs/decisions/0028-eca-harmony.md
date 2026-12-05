@@ -35,3 +35,8 @@ task (its compute budget), never 1 and never eca-harmony's default -1, which cou
 CUDA 12.8): 0.2.0's run-time AVX-512 / AVX2 kernels, e-means initial centroids and less memory, and NaN input refused
 again (0.2.0 built with gcc 14 let it through). On 4 threads about twice as fast as 0.1.0; the result changes as a
 seed does; it passes on a V100 and on an AMD CPU without AVX-512 (docs/history/PERF_20261204.md).
+
+**0.2.2** (owner 2026-12-05, release v0.2.2, commit f0bea30): fixes from an independent code review (parameters
+checked after rounding to float32, PCs too large for half precision corrected in float32, the caller's CUDA stream
+respected, a NaN objective raised as an error, `import eca_harmony` keeps the CPU mask, and others); for valid input
+the CPU result is bit for bit 0.2.1's. The science lock pins its cp312 wheel.
