@@ -37,3 +37,4 @@ decision that is replaced keeps its page and says so at the top.
 | [0029](0029-eca-umap.md) | The UMAP layout is our own eca-umap |
 | [0030](0030-eca-leiden.md) | Leiden is our own eca-leiden |
 | [0031](0031-eca-deg.md) | The Wilcoxon DEG is our own eca-deg |
+| [0032](0032-literature-search.md) | The annotation agents can search the literature |

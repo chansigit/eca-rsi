@@ -23,6 +23,7 @@ from .contract import (
 from .common import BASE, artifact, assemble, check_bundle, deg, deg_batch, sealed
 from .common import save_gene_summary
 from . import tools
+from .tools import LITERATURE_TOOL, literature_root
 from .common import (
     CHECK_MIN_CELLS,
     KEPT_BY,
@@ -405,6 +406,7 @@ def agent_spec(spec, evidence_ref, phase, parent, types_ref=None):
                 'type_context': (NO_ARGUMENTS, 'Every accepted or preserved type entry in one call.', False),
             }
         )
+        props['search_literature'] = LITERATURE_TOOL
         prompt += '\nContext: ' + json.dumps(spec['config']) + '\nEvidence version: ' + evidence_ref['sha256']
         prompt += '\nStress policy: ' + stress_policy(spec)
         prompt += '\nAssigned type clusters: ' + json.dumps(bundle['type_scope']) + '\nBase key: ' + BASE
@@ -420,7 +422,8 @@ def agent_spec(spec, evidence_ref, phase, parent, types_ref=None):
     prompt += '\n\n' + checklist('crosssample-inclusion' if phase == 'inclusion' else 'crosssample-annotation')
     state = immutable(
         Path(spec['output_root']) / f'{phase}-{evidence_ref["sha256"][:12]}-state.json',
-        dict(evidence=evidence_ref, phase=phase, types=types_ref, read=[], lookups=[], qc=False),
+        dict(evidence=evidence_ref, phase=phase, types=types_ref, read=[], lookups=[], qc=False,
+             literature=literature_root(spec) if 'search_literature' in props else None),
     )
     tools = []
     for name, (parameters, description, multimodal) in props.items():
@@ -429,7 +432,8 @@ def agent_spec(spec, evidence_ref, phase, parent, types_ref=None):
                 name=name,
                 description=description,
                 read_only=name
-                in {'read_evidence', 'list_evidence', 'sample_inventory', 'deg_lookup', 'deg_sql', 'check_genes', 'check_qc_scores', 'type_context'},
+                in {'read_evidence', 'list_evidence', 'sample_inventory', 'deg_lookup', 'deg_sql', 'check_genes', 'check_qc_scores', 'type_context',
+                    'search_literature'},
                 parameters=parameters,
                 args=['-m', 'ecarsi.stages.crosssample', 'tool', name, '{state}', '{arguments}'],
                 **spec['tool_budget'],
@@ -544,6 +548,8 @@ def answer(name, state, args, bundle, destination):
         return tools.check_genes(bundle, args, BASE, _data)
     if name == 'check_qc_scores':
         return tools.check_qc_scores(bundle, state, BASE)
+    if name == 'search_literature':
+        return tools.search_literature(state, args)
     if name == 'check_deg':
         if not state['lookups'] or not args['reason'].strip():
             raise ValueError('Query existing evidence and explain the gap first')

@@ -23,6 +23,7 @@ from .contract import (
 from .common import artifact, assemble, check_bundle, deg, deg_batch, publish_bundle, sealed
 from .common import save_gene_summary
 from . import tools
+from .tools import LITERATURE_TOOL, literature_root
 from .common import (
     RETAINED,
     REMOVAL_CHECK_POLICY,
@@ -666,6 +667,7 @@ def agent_spec(spec, evidence, kind, parent):
             }
         )
         completion = 'submit_quality'
+        props['search_literature'] = LITERATURE_TOOL
     prompt += '\nTissue/species and integration context: ' + json.dumps(spec['config'])
     if kind != 'plan':
         prompt += '\nStress policy: ' + stress_policy(spec)
@@ -675,7 +677,8 @@ def agent_spec(spec, evidence, kind, parent):
     root = Path(spec['output_root']) / session
     root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     state = immutable(
-        root.with_suffix('.state.json'), dict(evidence=evidence, kind=kind, read=[], lookups=[], qc=False, types=None, quality=None, types_complete=False)
+        root.with_suffix('.state.json'), dict(evidence=evidence, kind=kind, read=[], lookups=[], qc=False, types=None, quality=None, types_complete=False,
+                                              literature=literature_root(spec) if 'search_literature' in props else None)
     )
     tools = []
     for name, (parameters, description, multimodal) in props.items():
@@ -683,7 +686,8 @@ def agent_spec(spec, evidence, kind, parent):
             dict(
                 name=name,
                 description=description,
-                read_only=name in {'read_evidence', 'list_evidence', 'annotation_status', 'deg_lookup', 'deg_sql', 'check_genes', 'check_qc_scores'},
+                read_only=name in {'read_evidence', 'list_evidence', 'annotation_status', 'deg_lookup', 'deg_sql', 'check_genes', 'check_qc_scores',
+                                   'search_literature'},
                 parameters=parameters,
                 args=['-m', 'ecarsi.stages.zoomin', 'tool', name, '{state}', '{arguments}'],
                 **spec['compute_budget' if name == 'subcluster' else 'tool_budget'],
@@ -893,6 +897,8 @@ def answer(name, state, args, bundle, destination):
         if args['key'] not in {TYPE_KEY, QUALITY_KEY}:
             raise ValueError('Unknown clustering key')
         return tools.check_genes(bundle, args, args['key'], data_from)
+    if name == 'search_literature':
+        return tools.search_literature(state, args)
     if name == 'check_qc_scores':
         from zmip.api import QUALITY_KEY
 

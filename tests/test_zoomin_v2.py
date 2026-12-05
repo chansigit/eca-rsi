@@ -164,6 +164,7 @@ def test_zoom_handoffs_and_exact_global_conservation(tmp_path):
         assert ('Stress policy: remove' in registered['prompt'])==(kind=='lineage')
         reads={t['name'] for t in registered['tools'] if t.get('read_only')}
         assert {'read_evidence','list_evidence'}<=reads and ('annotation_status' in reads)==(kind=='lineage') and registered['completion_tool'] not in reads
+        assert ('search_literature' in reads)==(kind=='lineage')  # lineage sessions search the literature, the plan does not
 
 
 

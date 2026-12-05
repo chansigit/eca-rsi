@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Literature search** (owner 2026-12-05, decision 0032): `search_literature` in the cross-sample type and quality
+  sessions and the zoom-in lineage sessions, up to 8 questions per call, the 5 best NCBI LitSense sentences each with
+  PMIDs; request starts spaced 1 s across all workers by one file lock in the bridge root, a shared cache, the bridge
+  config's `"literature": false` as the switch.
 - **Harmony runs up to 100 iterations** (owner 2026-12-05, with ECA-PP 0.6.6; decision 0028): the same result as
   10 iterations wherever those converge, the longer run where they do not; `uns["msp"]["harmony"]` records the
   iterations and convergence. ECA-PP's batch corrections `not_converged` (listed in needs_review `upstream_review`)

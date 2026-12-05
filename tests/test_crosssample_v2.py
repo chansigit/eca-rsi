@@ -59,6 +59,7 @@ def test_agent_tools_have_valid_worker_contracts(tmp_path):
         assert next(t['parameters'] for t in session['tools'] if t['name']=='list_evidence')=={'type':'object','properties':{'offset':{'type':'integer','minimum':0}},'required':['offset'],'additionalProperties':False}
         reads={t['name'] for t in session['tools'] if t.get('read_only')}
         assert {'read_evidence','list_evidence'}<=reads and not any(n.startswith('submit') for n in reads)
+        assert ('search_literature' in reads)==(phase!='inclusion')  # type and quality sessions search the literature
 
 
 def test_list_evidence_pages_a_large_bundle_without_dropping_or_oversizing_a_page(tmp_path):
