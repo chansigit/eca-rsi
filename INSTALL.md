@@ -386,7 +386,7 @@ releases `v0.1.0` and `v0.1.1` (commits 7d7b48c and 86bd84a) carry general wheel
 its GPU engine with the CUDA runtime inside); the science lock pins the image wheels (their sha256 are the releases'
 asset digests).
 
-eca-pca ([chansigit/eca-pca](https://github.com/chansigit/eca-pca), our own PCA, decision 0033): 0.0.1 is pure Python
+eca-pca ([chansigit/eca-pca](https://github.com/chansigit/eca-pca), our own PCA, decision 0033): 0.0.x is pure Python
 on brisc; release `v0.0.2` (commit 849d5a0) carries its wheel `eca_pca-0.0.2-py3-none-any.whl`, which the science lock
 pins (sha256 = the asset digest).
 
