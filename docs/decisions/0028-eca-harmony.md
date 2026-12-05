@@ -40,3 +40,11 @@ seed does; it passes on a V100 and on an AMD CPU without AVX-512 (docs/history/P
 checked after rounding to float32, PCs too large for half precision corrected in float32, the caller's CUDA stream
 respected, a NaN objective raised as an error, `import eca_harmony` keeps the CPU mask, and others); for valid input
 the CPU result is bit for bit 0.2.1's. The science lock pins its cp312 wheel.
+
+**Iterations** (owner 2026-12-05, with ECA-PP 0.6.6): eca-harmony's 10 iterations leave some sources unconverged
+(baietal/SCP259's 83 SampleIDs converge at 11, SCP1884 at 14). ECA-PP runs 10 and, without convergence, 100; msp runs
+up to `cellgraph.HARMONY_MAX_ITERATIONS` = 100 at once, which is that rule's result: eca-harmony stops at convergence
+and runs the same way under either limit (Lymph_Node, 18 batches: 5 iterations under both limits, embeddings bit for
+bit equal). `uns["msp"]["harmony"]` records the iterations and whether it converged; ECA-PP's new corrections
+`not_converged` (100 iterations did not converge in its trial; listed in needs_review `upstream_review`) and
+`ineffective` (no mixing gain) leave the batch uncorrected, as `unnecessary` does.

@@ -284,10 +284,14 @@ def review_items(unit, exclusions, decisions, root=None, ledger=None):
         items += _loop_items(record['round'], record['stats'], unit['forced_release'], record['round'] == len(unit['rounds']))
     # sources ECA-PP rejected: organize skipped them; the whole dataset's inventory is in its organize manifest
     organized = L.organize_manifest(Path(unit['unit']['path']).parents[1]) if 'unit' in unit else None
-    for source in (read_json(organized).get('source_inventory', []) if organized and organized.is_file() else []):
+    manifest = read_json(organized) if organized and organized.is_file() else {}
+    for source in manifest.get('source_inventory', []):
         if source.get('state') == 'rejected':
             items.append(Item('upstream_review', 0, 'organize', source.get('name', ''), action='skip',
                 note='ECA-PP rejected this source (status rejected, exit code 2); organize skipped it'))
+    for profile in manifest.get('profiles', []):  # an ECA-PP batch left uncorrected for review (not_converged)
+        if (profile.get('eca_pp_decision') or {}).get('warning'):
+            items.append(Item('upstream_review', 0, 'organize', profile['name'], note=profile['eca_pp_decision']['warning']))
     if 'operation' in exclusions:
         for reason, rows in exclusions[exclusions.operation.eq('persample.partition')].groupby('reason', sort=True):
             items.append(Item('policy_excluded', 0, 'per-sample', str(reason), n_cells=len(rows), action='remove',

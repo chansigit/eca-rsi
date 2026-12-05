@@ -208,7 +208,8 @@ def test_release_lists_rejected_sources_and_policy_exclusions_for_review(tmp_pat
     from ecarsi.stages.release import review_items
     organized = tmp_path / '00-organize'
     write_json(L.organize_manifest(organized), {'source_inventory': [
-        {'name': 'good', 'state': 'accepted'}, {'name': 'bad', 'state': 'rejected'}]})
+        {'name': 'good', 'state': 'accepted'}, {'name': 'bad', 'state': 'rejected'}],
+        'profiles': [{'name': 'good', 'eca_pp_decision': {'warning': 'ECA-PP batch: Harmony did not converge'}}]})
     save(tmp_path / 'per-sample.json', {})
     unit = dict(unit={'path': str(organized / 'units' / 'u')}, per_sample=reference(tmp_path / 'per-sample.json'),
                 rounds=[], forced_release=False)
@@ -217,8 +218,8 @@ def test_release_lists_rejected_sources_and_policy_exclusions_for_review(tmp_pat
                                'operation': ['persample.partition', 'persample.partition', 'osp.compute']})
     items = review_items(unit, exclusions, [])
     assert [(i.kind, i.scope, i.n_cells) for i in items] == [
-        ('upstream_review', 'bad', None), ('policy_excluded', 'upstream_qc_blank', 2)]
-    assert items[1].link == 'release/cell_exclusions.csv.gz'
+        ('upstream_review', 'bad', None), ('upstream_review', 'good', None), ('policy_excluded', 'upstream_qc_blank', 2)]
+    assert 'did not converge' in items[1].note and items[2].link == 'release/cell_exclusions.csv.gz'
 
 
 def test_a_restart_pins_the_program_files_as_they_are_now(tmp_path):

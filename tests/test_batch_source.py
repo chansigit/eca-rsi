@@ -42,7 +42,12 @@ def test_decision_follows_the_sample_unit_eca_pp_names():
     unnecessary = {**adopted, "correction": "unnecessary"}
     d = eca_pp_decision(evidence(batch=unnecessary, unit="batch"), values(batch=["S1", "S2"]))
     assert (d["sample_column"], d["batch"]) == ("eca_pp_batch", None)
-    assert d["rationale"].startswith("ECA-PP batch") and "confirmed_single" not in d
+    assert d["rationale"].startswith("ECA-PP batch") and "confirmed_single" not in d and "warning" not in d
+    # ECA-PP 0.6.6: ineffective is not corrected like unnecessary; not_converged is not corrected and is listed
+    d = eca_pp_decision(evidence(batch={**adopted, "correction": "ineffective"}, unit="batch"), values(batch=["S1", "S2"]))
+    assert (d["sample_column"], d["batch"]) == ("eca_pp_batch", None) and "warning" not in d
+    d = eca_pp_decision(evidence(batch={**adopted, "correction": "not_converged"}, unit="batch"), values(batch=["S1", "S2"]))
+    assert (d["sample_column"], d["batch"]) == ("eca_pp_batch", None) and "did not converge" in d["warning"]
     # 0.5.5 (#56): the sample when Harmony's batch is a condition or sex grouping; the batch stays the batch
     age = {"value": "Age_group", "kind": "existing", "label": "Age_group", "correction": "recommended"}
     named = evidence("split-pool", batch=age, unit="sample")

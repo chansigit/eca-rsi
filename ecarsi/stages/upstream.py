@@ -202,6 +202,11 @@ def eca_pp_decision(evidence: dict, values: dict) -> dict | None:
                 "platform": (evidence.get("platform") or {}).get("value", "unknown"),
                 "batch": "eca_pp_batch" if batch.get("correction") == "recommended" else None,
                 "ladder": evidence.get("ladder")}
+    # ECA-PP 0.6.6 (owner 2026-12-05): a batch whose Harmony did not converge in 100 iterations is not corrected and
+    # is listed for review; "ineffective" (no mixing gain) and "unnecessary" (mixed already) are just not corrected
+    if batch.get("correction") == "not_converged":
+        decision["warning"] = (f"ECA-PP batch {label(batch)!r}: Harmony did not converge in its trial "
+                               "(correction not_converged); not corrected")
     if role == "library":
         decision["rationale"] = (f"ECA-PP library {label(columns['library'])!r}: "
                                  + columns["library"].get("evidence", ""))

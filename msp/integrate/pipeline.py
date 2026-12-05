@@ -228,8 +228,11 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts
             + (f"), overrides {harmony_kwargs}" if harmony_kwargs else ")"),
         )
         labels = ad.obs[batch_col].astype(str).to_numpy()
-        Z = (cellgraph.harmony_gpu if gpu else cellgraph.harmony)(ad.obsm["X_pca"], labels, **harmony_kwargs)
+        Z, info = (cellgraph.harmony_gpu if gpu else cellgraph.harmony)(ad.obsm["X_pca"], labels, return_info=True, **harmony_kwargs)
         harmony_record = {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in harmony_kwargs.items()}
+        harmony_record.update(iterations=int(info["iterations"]), converged=bool(info["converged"]))
+        log.info(f"== harmony: {info['iterations']} iteration(s), " + ("converged" if info["converged"] else
+                 f"NOT converged within {harmony_kwargs.get('max_iterations', cellgraph.HARMONY_MAX_ITERATIONS)}"))
     if Z.shape != (ad.n_obs, n_comps):
         raise ValueError(f"harmony returned shape {Z.shape}, expected ({ad.n_obs}, {n_comps})")
     ad.obsm["X_pca_harmony"] = Z.astype(np.float32)
@@ -469,7 +472,8 @@ def integrate_adata(
     harmony_kwargs: passed straight to eca-harmony (decision 0028; eharmonize, or eharmonize_gpu on a GPU task) on
     top of msp's fixed seed=0 and the task's threads, under its own names: theta (diversity penalty, 2), sigma
     (soft-clustering bandwidth, 0.1), alpha (ridge factor, 0.2), tau (0), num_clusters (min(100, N/30)),
-    max_iterations (10), tolerance (0.01), ... Recorded in uns["msp"]["harmony"].
+    max_iterations (cellgraph.HARMONY_MAX_ITERATIONS, 100), tolerance (0.01), ... Recorded in uns["msp"]["harmony"]
+    with the iterations eca-harmony ran and whether it converged.
     meta_extra: extra keys merged into uns["msp"] (zmip records its lineage).
     library_col: the obs column naming each cell's OSP library (its doublet detection run); the doublet checks compare
     RNA within a cluster and library (#70). None compares within the cluster only."""
@@ -513,9 +517,10 @@ def integrate_adata(
         "n_pcs_requested": n_pcs,
         "n_pcs": n_comps,
         "n_neighbors": n_neighbors,
-        # what reached eca-harmony beyond its defaults (empty dict = its defaults: theta 2, sigma 0.1, alpha 0.2,
-        # num_clusters min(100, N/30), max_iterations 10)
-        "harmony": harmony_record,  # kwargs beyond eca-harmony's defaults, or "skipped: single batch"
+        # the overrides given to eca-harmony (none: its defaults, theta 2, sigma 0.1, alpha 0.2, num_clusters
+        # min(100, N/30), but up to cellgraph.HARMONY_MAX_ITERATIONS iterations), the iterations it ran and whether
+        # it converged; or "skipped: single batch"
+        "harmony": harmony_record,
         "n_batches": int(n_samples),
         **(meta_extra or {}),
     }

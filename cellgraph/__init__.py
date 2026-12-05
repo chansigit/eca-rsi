@@ -104,14 +104,23 @@ def _finite(rep) -> np.ndarray:
     return rep
 
 
-def harmony(rep, batch, **overrides) -> np.ndarray:
-    """Harmony2 on the embedding `rep`, one batch label per cell, by eca-harmony on the task's CPUs (decision 0028).
-    `overrides` are eca-harmony's own parameters (theta, sigma, tau, alpha, max_iterations, ...). float32."""
+# eca-harmony's own 10 iterations leave some sources unconverged (ECA-PP's rule, owner 2026-12-05: 10, then 100). It
+# stops at convergence and runs the same way under either limit, so one run with 100 is that rule's result: a source
+# converging within 10 gets the 10-iteration embedding bit for bit (Lymph_Node, 18 batches: 5 iterations either way).
+HARMONY_MAX_ITERATIONS = 100
+
+
+def harmony(rep, batch, return_info=False, **overrides):
+    """Harmony2 on the embedding `rep`, one batch label per cell, by eca-harmony on the task's CPUs (decision 0028),
+    up to HARMONY_MAX_ITERATIONS. `overrides` are eca-harmony's own parameters (theta, sigma, tau, alpha,
+    max_iterations, ...). float32; with `return_info` also eca-harmony's dict (iterations, converged, ...)."""
     from eca_harmony import eharmonize
 
     _keep_affinity()
-    z = eharmonize(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), **overrides)
-    return np.ascontiguousarray(z, dtype=np.float32)
+    z, info = eharmonize(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), return_info=True,
+                         **{"max_iterations": HARMONY_MAX_ITERATIONS, **overrides})
+    z = np.ascontiguousarray(z, dtype=np.float32)
+    return (z, info) if return_info else z
 
 
 # The image's CUDA libraries (nvidia-*-cu12 wheels), in dependency order: the GPU library is linked against them by name.
@@ -119,7 +128,7 @@ _CUDA_LIBS = ("nvjitlink/lib/libnvJitLink.so.12", "cublas/lib/libcublasLt.so.12"
               "cusparse/lib/libcusparse.so.12", "cusolver/lib/libcusolver.so.11")
 
 
-def harmony_gpu(rep, batch, **overrides) -> np.ndarray:
+def harmony_gpu(rep, batch, return_info=False, **overrides):
     """harmony() on the GPU this task holds (eca-harmony's CUDA implementation, the same model and parameters)."""
     import ctypes
 
@@ -130,8 +139,10 @@ def harmony_gpu(rep, batch, **overrides) -> np.ndarray:
     from eca_harmony.gpu import eharmonize_gpu
 
     _keep_affinity()
-    z = eharmonize_gpu(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), **overrides)
-    return np.ascontiguousarray(z, dtype=np.float32)
+    z, info = eharmonize_gpu(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), return_info=True,
+                             **{"max_iterations": HARMONY_MAX_ITERATIONS, **overrides})
+    z = np.ascontiguousarray(z, dtype=np.float32)
+    return (z, info) if return_info else z
 
 
 def umap_layout(rep, connectivities) -> np.ndarray:

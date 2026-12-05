@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Harmony runs up to 100 iterations** (owner 2026-12-05, with ECA-PP 0.6.6; decision 0028): the same result as
+  10 iterations wherever those converge, the longer run where they do not; `uns["msp"]["harmony"]` records the
+  iterations and convergence. ECA-PP's batch corrections `not_converged` (listed in needs_review `upstream_review`)
+  and `ineffective` leave the batch uncorrected, like `unnecessary`.
 - **Serial parts of the stage programs** (owner 2026-12-05: "单线程部分确实要改"), each result unchanged:
   `load_and_merge` reads obs, var and the counts layer of each OSP output (a third of the file; X, decontX, the
   graphs and uns were read and dropped), 122,695 cells 35.5 s -> 13.5 s; cross-sample compute reads only obs and the

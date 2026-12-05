@@ -109,7 +109,8 @@ def test_integrated_object_contract(integrated):
     meta = stored.uns["msp"]
     assert meta["batch_col"] == "sample_id" and meta["species"] == "human" and meta["n_batches"] == 2
     assert list(meta["resolutions"]) == [0.3, 1.0, 2.0] and meta["n_pcs"] == 10
-    assert meta["harmony"] == {}  # eca-harmony's defaults, recorded as no overrides
+    assert {k: v for k, v in meta["harmony"].items() if k not in ("iterations", "converged")} == {}  # no overrides
+    assert meta["harmony"]["converged"] and meta["harmony"]["iterations"] >= 1
 
 
 def test_populations_are_recovered_and_evidence_tables_agree(integrated):

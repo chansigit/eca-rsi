@@ -307,10 +307,26 @@ def test_harmony_gets_one_thread_per_cpu_of_the_task(monkeypatch):
     seen = []
     monkeypatch.setattr(cellgraph, "_AFFINITY", {0, 1, 2, 3})
     monkeypatch.setattr(cellgraph, "_keep_affinity", lambda: None)
-    monkeypatch.setattr(eca_harmony, "eharmonize", lambda rep, batch, **kw: seen.append(kw["num_threads"]) or rep)
+    monkeypatch.setattr(eca_harmony, "eharmonize", lambda rep, batch, **kw: (seen.append(kw["num_threads"]), (rep, {}))[1])
     rep, batch, _ = planted()
     cellgraph.harmony(rep, batch)
     assert seen == [4]
+
+
+def test_harmony_runs_up_to_100_iterations_with_the_same_result(monkeypatch):
+    """ECA-PP's rule (owner 2026-12-05): 10 iterations, then 100 when Harmony has not converged. eca-harmony stops at
+    convergence, so a run up to 100 iterations is that rule: within 10 the same embedding, beyond them the longer run."""
+    import eca_harmony
+
+    rep, batch, _ = planted()
+    z, info = cellgraph.harmony(rep, batch, return_info=True)
+    assert info["converged"] and info["iterations"] < 10
+    assert np.array_equal(z, cellgraph.harmony(rep, batch, max_iterations=10))
+    seen = []
+    monkeypatch.setattr(eca_harmony, "eharmonize", lambda rep, batch, **kw: (seen.append(kw["max_iterations"]), (rep, {}))[1])
+    cellgraph.harmony(rep, batch)
+    cellgraph.harmony(rep, batch, max_iterations=7)
+    assert seen == [100, 7]
 
 
 @pytest.mark.skipif(shutil.which("nvidia-smi") is None, reason="no GPU")
