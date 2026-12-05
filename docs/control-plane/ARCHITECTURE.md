@@ -61,7 +61,7 @@ Set `CODE=<checkout>` in the launcher to put a checkout first on `PYTHONPATH`. T
 | | `release` | dataset release (ledger, review, UMAP data) |
 | | `contract` | shared model contract: tools without parameter lists, `deg_lookup` thresholds, lenient JSON, checklists |
 | | `evidence` `execution` | execution plans on the pool: evidence batch reads, single-tool plans |
-| | `resources` | what each operation and tool asks of a worker: measured ceilings and CPU caps (`size`), memory by cells, artifact, upstream peak or DEG buffers; applied where a request is built (`tests/test_layers.py`: the pool names no operation) |
+| | `resources` | what each operation and tool asks of a worker: measured memory ceilings (`size`; no CPU caps since 2026-12-05), memory by cells, artifact, upstream peak or DEG buffers; applied where a request is built (`tests/test_layers.py`: the pool names no operation) |
 | `ecarsi` | `files` | durable JSON records every part hands over: `save`, `lock`, `immutable`, `reference` / `verified` |
 | | `observatory` (+ `.html`) | control-plane page, timeline, `status` and `tokens` reports |
 | | `round_policy` | round stopping rules and `loop_control.json` |

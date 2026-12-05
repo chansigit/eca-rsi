@@ -1,4 +1,4 @@
-"""What each stage operation and tool asks of a worker: measured ceilings, CPU caps, memory by cell count,
+"""What each stage operation and tool asks of a worker: measured ceilings, memory by cell count,
 artifact size, upstream peak or DEG buffers. The stage code that builds a request sizes it here before it
 submits; the pool executes what it is asked and names no operation (it only applies the operator's online
 ceilings from pool/config.json and retries an RSS kill at twice the budget)."""
@@ -38,12 +38,9 @@ MEASURED_CEILING_MB = {
 }
 
 
-# cpu_seconds / wall over 280 compute receipts (2026-09-16, 15:53-20:40): zoom-in compute/markers peak at
-# 1.0-1.4 cores of 4. The thread caps (OMP/OPENBLAS/NUMBA) follow spec["cpus"], so a smaller grant changes
-# nothing they did. Still so on 2026-12-04 with eca-umap / eca-leiden: PBMC68k's T-cell lineage (53,285 cells)
-# 72.6 s on 1 CPU, 60.4 s on 2, 53.1 s on 4, 0.9-1.4 cores busy. DEG is no longer capped (decision 0031): one
-# request runs every comparison of a stage on eca-deg, a thread per CPU of its grant.
-MEASURED_CPUS = {'zoom-in.compute': 2, 'zoom-in.markers': 2}
+# No operation's CPU count is capped (owner 2026-12-05, "我觉得要放开"): until then zoom-in compute and markers
+# got at most 2 (0.9-1.4 cores busy at any grant, 2026-09-16 and 2026-12-04); eca-umap, eca-leiden, eca-deg and
+# eca-pca run a thread per CPU of the grant, so a request gets the spec's CPUs.
 
 
 # Steps that hold their whole input matrix, dense HVG copies included: (fixed MiB, MiB per cell).
@@ -67,13 +64,10 @@ def from_cells(request, n_cells):
 
 
 def size(spec):
-    """Cap a request at the measured ceiling and CPU count of its operation; never raise, never touch
+    """Cap a request's memory at the measured ceiling of its operation; never raise, never touch
     unknown operations. Every stage request and tool call passes here before it is submitted."""
     memory = min(spec['memory_mb'], MEASURED_CEILING_MB.get(spec.get('operation_id'), spec['memory_mb']))
-    cpus = min(spec['cpus'], MEASURED_CPUS.get(spec.get('operation_id'), spec['cpus']))
-    if (memory, cpus) == (spec['memory_mb'], spec['cpus']):
-        return spec
-    return dict(spec, memory_mb=memory, cpus=cpus)
+    return spec if memory == spec['memory_mb'] else dict(spec, memory_mb=memory)
 
 
 def replayed(request, policy_path, pool_root, kind):

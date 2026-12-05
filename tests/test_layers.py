@@ -164,8 +164,8 @@ def test_stage_programs_never_import_each_other():
 
 def test_the_pool_names_no_stage_operation():
     """The pool runs what it is asked: which budget an operation or tool needs lives in stages.resources."""
-    from ecarsi.stages.resources import CELL_MB, MEASURED_CEILING_MB, MEASURED_CPUS
-    names = set(MEASURED_CEILING_MB) | set(MEASURED_CPUS) | set(CELL_MB)
+    from ecarsi.stages.resources import CELL_MB, MEASURED_CEILING_MB
+    names = set(MEASURED_CEILING_MB) | set(CELL_MB)
     found = set()
     for path in sorted((PACKAGE / "warm_pool").glob("*.py")):
         tree = ast.parse(path.read_text())

@@ -22,10 +22,10 @@ def _pool(tmp_path):
     return tmp_path
 
 
-def test_cpu_counts_are_capped_from_measurements_too():
-    from ecarsi.stages.resources import MEASURED_CPUS
-    capped = size(dict(_spec("z", "zoom-in.compute", 8192), cpus=4))
-    assert capped["cpus"] == MEASURED_CPUS["zoom-in.compute"] == 2 and capped["memory_mb"] == 8192
+def test_cpu_counts_are_never_capped():
+    """Owner 2026-12-05: zoom-in compute and markers keep the spec's CPUs (they were capped at 2)."""
+    assert size(dict(_spec("z", "zoom-in.compute", 8192), cpus=4))["cpus"] == 4
+    assert size(dict(_spec("m", "zoom-in.markers", 8192), cpus=8))["cpus"] == 8
     assert size(dict(_spec("z", "zoom-in.compute", 8192), cpus=1))["cpus"] == 1
     assert size(dict(_spec("d", "zoom-in.deg", 2560), cpus=4))["cpus"] == 4, "eca-deg uses every CPU it gets"
     assert size(dict(_spec("c", "cross-sample.compute", 12288), cpus=8))["cpus"] == 8
