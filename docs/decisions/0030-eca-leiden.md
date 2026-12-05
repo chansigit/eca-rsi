@@ -36,8 +36,10 @@ release's three changes (graph, Leiden, the adjustText cap), 66-73 s after, on 4
 resolution 1 and 0.60 at 2. In the fast mode the labels also depend on the CPUs a task gets, and every result built
 on them follows: the same replayed requests on 2 and 4 CPUs gave 1,200 and 1,274 cells proposed for removal before
 annotation, and on the NK lineage (4,937 cells), whose strongest over-cluster sits at the stress rule's threshold
-(6 panel genes against 5), 166 stress cells on 2 CPUs and none on 4. The deterministic mode repeats on any CPU count
-for about 0.1 s more per call; the choice is the owner's (raised 2026-12-05). Released runs are not redone.
+(6 panel genes against 5), 166 stress cells on 2 CPUs and none on 4. This is the fast mode's run-to-run spread, not a
+law of the CPU count: two runs on the same 4 CPUs agree at ARI 0.95 / 0.92 / 0.81 / 0.69 (resolutions 0.3 / 1 / 2 /
+8), on 2 CPUs at 0.98 / 0.98 / 0.83 / 0.72. The deterministic mode repeats on any CPU count for about 0.1 s more per
+call; the owner kept the fast mode (2026-12-05: "还是用快速模式"). Released runs are not redone.
 
 **Build.** Release v0.1.0 (commit 7d7b48c) carries general wheels (also on PyPI) and one image wheel,
 `0.1.0+g7d7b48c`, built for the compute image's glibc; the science lock pins it by its sha256 (INSTALL.md B.6).
