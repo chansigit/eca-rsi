@@ -69,8 +69,9 @@ def save_gene_summary(data, keys, destination):
     from msp.api import gene_summary
     source = (Path(destination) / 'integrated.h5ad').resolve(strict=True)
     # the path, and since #65 the digest: a restored or moved evidence folder (a replay, #14) still matches by content
+    summary = gene_summary(data, keys)  # first: the file is then old enough for sealed() to reuse its digest
     np.savez_compressed(Path(destination) / GENE_SUMMARY, source=np.asarray(str(source)),
-                        source_sha256=np.asarray(file_digest(source)), **gene_summary(data, keys))
+                        source_sha256=np.asarray(file_digest(source)), **summary)
 
 
 def gene_answer(bundle, genes, key, cluster_ids, load):

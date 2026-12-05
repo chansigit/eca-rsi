@@ -78,9 +78,10 @@ def digest(value):
 
 def file_digest(path):
     """SHA-256 of a file. A process hashes a file once: the digest is kept under the file's inode, size and mtime when
-    the mtime is over 10 s old, so a later write changes the key even where mtimes keep whole seconds (Lustre)."""
+    the mtime is over 3 s old, so a later write changes the key even where mtimes keep whole seconds (Lustre) and
+    the writer's clock is a second off."""
     s = os.stat(path)
-    digest_of = _kept_digest if time.time() - s.st_mtime > 10 else _kept_digest.__wrapped__
+    digest_of = _kept_digest if time.time() - s.st_mtime > 3 else _kept_digest.__wrapped__
     return digest_of(str(path), s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns)
 
 @functools.lru_cache(maxsize=4096)
