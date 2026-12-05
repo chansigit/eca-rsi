@@ -24,4 +24,6 @@ at once, and NCBI asks for at most one request a second.
 **Measured.** One LitSense request takes about 6.8 s and returns 100 sentences; three questions in one call 8.5 s
 (their 1 s spaced starts overlap), 4,650 characters; a repeated question 0.00 s.
 
-**Later.** PubMed E-utilities (abstracts by PMID, 10 requests a second with an NCBI key) when the owner provides the key.
+**Not done.** PubMed E-utilities (abstracts by PMID, 10 requests a second with an NCBI key): dropped by the owner
+2026-12-05 ("按照pmid取摘要这个也没啥用啊"). LitSense already returns the sentences that answer the question, and
+LitSense needs no key.
