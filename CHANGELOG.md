@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Zoom-in reuses the log-normalised X** (owner 2026-12-05): msp's `_reset_state` keeps an input X that already is
+  normalize_total(1e4) + log1p of its counts, checked bit for bit on 256 random rows (`_lognorm_reusable`); anything
+  else, an X written by another version included (0.4.20: 10.7 % of the values differ by 1-2 ulp), is recomputed.
+  Normalising is row by row, so a lineage subset keeps its bits (Lymph_Node: one sample alone, all merged, a random
+  third: identical). Saves the normalisation of every lineage (4.2 s for all 121,633 cells of Lymph_Node). The merge
+  still reads only the counts: reading OSP's X takes 3.3 s against 4.3 s of normalising.
+- **No CPU caps for zoom-in compute and markers** (owner 2026-12-05): they get the spec's CPUs (they were capped at 2).
+
 - **Batched HVG in one numba pass** (owner 2026-12-05: faster than brisc's HVG, the batched option kept): msp's
   per-batch seurat HVG takes numpy's expm1 of X's values in chunks of rows and every batch's means and variances in
   one numba pass with fast_array_utils' summation order (rows by index, not copied out), then scanpy's own binning,

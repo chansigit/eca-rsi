@@ -48,7 +48,8 @@ def load_and_merge(inputs, batch_col, counts_layer="counts"):
     adatas, var_ref = [], None
     for path in inputs:
         # obs, var and the counts: a third of an OSP output; X, decontX, the graphs and uns are not read (X was
-        # read and copied, then dropped: anndata 0.13 lists X as layers[None])
+        # read and copied, then dropped: anndata 0.13 lists X as layers[None]). Reading OSP's X to reuse it would
+        # cost 3.3 s to save 4.3 s of normalising on Lymph_Node (docs/history/PERF_20261204.md)
         with h5py.File(path, "r") as stream:
             if counts_layer not in stream.get("layers", {}):
                 raise ValueError(f"{path}: missing layers[{counts_layer!r}]")
@@ -108,9 +109,41 @@ def _validate_inputs(ad, batch_col, resolutions, n_top_genes, n_pcs, n_neighbors
         raise ValueError(f"missing layers[{counts_layer!r}] — raw counts are required")
 
 
+LOGNORM_CHECK_ROWS = 256
+
+
+def _lognorm(ad):
+    """normalize_total(1e4) and log1p of X, in place."""
+    sc.pp.normalize_total(ad, target_sum=1e4)
+    sc.pp.log1p(ad)
+
+
+def _lognorm_reusable(X, counts):
+    """Whether X already is _lognorm of the counts, bit for bit, so it need not be computed again (owner 2026-12-05):
+    a zoom-in lineage's subset of annotated.h5ad holds it (the merge reads only the counts). OSP's clustered.h5ad and
+    msp's own outputs store exactly that, and the same software gives a
+    cell the same bits whatever cells it is normalised with (one sample alone, all merged or a random third of the
+    cells: identical on Lymph_Node's 122,695 cells, 1 and 4 threads). Checked on LOGNORM_CHECK_ROWS rows recomputed:
+    an X written by another version differs in the last bits (0.4.20 against 0.4.29's stack: 10.7 % of the values by
+    up to 2 ulp) and is recomputed, as is any other X."""
+    if (not sp.issparse(X) or not sp.issparse(counts) or X.dtype != np.float32 or X.shape != counts.shape
+            or X.nnz != counts.nnz):
+        return False
+    rows = np.sort(np.random.default_rng(0).choice(X.shape[0], min(X.shape[0], LOGNORM_CHECK_ROWS), replace=False))
+    probe = sc.AnnData(X=sp.csr_matrix(counts)[rows])
+    _lognorm(probe)
+    want, have = sp.csr_matrix(probe.X), sp.csr_matrix(X)[rows]
+    want.sort_indices()
+    have.sort_indices()
+    return (want.dtype == have.dtype and np.array_equal(want.indptr, have.indptr)
+            and np.array_equal(want.indices, have.indices) and np.array_equal(want.data.view(np.uint32), have.data.view(np.uint32)))
+
+
 def _reset_state(ad, counts_layer):
     """Start from raw counts: prior inspection decisions, old resolutions,
-    embeddings, graphs and uns do not describe this run."""
+    embeddings, graphs and uns do not describe this run. X is the counts again
+    unless it already is their log-normalisation (_lognorm_reusable); returns
+    whether it was kept."""
     for key in list(ad.obs.columns):
         if key in ("_msp_action", "_msp_verdict") or key.startswith(("inspect_sub", "msp_leiden_r")):
             del ad.obs[key]
@@ -121,13 +154,16 @@ def _reset_state(ad, counts_layer):
     # through. Float counts are left alone: values would change.
     if np.issubdtype(counts.dtype, np.integer) and counts.dtype.itemsize > 4 and counts.max() <= np.iinfo(np.int32).max:
         counts = ad.layers[counts_layer] = counts.astype(np.int32)
-    ad.X = counts.copy()
+    kept = _lognorm_reusable(ad.X, counts)
+    if not kept:
+        ad.X = counts.copy()
     for k in list(ad.obsm.keys()):
         del ad.obsm[k]
     for k in list(ad.obsp.keys()):
         del ad.obsp[k]
     ad.uns.clear()
     ad.raw = None  # inputs from before 0.3.6 carried a byte-identical copy of X here
+    return kept
 
 
 MIN_HVG_BATCH_CELLS = int(os.environ.get("MSP_HVG_MIN_BATCH_CELLS", "20"))
@@ -232,7 +268,7 @@ def _hvg_batched(X, batch, n_top_genes):
     return df.sort_index()
 
 
-def _preprocess(ad, batch_col, n_top_genes):
+def _preprocess(ad, batch_col, n_top_genes, normalized=False):
     """normalize_total(1e4) → log1p → HVG per batch. X stays the full
     log-normalized gene space from here on (HVG/scale work on copies), so
     every DE call reads X directly; no .raw copy is kept (0.3.6 — it was a
@@ -242,10 +278,14 @@ def _preprocess(ad, batch_col, n_top_genes):
     per-batch HVG vote (scanpy's seurat flavor cannot rank dispersions on a
     handful of cells and dies with IndexError on an empty array, e.g. a
     lineage subset holding one cell of some sample); they are still
-    integrated. With fewer than two eligible batches the vote is global."""
-    log.info("== normalize/log1p")
-    sc.pp.normalize_total(ad, target_sum=1e4)
-    sc.pp.log1p(ad)
+    integrated. With fewer than two eligible batches the vote is global.
+    `normalized`: X already is the log-normalised counts (_reset_state kept it)."""
+    if normalized:
+        log.info("== normalize/log1p: the input's, identical (checked)")
+        ad.uns["log1p"] = {"base": None}  # as sc.pp.log1p writes it
+    else:
+        log.info("== normalize/log1p")
+        _lognorm(ad)
 
     key = batch_col
     eligible = None
@@ -558,8 +598,8 @@ def integrate_adata(
     library_col=None,
 ):
     """The integration core on an in-memory AnnData: X is reset from
-    layers[counts_layer] (so any prior normalization/embedding on the object
-    is discarded), then normalize → HVG per batch → PCA → harmony → neighbors
+    layers[counts_layer] unless it already is their log-normalisation (checked bit
+    for bit; any prior embedding on the object is discarded), then normalize → HVG per batch → PCA → harmony → neighbors
     → leiden at each resolution → UMAP → standissect-lite → QC/DEG artifacts
     → integrated.h5ad + figures in outdir. Used by run_multi_sample_pipeline
     on merged osp outputs and by zmip on one lineage subset of annotated.h5ad
@@ -578,11 +618,11 @@ def integrate_adata(
     harmony_kwargs = dict(harmony_kwargs or {})
     os.makedirs(outdir, exist_ok=True)
     begin_step(outdir, "integrate")
-    _reset_state(ad, counts_layer)
+    normalized = _reset_state(ad, counts_layer)
     n_samples = ad.obs[batch_col].astype(str).nunique()
     log.info(f"== integrating: {ad.shape}, {n_samples} samples (batch={batch_col!r})")
 
-    _preprocess(ad, batch_col, n_top_genes)
+    _preprocess(ad, batch_col, n_top_genes, normalized)
     n_comps, harmony_record = _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs)
     leiden_keys = _cluster(ad, resolutions, n_neighbors)
     primary_key = leiden_keys[min(1, len(leiden_keys) - 1)]  # middle resolution
