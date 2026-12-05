@@ -33,7 +33,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.0+gad41cef (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.1.0+g7d7b48c (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.1+g86bd84a (the owner's image wheel, see the science lock) |
-| eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.0.1 (pure Python, the stand-in on brisc) |
+| eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.0.2 (pure Python, the stand-in on brisc) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
 | temporalio | 1.32.0 |
@@ -347,7 +347,7 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1 \
-  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.1
+  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.2
 ```
 
 (3.6 GB of wheels; docrep comes as an sdist; the `--find-links` are for brisc, eca-harmony, eca-umap, eca-leiden, eca-deg and eca-pca, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
@@ -387,7 +387,7 @@ its GPU engine with the CUDA runtime inside); the science lock pins the image wh
 asset digests).
 
 eca-pca ([chansigit/eca-pca](https://github.com/chansigit/eca-pca), our own PCA, decision 0033): 0.0.1 is pure Python
-on brisc; release `v0.0.1` (commit 460667d) carries its wheel `eca_pca-0.0.1-py3-none-any.whl`, which the science lock
+on brisc; release `v0.0.2` (commit 849d5a0) carries its wheel `eca_pca-0.0.2-py3-none-any.whl`, which the science lock
 pins (sha256 = the asset digest).
 
 ## C. Run-time configuration

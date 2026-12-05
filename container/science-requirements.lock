@@ -16,8 +16,8 @@
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0
 # and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1
 # eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), 0.0.1 a pure-Python stand-in on brisc, the
-# wheel of its release v0.0.1 (commit 460667d):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.1
+# wheel of its release v0.0.2 (commit 849d5a0):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.2
 adjustText==1.4.0 --hash=sha256:6febd6484c0d45c39a22f44b2c1f4a8cd01ef58fada565cab4b629c771df79b5
 anndata==0.13.4 --hash=sha256:028c4e4f968a68965d3d0fc465c947890fa8e5aa6d2506104590f46080c7736d
 annotated-types==0.7.0 --hash=sha256:1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53
@@ -45,7 +45,7 @@ donfig==0.8.1.post1 --hash=sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4
 eca-deg==0.1.1+g86bd84a --hash=sha256:4ac1e328edf858dafbc716dbd6fe2adf983880a05eb3526c2e60becffa90615e
 eca-harmony==0.2.2 --hash=sha256:d84f5d58bc7933d6efbaa1772cab4fa23958eee78519fb90fa76eaab654801fe
 eca-leiden==0.1.0+g7d7b48c --hash=sha256:695756a05d7004a2272415b34973740be2ff3e03eb8adf5fa9157349fba6f7ac
-eca-pca==0.0.1 --hash=sha256:94139c7801466e555e25795cea3bd09682630ab51bd9a210ab25e083dcc90806
+eca-pca==0.0.2 --hash=sha256:fa649209cc57605a1fe58c335b3a36f663737ece2ca7665d9d0abded3fd3ccbb
 eca-umap==0.1.0+gad41cef --hash=sha256:d1f83213e62a9a8bad563038acad5f932503062d35516d94bad10bdc32711a03
 fast-array-utils==1.5 --hash=sha256:08a349dc9cbcfaa59b98bf00e7aa36ef11ddef91128784a65d2eb63c4681b282
 fastrlock==0.8.3 --hash=sha256:5f13ec08f1adb1aa916c384b05ecb7dbebb8df9ea81abd045f60941c6283a670

@@ -59,15 +59,16 @@ def _cells(n_obs, X=None, var=None, obs=None, obsm=None):
     return SingleCell(X=X, obs=obs, var=var, obsm=obsm or {}, num_threads=threads()).skip_qc()
 
 
-def pca(counts, hvg, n_comps) -> np.ndarray:
-    """PCs of the highly variable genes `hvg` (boolean per gene): counts per 10,000 over all genes and log1p, each
-    gene of `hvg` scaled to zero mean and unit variance and clipped at 10, then PCA; float32, cells x n_comps, the PCA
-    of sc.pp.normalize_total, log1p, scale(max_value=10) and PCA. By eca-pca on the task's CPUs (decision 0033), its
-    GPU entry in a task the pool gave a GPU (CUDA_VISIBLE_DEVICES not empty; 0.0.x runs that on the CPU too)."""
+def pca(X, hvg, n_comps) -> np.ndarray:
+    """PCs of the highly variable genes `hvg` (boolean per gene) of the log-normalised X (normalize_total and log1p,
+    which the caller has already): each gene of `hvg` scaled to zero mean and unit variance and clipped at 10, then
+    PCA; float32, cells x n_comps, sc.pp.scale(max_value=10) and PCA on X[:, hvg]. By eca-pca on the task's CPUs
+    (decision 0033), its GPU entry in a task the pool gave a GPU (CUDA_VISIBLE_DEVICES not empty; 0.0.x runs that on
+    the CPU too)."""
     import eca_pca
 
     run = eca_pca.pca_gpu if os.environ.get("CUDA_VISIBLE_DEVICES") else eca_pca.pca
-    return run(counts, hvg, n_comps, num_threads=threads())
+    return run(X, hvg, n_comps, num_threads=threads())
 
 
 def _finite(rep) -> np.ndarray:

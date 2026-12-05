@@ -5,7 +5,9 @@
 - **eca-pca** (owner 2026-12-05, decision 0033): the PCA is our own package, 0.0.1 a stand-in (the CPU on brisc's
   IRLBA, the code `cellgraph` had, Lymph_Node's PCs identical; the GPU entry forwards to the CPU). A GPU task's PCA no
   longer goes through rapids-singlecell and cuml 25.12, which numpy 2.5 broke in 0.4.28 (every GPU task with a PCA
-  failed); RAPIDS keeps the GPU's neighbour graph.
+  failed); RAPIDS keeps the GPU's neighbour graph. Since 0.0.2 it takes the log-normalised X every caller already
+  holds and computes only what depends on the HVGs (scaling, clip, PCA); before, the HVG columns were normalised again
+  from the counts (PCs |r| = 1.000000 with before on Lymph_Node).
 - **eca-deg 0.1.1** (owner 2026-12-05, decision 0031): the science lock pins its image wheel; on a GPU task
   `cellgraph.wilcoxon` runs its GPU engine (the same bytes as the CPU). Against 0.1.0 on 122,695 cells: scores and
   top 50 genes identical, p values and fold changes within 3.6e-15, the full table 2.67 -> 1.32 s on 4 CPUs.

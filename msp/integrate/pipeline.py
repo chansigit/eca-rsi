@@ -182,7 +182,7 @@ def _brisc(ad):
     return not gpu_requested() and ad.n_obs >= cellgraph.MIN_CELLS
 
 
-def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts"):
+def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
     """Scaled-HVG PCA, then harmony on the batch key (skipped for a single
     batch). Returns ``(n_comps, harmony_record)``."""
     n_hvg = int(ad.var.highly_variable.sum())
@@ -193,7 +193,7 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts
     log.info(f"== PCA ({n_comps} comps on {n_hvg} HVGs)" + (" [eca-pca]" if eca_pca else ""))
     # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
     if eca_pca:
-        ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
+        ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)  # X: log-normalised
     else:
         hvg = ad[:, ad.var.highly_variable].copy()
         sc.pp.scale(hvg, max_value=10)
@@ -479,7 +479,7 @@ def integrate_adata(
     log.info(f"== integrating: {ad.shape}, {n_samples} samples (batch={batch_col!r})")
 
     _preprocess(ad, batch_col, n_top_genes)
-    n_comps, harmony_record = _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer)
+    n_comps, harmony_record = _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs)
     leiden_keys = _cluster(ad, resolutions, n_neighbors)
     primary_key = leiden_keys[min(1, len(leiden_keys) - 1)]  # middle resolution
     res = _dissect(ad, leiden_keys, resolutions, outdir)

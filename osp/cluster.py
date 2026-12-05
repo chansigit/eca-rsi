@@ -269,11 +269,11 @@ def cluster_and_deg(
     k = min(n_neighbors, ad.n_obs - 1)
     if rsc is None and ad.n_obs >= cellgraph.MIN_CELLS:
         log.info(f"== PCA / neighbors / leiden {leiden_keys} / umap (brisc, eca-umap)")
-        ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
+        ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)
         cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
     else:
         if ad.n_obs >= cellgraph.MIN_CELLS:  # a GPU task: eca-pca (decision 0033), RAPIDS for the graph
-            ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
+            ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)
         else:
             hvg = ad[:, ad.var.highly_variable].copy()
             sc.pp.scale(hvg, max_value=10)

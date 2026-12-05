@@ -24,8 +24,15 @@ def populations(n=120, genes=90, seed=0, signal=4):
     return sp.csr_matrix(np.vstack(blocks).astype(np.float32)), np.repeat([0, 1, 2], n)
 
 
+def lognorm(counts):
+    a = sc.AnnData(counts.copy())
+    sc.pp.normalize_total(a, target_sum=1e4)
+    sc.pp.log1p(a)
+    return a.X
+
+
 def run(counts):
-    pcs = cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 10)
+    pcs = cellgraph.pca(lognorm(counts), np.ones(counts.shape[1], dtype=bool), 10)
     return pcs, cellgraph.graph(pcs, 15, (0.5, 1.0))
 
 
@@ -37,10 +44,10 @@ def test_pca_takes_eca_pcas_gpu_entry_in_a_gpu_task(monkeypatch):
     monkeypatch.setattr(eca_pca, "pca_gpu", lambda *a, **kw: seen.append(kw["num_threads"]) or cpu(*a, **kw))
     monkeypatch.setattr(cellgraph, "threads", lambda: 2)
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
-    on_cpu = cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 10)
+    on_cpu = cellgraph.pca(lognorm(counts), np.ones(counts.shape[1], dtype=bool), 10)
     assert seen == []
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")  # the pool gave the task a GPU (eca-pca 0.0.x: the CPU's bytes)
-    assert np.array_equal(cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 10), on_cpu) and seen == [2]
+    assert np.array_equal(cellgraph.pca(lognorm(counts), np.ones(counts.shape[1], dtype=bool), 10), on_cpu) and seen == [2]
 
 
 def test_leiden_finds_the_planted_populations():
@@ -208,7 +215,7 @@ def test_pca_is_scanpys_clipped_pca():
     assert np.abs(z).max() > 10, "the test must exercise the clip"
     sc.pp.scale(x, max_value=10)
     ref = PCA(n_components=5, svd_solver="arpack", random_state=0).fit_transform(np.asarray(x.X))
-    pcs = cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 5)
+    pcs = cellgraph.pca(lognorm(counts), np.ones(counts.shape[1], dtype=bool), 5)
     for i in range(5):
         assert abs(np.corrcoef(ref[:, i], pcs[:, i])[0, 1]) > 0.999
 
