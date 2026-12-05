@@ -177,8 +177,8 @@ def _preprocess(ad, batch_col, n_top_genes):
 
 
 def _brisc(ad):
-    """The CPU runs on brisc (cellgraph, decision 0027) from cellgraph.MIN_CELLS cells; a GPU run keeps RAPIDS and a
-    smaller one scanpy."""
+    """The CPU builds the graph on brisc (cellgraph, decision 0027) from cellgraph.MIN_CELLS cells; a GPU run keeps
+    RAPIDS for it and a smaller one scanpy."""
     return not gpu_requested() and ad.n_obs >= cellgraph.MIN_CELLS
 
 
@@ -189,26 +189,18 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs, counts_layer="counts
     n_comps = min(n_pcs, n_hvg - 1, ad.n_obs - 1)
     if n_comps < 1:
         raise ValueError(f"not enough variable genes/cells for PCA: {(ad.n_obs, n_hvg)}, n_comps={n_comps}")
-    log.info(f"== PCA ({n_comps} comps on {n_hvg} HVGs)" + (" [brisc]" if _brisc(ad) else ""))
-    hvg = None if _brisc(ad) else ad[:, ad.var.highly_variable].copy()
-    if hvg is not None:
-        sc.pp.scale(hvg, max_value=10)
+    eca_pca = ad.n_obs >= cellgraph.MIN_CELLS  # on a GPU task too (decision 0033); a smaller one on scikit-learn
+    log.info(f"== PCA ({n_comps} comps on {n_hvg} HVGs)" + (" [eca-pca]" if eca_pca else ""))
     # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
-    if hvg is None:
+    if eca_pca:
         ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
-    elif gpu_requested():
-        import cupy as cp
-        import rapids_singlecell as rsc
-        if cp.cuda.runtime.getDeviceCount() != 1:
-            raise ValueError("GPU integration requires one reserved visible device")
-        rsc.get.anndata_to_GPU(hvg)
-        rsc.pp.pca(hvg, n_comps=n_comps, rng=0)
-        ad.obsm["X_pca"] = cp.asnumpy(hvg.obsm["X_pca"]).astype(np.float32)
     else:
+        hvg = ad[:, ad.var.highly_variable].copy()
+        sc.pp.scale(hvg, max_value=10)
         ad.obsm["X_pca"] = (
             PCA(n_components=n_comps, svd_solver="arpack", random_state=0).fit_transform(hvg.X).astype(np.float32)
         )
-    del hvg
+        del hvg
 
     if n_samples < 2:
         # nothing to correct across: one sample / one batch level. The rest of

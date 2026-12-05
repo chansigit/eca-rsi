@@ -272,18 +272,14 @@ def cluster_and_deg(
         ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
         cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
     else:
-        hvg = ad[:, ad.var.highly_variable].copy()
-        sc.pp.scale(hvg, max_value=10)
-        # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
-        if rsc is None:
-            ad.obsm["X_pca"] = PCA(n_components=n_comps, svd_solver="arpack", random_state=0).fit_transform(hvg.X).astype(np.float32)
+        if ad.n_obs >= cellgraph.MIN_CELLS:  # a GPU task: eca-pca (decision 0033), RAPIDS for the graph
+            ad.obsm["X_pca"] = cellgraph.pca(ad.layers[counts_layer], ad.var.highly_variable.to_numpy(), n_comps)
         else:
-            from anndata import AnnData
-            gpu_input = AnnData(cp.asarray(hvg.X, dtype=cp.float32))
-            rsc.pp.pca(gpu_input, n_comps=n_comps, random_state=0)
-            ad.obsm["X_pca"] = cp.asnumpy(gpu_input.obsm["X_pca"]).astype(np.float32)
-            del gpu_input
-        del hvg
+            hvg = ad[:, ad.var.highly_variable].copy()
+            sc.pp.scale(hvg, max_value=10)
+            # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
+            ad.obsm["X_pca"] = PCA(n_components=n_comps, svd_solver="arpack", random_state=0).fit_transform(hvg.X).astype(np.float32)
+            del hvg
         log.info("== neighbors (use_rep=X_pca)")
         (rsc.pp if rsc else sc.pp).neighbors(ad, use_rep="X_pca", n_neighbors=k)
         log.info(f"== leiden {leiden_keys}")

@@ -53,7 +53,7 @@ took 7 minutes instead of 21 s. On the same cells: brisc's PCA does not clip the
 twice the fragments on brisc's, also at lower resolutions).
 
 **Now.**
-- `pca` scales each highly variable gene and clips it at 10 (`cellgraph.SCALE_MAX`) as `sc.pp.scale(max_value=10)`,
+- `pca` scales each highly variable gene and clips it at 10 (`cellgraph.SCALE_MAX`, `eca_pca.SCALE_MAX` since decision 0033, which moved the PCA into eca-pca) as `sc.pp.scale(max_value=10)`,
   without densifying: the non-zero entries are scaled, clipped and shifted by the value the gene's zeros take, which
   a centred PCA removes, and brisc's IRLBA runs centred only (`pca(scale=False)`; the PCs correlate 1.000 with
   scanpy's). That option is on brisc's main branch since 2026-11-29, in no release yet: the images carry brisc built

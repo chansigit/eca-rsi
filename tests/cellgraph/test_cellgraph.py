@@ -29,6 +29,20 @@ def run(counts):
     return pcs, cellgraph.graph(pcs, 15, (0.5, 1.0))
 
 
+def test_pca_takes_eca_pcas_gpu_entry_in_a_gpu_task(monkeypatch):
+    import eca_pca
+
+    counts, _ = populations()
+    seen, cpu = [], eca_pca.pca
+    monkeypatch.setattr(eca_pca, "pca_gpu", lambda *a, **kw: seen.append(kw["num_threads"]) or cpu(*a, **kw))
+    monkeypatch.setattr(cellgraph, "threads", lambda: 2)
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    on_cpu = cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 10)
+    assert seen == []
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")  # the pool gave the task a GPU (eca-pca 0.0.x: the CPU's bytes)
+    assert np.array_equal(cellgraph.pca(counts, np.ones(counts.shape[1], dtype=bool), 10), on_cpu) and seen == [2]
+
+
 def test_leiden_finds_the_planted_populations():
     counts, truth = populations()
     pcs, g = run(counts)

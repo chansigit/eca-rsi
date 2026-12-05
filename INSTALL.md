@@ -33,6 +33,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.0+gad41cef (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.1.0+g7d7b48c (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.1+g86bd84a (the owner's image wheel, see the science lock) |
+| eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.0.1 (pure Python, the stand-in on brisc) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
 | temporalio | 1.32.0 |
@@ -383,6 +384,10 @@ releases `v0.1.0` and `v0.1.1` (commits 7d7b48c and 86bd84a) carry general wheel
 `0.1.0+g7d7b48c` and `0.1.1+g86bd84a`, built for the compute image's glibc (manylinux_2_38 / 2_39; eca-deg's carries
 its GPU engine with the CUDA runtime inside); the science lock pins the image wheels (their sha256 are the releases'
 asset digests).
+
+eca-pca (`$GROUP_HOME/chensj16/eca/src/eca-pca`, our own PCA, decision 0033): 0.0.1 is pure Python on brisc; its wheel
+`eca_pca-0.0.1-py3-none-any.whl` (commit 5d83d02, `pip wheel --no-deps`) is in that checkout's `dist/` and goes to
+`build-images-update.sh` with `WHEELS=`; the science lock pins its sha256.
 
 ## C. Run-time configuration
 

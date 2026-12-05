@@ -1,13 +1,14 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
-0027, amended 2026-12-01): brisc runs the PCA, the neighbour search and cxds; the graph is scanpy's UMAP-weighted
+0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; 0.0.x on brisc's IRLBA), brisc the neighbour
+search and cxds; the graph is scanpy's UMAP-weighted
 graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision 0030) through leiden() /
 leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP layout our own eca-umap
 on that same graph (umap_layout, decision 0029), the Wilcoxon DEG our own eca-deg (wilcoxon, decision 0031). Each of
 them gets a thread per CPU of the task (threads()). Arrays in,
-arrays out. osp and msp import it (zmip through msp); a GPU worker keeps the RAPIDS path of its kernel. The PCA, the
+arrays out. osp and msp import it (zmip through msp); a GPU worker keeps RAPIDS for its graph. The PCA, the
 graph, Harmony and the layout are the same for any number of threads; the Leiden labels are when LEIDEN_DETERMINISTIC.
 
-pca() clips each scaled gene at SCALE_MAX, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
+pca() clips each scaled gene at 10, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
 unclipped, a gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on
 one T-cell lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (what sc.pp.neighbors gives, from
 eca_umap.fuzzy_graph) on the neighbours brisc finds: brisc's shared-nearest-neighbour graph cut the same cells into 16
@@ -22,7 +23,6 @@ import scipy.sparse as sp
 # Below this many cells brisc has too little to work with (its Leiden at resolution 2 put each of 20 cells in a
 # cluster of its own and stopped); callers keep their scanpy path, as they do on a GPU worker.
 MIN_CELLS = 100
-SCALE_MAX = 10.0  # sc.pp.scale(max_value=10): each gene's z-scores are clipped here before the PCA
 # The CPUs this task may use: the pool pins each task to its own (warm_pool --pin). Read before brisc is imported, whose
 # __init__ widens the affinity to every CPU of the job (os.sched_setaffinity(0, range(os.cpu_count()))); _brisc() puts
 # it back, so brisc and everything after it in the process keep to the task's CPUs.
@@ -59,40 +59,15 @@ def _cells(n_obs, X=None, var=None, obs=None, obsm=None):
     return SingleCell(X=X, obs=obs, var=var, obsm=obsm or {}, num_threads=threads()).skip_qc()
 
 
-def _pcs(X, n_comps, scale=False) -> np.ndarray:
-    """The PCA of the cells x genes matrix X on brisc (IRLBA): centred, and with `scale` each gene also scaled to unit
-    variance. float32, cells x n_comps."""
-    s = _cells(X.shape[0], X=X).with_uns(normalized=True)
-    # match_parallel: one thread computes what several do (brisc's single-thread shortcut changes the rounding)
-    s = s.pca(QC_column=None, hvg_column=None, num_PCs=int(n_comps), scale=scale, match_parallel=threads() == 1)
-    return np.ascontiguousarray(s.obsm["pca"], dtype=np.float32)
-
-
-def _clipped_scaled(X, max_value=SCALE_MAX):
-    """Sparse Xh with X's pattern such that Xh + 1 c^T equals clip(scale(X), -max_value, max_value), scale() being
-    scanpy's: zero mean, unit variance (ddof=1), a zero variance left alone. c holds the value every zero entry of a
-    gene takes after scaling and clipping, one constant per column, which a centred PCA removes; so the centred,
-    unscaled PCA of Xh is the PCA of the clipped scaled matrix, and nothing is densified (eca-pp's probe, the same)."""
-    X = sp.csr_matrix(X, dtype=np.float64)
-    n = X.shape[0]
-    mean = np.asarray(X.mean(axis=0)).ravel()
-    var = (np.asarray(X.multiply(X).mean(axis=0)).ravel() - mean**2) * n / (n - 1)
-    std = np.sqrt(np.maximum(var, 0))
-    std[std == 0] = 1
-    zero = np.clip(-mean / std, -max_value, max_value)
-    z = np.clip((X.data - mean[X.indices]) / std[X.indices], -max_value, max_value)
-    return sp.csr_matrix(((z - zero[X.indices]).astype(np.float32), X.indices, X.indptr), shape=X.shape)
-
-
 def pca(counts, hvg, n_comps) -> np.ndarray:
     """PCs of the highly variable genes `hvg` (boolean per gene): counts per 10,000 over all genes and log1p, each
-    gene of `hvg` scaled to zero mean and unit variance and clipped at SCALE_MAX, then IRLBA. float32, cells x n_comps;
-    the PCA of sc.pp.normalize_total, log1p, scale(max_value=10) and PCA."""
-    X = sp.csr_matrix(counts, dtype=np.float32)
-    size = np.asarray(X.sum(axis=1)).ravel()  # over all genes; only the HVG columns are normalised and kept
-    X = sp.diags(np.divide(1e4, size, out=np.zeros_like(size), where=size > 0)) @ X[:, np.asarray(hvg, dtype=bool)]
-    X.data = np.log1p(X.data)
-    return _pcs(_clipped_scaled(X), n_comps)
+    gene of `hvg` scaled to zero mean and unit variance and clipped at 10, then PCA; float32, cells x n_comps, the PCA
+    of sc.pp.normalize_total, log1p, scale(max_value=10) and PCA. By eca-pca on the task's CPUs (decision 0033), its
+    GPU entry in a task the pool gave a GPU (CUDA_VISIBLE_DEVICES not empty; 0.0.x runs that on the CPU too)."""
+    import eca_pca
+
+    run = eca_pca.pca_gpu if os.environ.get("CUDA_VISIBLE_DEVICES") else eca_pca.pca
+    return run(counts, hvg, n_comps, num_threads=threads())
 
 
 def _finite(rep) -> np.ndarray:
@@ -408,7 +383,10 @@ def scrublet(counts, n_prin_comps=30, seed=0) -> dict:
     sd = np.sqrt((np.asarray(obs.multiply(obs).mean(axis=0)).ravel() - mean**2) * n_obs / (n_obs - 1))
     sd[sd == 0] = 1
     y, y_sim = obs @ sp.diags(1 / sd), simx @ sp.diags(1 / sd)
-    pcs = _pcs(obs, min(n_prin_comps, n_obs - 1, y.shape[1] - 1), scale=True).astype(np.float64)
+    import eca_pca
+
+    pcs = eca_pca.pcs(obs, min(n_prin_comps, n_obs - 1, y.shape[1] - 1), scale=True, num_threads=threads())
+    pcs = pcs.astype(np.float64)
     axes = (y.T @ pcs) / (pcs**2).sum(axis=0)
     shift = (mean / sd) @ axes
     manifold = np.vstack([y @ axes - shift, y_sim @ axes - shift]).astype(np.float32)
