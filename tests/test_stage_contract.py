@@ -86,3 +86,13 @@ def test_an_amendment_replaces_entries_by_id_and_keeps_the_rest_of_the_last_subm
     merged['clusters'].clear()  # the caller's validation may change what it gets; the draft does not move
     again = contract.amended({'proposal_json': {'amend': True, 'clusters': [{'cluster': 'x'}]}}, state, 'submit_quality')
     assert [e.get('cluster_id', e.get('cluster')) for e in again['clusters']] == ['0', '1', '2', 'x']
+
+
+def test_an_amendment_replaces_every_entry_of_its_cluster():
+    """A whole proposal rejected for a duplicated cluster: amending that cluster once leaves one entry, in its place."""
+    from ecarsi.stages import contract
+    state = {}
+    twice = {'clusters': [{'cluster_id': '0', 'label': 'A'}, {'cluster_id': '1', 'label': 'B'}, {'cluster_id': '0', 'label': 'A2'}]}
+    contract.amended({'proposal_json': json.dumps(twice)}, state, 'submit_quality')
+    fixed = contract.amended({'proposal_json': {'amend': True, 'clusters': [{'cluster_id': '0', 'label': 'A3'}]}}, state, 'submit_quality')
+    assert fixed['clusters'] == [{'cluster_id': '0', 'label': 'A3'}, {'cluster_id': '1', 'label': 'B'}]

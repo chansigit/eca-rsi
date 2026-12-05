@@ -249,14 +249,14 @@ def marker_input(groups):
 def test_singleton_skipped_but_retained_in_reference(tmp_path, monkeypatch, caplog):
     ad = marker_input(["A"] * 4 + ["B"] * 4 + ["tiny"])
     before = ad.copy()
-    real_rank = sc.tl.rank_genes_groups
+    real = foreign.wilcoxon
     calls = []
 
-    def record(data, *args, **kwargs):
-        calls.append((data.n_obs, kwargs["groups"]))
-        return real_rank(data, *args, **kwargs)
+    def record(X, labels, comparisons, **kwargs):
+        calls.append((X.shape[0], [g for g, _ in comparisons]))
+        return real(X, labels, comparisons, **kwargs)
 
-    monkeypatch.setattr(sc.tl, "rank_genes_groups", record)
+    monkeypatch.setattr(foreign, "wilcoxon", record)
     with caplog.at_level(logging.WARNING, logger="zmip"):
         markers = lineage_markers(ad, "lineage", tmp_path)
     assert calls == [(9, ["A", "B"])]
@@ -265,14 +265,14 @@ def test_singleton_skipped_but_retained_in_reference(tmp_path, monkeypatch, capl
     assert list(pd.read_csv(tmp_path / "lineage_markers.csv")) == MARKER_COLUMNS
     # Eligible results must match Scanpy on the full reference, not a pruned subset.
     expected = before.copy()
-    real_rank(expected, "lineage", groups=["A", "B"], method="wilcoxon", use_raw=False, pts=True)
+    sc.tl.rank_genes_groups(expected, "lineage", groups=["A", "B"], method="wilcoxon", use_raw=False, pts=True)
     actual = pd.read_csv(tmp_path / "lineage_markers.csv", dtype={"gene": str})
     for group in ("A", "B"):
         ranked = sc.get.rank_genes_groups_df(expected, group=group)
         ranked = ranked[(ranked.logfoldchanges > 0) & (ranked.pct_nz_reference < foreign.MAX_PCT_OUT)].head(30)
         rows = actual[actual.lineage == group]
         assert rows.gene.tolist() == ranked.names.tolist()
-        np.testing.assert_allclose(rows.logFC, ranked.logfoldchanges)
+        np.testing.assert_allclose(rows.logFC, ranked.logfoldchanges, atol=0.01)  # eca-deg: means of 0.01 levels
         np.testing.assert_allclose(rows.pct_out, ranked.pct_nz_reference)
     pd.testing.assert_frame_equal(ad.obs, before.obs)
     np.testing.assert_array_equal(ad.X, before.X)
@@ -282,7 +282,7 @@ def test_singleton_skipped_but_retained_in_reference(tmp_path, monkeypatch, capl
 
 @pytest.mark.parametrize("groups", [["A"] * 4, ["A", "B", "tiny"], ["A"] * 3 + ["tiny"]])
 def test_no_eligible_markers_writes_header_without_running_scanpy(tmp_path, monkeypatch, groups):
-    monkeypatch.setattr(sc.tl, "rank_genes_groups", lambda *a, **k: pytest.fail("no eligible comparisons"))
+    monkeypatch.setattr(foreign, "wilcoxon", lambda *a, **k: pytest.fail("no eligible comparisons"))
     markers = lineage_markers(marker_input(groups), "lineage", tmp_path)
     assert markers == {group: [] for group in groups}
     table = pd.read_csv(tmp_path / "lineage_markers.csv")

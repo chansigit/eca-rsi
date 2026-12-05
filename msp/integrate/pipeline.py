@@ -337,7 +337,8 @@ def _dissect(ad, leiden_keys, resolutions, outdir):
     log.info(f"== standissect-lite on {standissect_key} (leiden x umap product)")
     from standissect_lite import dissect_partition
 
-    res = dissect_partition(ad, cluster_col=standissect_key, umap_key="X_umap")
+    res = dissect_partition(ad, cluster_col=standissect_key, umap_key="X_umap", num_threads=cellgraph.threads(),
+                            deterministic=cellgraph.LEIDEN_DETERMINISTIC)
     ad.obs["standissect_product"] = res.labels["subcluster"].astype("category")
     res.fragments.to_csv(os.path.join(outdir, f"fragments_{standissect_key}.csv"), index=False)
     res.overlap.to_csv(os.path.join(outdir, f"overlap_{standissect_key}.csv"))

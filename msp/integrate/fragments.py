@@ -17,12 +17,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import scanpy as sc
+import cellgraph
 import seaborn as sns
 from matplotlib.colors import LinearSegmentedColormap
 from scipy.cluster.hierarchy import dendrogram, linkage
 
-from ..deg_logging import rank_genes_groups
 from ..plots import UMAP_DPI
 
 log = logging.getLogger(__name__)
@@ -239,18 +238,17 @@ def _fractal_marker_heatmap(ad, res, outdir, figdir, top_n=10):
     frag = res.fragments
     core_rows = frag.loc[frag["rank"] == 0]
     parent_of_core = dict(zip(core_rows["subcluster"], core_rows["parent"], strict=True))
-    core_mask = ad.obs["standissect_product"].astype(str).isin(parent_of_core)
-    core_ad = ad[core_mask].copy()
-    core_ad.obs["parent"] = (
-        core_ad.obs["standissect_product"].astype(str).map(parent_of_core).astype(str).astype("category")
-    )
+    parent = ad.obs["standissect_product"].astype(str).map(parent_of_core)  # no parent: not a core cell
+    core_mask = parent.notna().to_numpy()
+    parent = parent.astype(str)
 
-    sizes = core_ad.obs["parent"].value_counts()
-    eligible = sizes.index[(sizes >= 2) & (len(core_ad) - sizes >= 2)].tolist()
+    sizes = parent[core_mask].value_counts()
+    n_core = int(core_mask.sum())
+    eligible = sizes.index[(sizes >= 2) & (n_core - sizes >= 2)].tolist()
     skipped = sizes.loc[~sizes.index.isin(eligible)]
     if len(skipped):
         pd.DataFrame({"parent": skipped.index, "n_core_cells": skipped.to_numpy(),
-                      "reference_cells": len(core_ad) - skipped.to_numpy(),
+                      "reference_cells": n_core - skipped.to_numpy(),
                       "reason": "target or reference has fewer than two core cells"}).to_csv(
             os.path.join(outdir, "parent_core_deg_skipped.csv"), index=False)
         log.warning("== parent-core DEG unavailable for groups %s; cells retained", skipped.index.tolist())
@@ -260,10 +258,7 @@ def _fractal_marker_heatmap(ad, res, outdir, figdir, top_n=10):
 
     log.info("== parent-core DEG (one vs other parent cores)")
     # Untestable target groups remain in the reference and in the plotted cells.
-    rank_genes_groups(core_ad, "parent", groups=eligible, method="wilcoxon", use_raw=False, pts=True)
-    de_df = sc.get.rank_genes_groups_df(core_ad, group=None)
-    if "group" not in de_df:
-        de_df["group"] = eligible[0]  # Scanpy omits this column for one tested group.
+    de_df = cellgraph.wilcoxon(ad.X, parent, [(g, None) for g in eligible], keep=core_mask, names=ad.var_names)
     de_df.to_csv(os.path.join(outdir, "de_parent_core_vs_core.csv"), index=False)
 
     ribo = set(ad.var_names[ad.var["ribo"]]) if "ribo" in ad.var else set()

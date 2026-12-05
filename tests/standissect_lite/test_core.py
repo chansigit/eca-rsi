@@ -44,6 +44,25 @@ def test_umap_leiden_partition_two_blobs_target_k():
     assert labels.value_counts().index[0] == 0
 
 
+def test_umap_leiden_partition_threads_and_mode_reach_eca_leiden(monkeypatch):
+    """The partition's Leiden is eca-leiden with the caller's threads (never 1 by default) and mode; its
+    deterministic mode gives the same labels on 1 and 2 threads."""
+    import eca_leiden
+
+    rng = np.random.default_rng(2)
+    xy = np.vstack([_blob((0, 0), 200, rng), _blob((15, 0), 200, rng), _blob((0, 15), 100, rng)])
+    seen, real = [], eca_leiden.leiden
+    monkeypatch.setattr(eca_leiden, "leiden", lambda a, r, **kw: seen.append((kw["num_threads"], kw["deterministic"])) or real(a, r, **kw))
+    one, _ = umap_leiden_partition(xy, target_k=3, tol=0, num_threads=1, deterministic=True)
+    two, info = umap_leiden_partition(xy, target_k=3, tol=0, num_threads=2, deterministic=True)
+    assert info["n_clusters"] == 3 and one.equals(two)
+    assert {s for s in seen} == {(1, True), (2, True)}
+    seen.clear()
+    umap_leiden_partition(xy, target_k=3, tol=0)
+    import os
+    assert set(seen) == {(len(os.sched_getaffinity(0)), False)}
+
+
 # ---------------------------------------------------------------- happy path
 def test_planted_minor_is_found():
     a = _planted_adata(n_minor=60)

@@ -208,22 +208,18 @@ def deg_frame(ad, cluster_key, cluster, ref_groups, remove_mask):
     ids pooled (deg_local_* semantics). remove_mask cells (recommend_removal,
     see Pre-annotation filtering) are excluded first, same as the precomputed
     CSVs."""
-    import scanpy as sc  # here, not at the top: the DEG lookup tools import this module and need no scanpy
+    import cellgraph  # here, not at the top: the DEG lookup tools import this module and need no numerical stack
 
-    from .deg_logging import rank_genes_groups
-
-    base = ad[~remove_mask]
-    lab = base.obs[cluster_key].astype(str)
-    if cluster not in set(lab):
+    keep = ~np.asarray(remove_mask)
+    lab = ad.obs[cluster_key].astype(str)
+    if cluster not in set(lab[keep]):
         return None
-    sub = base if ref_groups == "rest" else base[lab.isin([cluster, *ref_groups])].copy()
-    rank_genes_groups(sub, cluster_key, groups=[cluster], reference="rest", method="wilcoxon", use_raw=False, pts=True)
-    df = sc.get.rank_genes_groups_df(sub, group=cluster)
-    # natural scanpy ranking (by test score), not resorted by raw logFC —
+    reference = None if ref_groups == "rest" else list(ref_groups)
+    df = cellgraph.wilcoxon(ad.X, lab, [(cluster, reference)], keep=keep, names=ad.var_names)
+    # ranked by the test score, not resorted by raw logFC —
     # sorting by logFC alone surfaces near-zero-expression noise genes with
-    # huge fold change but pct1==pct2==0 and padj==1, same trap as anywhere
-    # else in msp that reads rank_genes_groups_df
-    return df.rename(columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"}).reset_index(drop=True)
+    # huge fold change but pct1==pct2==0 and padj==1
+    return df.drop(columns="group").rename(columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"})
 
 
 def filter_deg(df, min_logfc=None, max_padj=None, min_pct1=None, max_pct2=None):

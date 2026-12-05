@@ -21,9 +21,9 @@ _NAMES = {
     "OWN_GENE_OUT": ("msp.integrate.doublets", "OWN_GENE_OUT"),
     "is_stress": ("genesets", "is_stress"),  # the stress panel zoom-in tests a lineage on (#68)
     "load_and_merge": ("msp.integrate", "load_and_merge"),
-    "compute_deg_task": ("msp.integrate.deg", "compute_deg_task"),
+    "compute_deg": ("msp.integrate.deg", "compute_deg"),
     "load_deg_input": ("msp.integrate.deg", "load_deg_input"),
-    "rank_genes_groups": ("msp.deg_logging", "rank_genes_groups"),
+    "wilcoxon": ("cellgraph", "wilcoxon"),  # eca-deg, for zoom-in's own tests (decision 0031)
     "prepare_deg": ("msp.integrate.deg", "prepare_deg"),
     "save_deg_input": ("msp.integrate.deg", "save_deg_input"),
     "write_deg_results": ("msp.integrate.deg", "write_deg_results"),

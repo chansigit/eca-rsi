@@ -92,6 +92,15 @@ for name in control science; do
     done
   fi
   if [ -n "$HQ_BIN" ]; then mv "sb-$name/opt/rsi-bin/hq" "replaced/$name-hq"; install -m 755 "$HQ_BIN" "sb-$name/opt/rsi-bin/hq"; fi
+  # Bytecode for every installed package, by the image's own Python. Until images 20261204-3 scanpy, anndata, numba,
+  # matplotlib and scipy had none and ops/run.sh writes none, so every task compiled them again (a stage's imports
+  # 15-16 s against 8-10 s; docs/history/PERF_20261204.md). Unchecked hashes: an image's files never change.
+  for site in /opt/rsi-control /opt/rsi-python; do
+    [ -d "sb-$name$site" ] || continue
+    echo "$(date +%T) compile $name $site"
+    apptainer exec --cleanenv --bind "$PWD/sb-$name$site:$site" "sb-$name" /usr/local/bin/python3 -m compileall -q -j 0 \
+      --invalidation-mode unchecked-hash "$site" >/dev/null || echo "$name: some files of $site did not compile (kept as source)"
+  done
   echo "$(date +%T) pack $name"
   /usr/libexec/apptainer/bin/mksquashfs "sb-$name" "$name.sqfs" -noappend -all-root -processors 4 >/dev/null
   apptainer sif new "$IMAGES/rsi-$name-$STAMP.sif"

@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **The Wilcoxon DEG is our own eca-deg** (owner 2026-12-05, decision 0031): `cellgraph.wilcoxon` replaces every
+  `rank_genes_groups` (OSP's markers and subcluster tool, msp's subcluster tool and live DEG, the parent-core DEG,
+  cross-sample's and zoom-in's tables, zoom-in's stress test and lineage markers), scanpy's statistic on 0.01 levels,
+  a thread per CPU. A stage's comparisons are one pool request, no longer capped at one CPU; `msp.deg_logging` and
+  the GPU path's rapids DEG are gone. On PBMC68k's integration 17 clusters take 0.2-0.6 s instead of 9 s; top 10
+  genes identical in all 40 clusters, log fold changes within 0.011 (eca-deg's means are of its levels).
+- **Leiden is our own eca-leiden** (owner 2026-12-04/05, decision 0030), in cellgraph (several resolutions share the
+  threads, the overcluster search reuses a workspace) and in standissect-lite (instead of leidenalg and a Python
+  edge loop), a thread per CPU, the fast mode: 0.2-0.3 s per resolution on 67,588 cells instead of 3.5-4.6 s. Its
+  labels depend on the CPU count (decision 0030 for what that moves).
+- **eca-umap builds the graph** (owner 2026-12-05): `eca_umap.fuzzy_graph` on brisc's neighbours instead of
+  `sc.pp.neighbors`, the same connectivities bit for bit, 0.09 s instead of 4.5 s (16-34 s with the imports and
+  numba compilation of a new process).
+- **Repelled UMAP labels stop after 1 s again**: 0.4.29's entry was wrong, adjustText's own default is 1 s, and its
+  10 s let a crowded panel take 10 s (adjustText 20.2 s of a cross-sample compute's 24.3 s of figures).
+- An amendment replaces every entry of its cluster: a proposal rejected for a duplicated cluster is fixed by
+  amending that cluster once (before, one of the two entries stayed and the whole proposal had to be rewritten).
+- **Images carry bytecode**: `build-images-update.sh` compiles every installed package with the image's Python
+  (unchecked hashes). The compute image had no `.pyc` for scanpy, anndata, numba, matplotlib or scipy, and tasks write
+  none, so every task compiled them again: a stage's imports 15-16 s, 8-10 s with bytecode.
+- PBMC68k on 4 CPUs of an EPYC 8224P: cross-sample compute 150 s → 66-73 s, zoom-in compute of 53,285 T cells 123 s →
+  53-60 s (docs/history/PERF_20261204.md).
 - **eca-umap 0.1.0 lays out every UMAP** (owner 2026-12-04, decision 0029): `cellgraph.umap_layout` runs the
   owner's own eca-umap (umap-learn 0.6's layout in C++, multithreaded, the same layout for any thread count) on
   scanpy's connectivities, the graph Leiden clusters, with min_dist 0.5, seed 0 and a thread per CPU of the task. It
@@ -33,7 +55,7 @@
   0.22.3 cannot read the new ones, and a version only continues its own sessions. claude-agent-sdk stays 0.2.163
   (no production path uses it). Images 20261204-3.
 - **Repelled UMAP labels are capped at 10 s** (owner 2026-12-04): adjustText had no limit of its own; below the cap
-  every panel is pixel-identical.
+  every panel is pixel-identical. (Wrong: its default is 1 s; Unreleased goes back to it.)
 
 ## 0.4.28 — 2026-12-04
 

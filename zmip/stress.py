@@ -30,7 +30,7 @@ def stress_cells(ad, eligible=None):
     per over-cluster with its size, the panel genes that pass and whether it is a candidate. Cells and clusters
     are empty when the matrix holds no panel gene."""
     import scanpy as sc
-    from msp.api import is_stress, overcluster
+    from msp.api import is_stress, overcluster, wilcoxon
 
     sub = ad[eligible].copy() if eligible is not None else ad.copy()
     panel = [g for g in sub.var_names if is_stress(g)]
@@ -59,17 +59,7 @@ def stress_cells(ad, eligible=None):
     tested = sorted(sizes.index[sizes >= STRESS_MIN_CLUSTER], key=lambda c: (len(c), c))
     genes = {c: [] for c in sizes.index}
     if len(tested) > 1:
-        p = sub[:, panel].copy()
-        sc.tl.rank_genes_groups(
-            p,
-            "_stress_oc",
-            groups=tested,
-            reference="rest",
-            method="wilcoxon",
-            pts=True,
-            key_added="_stress_de",
-        )
-        de = sc.get.rank_genes_groups_df(p, None, key="_stress_de")
+        de = wilcoxon(sub[:, panel].X, sub.obs["_stress_oc"], [(c, None) for c in tested], names=panel)
         m = sub.n_vars  # ponytail: Bonferroni over every gene of the lineage, stricter than the calibration's BH
         strong = de[
             (de.logfoldchanges >= STRESS_LFC)

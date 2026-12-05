@@ -90,3 +90,5 @@ twice the fragments on brisc's, also at lower resolutions).
   change, modularity does not. msp's overcluster search brackets by factors of 4, interpolates, and stops once the
   median cluster size is within 15 % of 200: 1-5 Leiden runs instead of 7-10. Numbers in
   [PERF_20261204](../history/PERF_20261204.md).
+- Since 0.4.30 eca-umap's `fuzzy_graph` builds scanpy's graph on brisc's neighbours ([0029](0029-eca-umap.md)) and
+  eca-leiden clusters it ([0030](0030-eca-leiden.md)); the Wilcoxon DEG is eca-deg ([0031](0031-eca-deg.md)).

@@ -117,36 +117,39 @@ def _deg_buffers(prepared_ref):
     return bundle,read(artifact(bundle,'deg_plan.json'))['plan'],load_deg_input(directory)
 
 
-def _deg_one(prepared_ref,bundle,plan,loaded,index,destination):
-    from msp.api import compute_deg_task
+def _deg_one(prepared_ref,bundle,plan,loaded,index,destination,frames):
+    """One comparison's result document. `frames` holds every comparison of a resolution once one of them was
+    asked for: eca-deg computes them together (decision 0031)."""
+    from msp.api import compute_deg
     task=bundle['tasks'][index]
-    frame=compute_deg_task(loaded,plan[task['plan_index']],task['cluster'])
+    if task['plan_index'] not in frames:
+        # Stress uses only top 10; annotation keeps the documented top 50 per view.
+        frames[task['plan_index']]=compute_deg(loaded,plan[task['plan_index']],top_n=50)
+    frame=frames[task['plan_index']][task['cluster']]
     if frame is None:
         raise ValueError('A planned DEG comparison has no eligible reference')
-    # Stress uses only top 10; annotation keeps the documented top 50 per view.
-    frame.groupby('group',observed=True).head(50).to_csv(destination/'deg.csv',index=False)
+    frame.to_csv(destination/'deg.csv',index=False)
     return immutable(destination/'result.json',dict(prepared=prepared_ref,index=index,task=task,table=reference(destination/'deg.csv')))
 
 
 def deg(prepared_ref, index, destination):
     bundle,plan,loaded=_deg_buffers(prepared_ref)
-    _deg_one(prepared_ref,bundle,plan,loaded,index,destination)
+    _deg_one(prepared_ref,bundle,plan,loaded,index,destination,{})
 
 
 def deg_batch(prepared_ref, indices, destination):
-    """Several comparisons in one pool request: the buffers are verified and mapped once, each
-    comparison writes the deg-<i>/result.json a single request would, and results.json lists them so
-    assemble takes the batch in place of its members. One request per comparison cost each a process
-    start, a numba warm-up and a SHA pass over the buffers, and a lineage made N of them (2026-09-27)."""
+    """Several comparisons in one pool request (since decision 0031 all of a stage's: control.common.deg_batches):
+    the buffers are verified and mapped once, each comparison writes the deg-<i>/result.json a single request
+    would, and results.json lists them so assemble takes the batch in place of its members."""
     indices=[int(i) for i in indices]
     if len(set(indices)) != len(indices):
         raise ValueError('A DEG batch lists each comparison once')
     bundle, plan, loaded = _deg_buffers(prepared_ref)
-    results = []
+    results, frames = [], {}
     for index in indices:
         folder = destination / ('deg-' + str(index))
         folder.mkdir()
-        results.append(_deg_one(prepared_ref,bundle,plan,loaded,index,folder))
+        results.append(_deg_one(prepared_ref,bundle,plan,loaded,index,folder,frames))
     immutable(destination/'results.json',dict(prepared=prepared_ref,indices=indices,results=results))
 
 

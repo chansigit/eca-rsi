@@ -13,24 +13,13 @@ SKIPPED_CELL_LIMIT = 0.10  # a stage whose skipped samples or lineages hold more
 # idempotent -- content-addressed pool requests, saved session turns -- so a continued execution
 # re-drives finished steps in a handful of events each.
 HISTORY_LIMIT = 5000
-# Comparisons per DEG pool request. One request per comparison made a lineage of 40 comparisons 40
-# requests, each paying a process start, a numba warm-up and a SHA pass over the shared buffers; eight
-# per request keeps the fan-out (max_in_flight_deg counts requests) while cutting requests eightfold.
-DEG_BATCH_SIZE = 8
-# Above this many cells a comparison is slow enough that the per-request cost no longer matters (deg_batches).
-DEG_BATCH_CELLS = 50_000
-
-
-def deg_batches(n, n_cells):
-    """The DEG requests of n comparisons over n_cells cells, and the factor on max_in_flight_deg.
-
-    Eight comparisons per request up to 50k cells, fewer above, one from 400k: in the 2026-10-05 scale test
-    (418k cells) one request of eight ran 75 min and timed out once while most of a 64-core node sat idle.
-    The in-flight limit grows by the same factor, so about max_in_flight_deg x 8 comparisons stay in flight.
-    Each comparison runs on its own either way (stages.common.deg_batch loops _deg_one), so results
-    do not change. n_cells 0 (not known) keeps eight per request."""
-    size = max(1, min(DEG_BATCH_SIZE, DEG_BATCH_SIZE * DEG_BATCH_CELLS // max(1, n_cells)))
-    return [list(range(i, min(i + size, n))) for i in range(0, n, size)], -(-DEG_BATCH_SIZE // size)
+def deg_batches(n):
+    """The DEG requests of n comparisons: one request for all of them (decision 0031). eca-deg computes every
+    comparison of a resolution in one pass over the matrix (seconds at 400,000 cells), so a second request would
+    only pay a second process start and a second SHA pass over the shared buffers. Until 0.4.29 a request ran 8
+    comparisons, fewer above 50,000 cells, with max_in_flight_deg of them in flight; that limit now has nothing
+    to hold back."""
+    return [list(range(n))] if n else []
 
 
 async def run_degs(count, start, limit):

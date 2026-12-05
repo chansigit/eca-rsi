@@ -194,9 +194,9 @@ class ZoominWorkflow:
                     computed,compute_parent=await run('compute',[part,markers],[part_parent,marker_parent])
                     bundle=await call(zoomin_step,'read',[computed])
                     n=len(bundle['tasks'])
-                    batches,factor=deg_batches(n,bundle.get('n_input') or 0)
+                    batches=deg_batches(n)
                     start=lambda k:run('deg-batch',[computed],[compute_parent],indices=batches[k])
-                    ordered=await run_degs(len(batches),start,lambda:self._deg_limit*factor)
+                    ordered=await run_degs(len(batches),start,lambda:self._deg_limit)
                     evidence,evidence_parent=await run('assemble',[computed]+[v[0] for v in ordered],[compute_parent]+[v[1] for v in ordered])
                 # Free numerical admission before the model session, across every lineage.
                 try:

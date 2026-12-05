@@ -38,3 +38,10 @@ islands 3 / 1 / 6 / 5 / 5 against 4 / 1 / 5 / 5 / 4, fragments 23 / 13 / 28 / 14
 cross-sample (67,588 cells, 4 CPUs) 27.9 s with brisc, 9.0-9.7 s with eca-umap; one PBMC68k library in per-sample
 (9,003 cells, 2 CPUs) 3.7-4.4 s against 1.2 s. eca-umap's own measurements (Rome, 16 threads): 0.45-2.63 s for
 17,756-122,695 cells. Details: docs/history/PERF_20261204.md.
+
+**The graph too** (owner 2026-12-05: "用 eca_umap.fuzzy_graph 替代 scanpy 建图。 肯定要的"). `cellgraph.graph` builds the
+UMAP-weighted graph with `eca_umap.fuzzy_graph(idx, dist, fix_self_nn=True)` on brisc's neighbours, on the task's
+threads, instead of `sc.pp.neighbors` with those neighbours: the same connectivities bit for bit (PBMC68k at k 15
+and 30, 5,000 cells, 150 cells at k 15 and at k 200 > n, 400 duplicated cells), 0.09 s against scanpy's 4.5 s
+warm and 16-34 s in a new process (umap-learn's and pynndescent's imports and numba compilation). The record in
+`uns['neighbors']` is scanpy's, so PAGA and a restricted Leiden read it unchanged.

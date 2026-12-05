@@ -16,7 +16,6 @@ from collections import Counter
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import scanpy as sc
 import scipy.sparse as sp
 
 import cellgraph
@@ -128,10 +127,8 @@ def _subcluster_once(ad, key, cluster, resolution, new_key):
     # quick one-vs-rest wilcoxon among the new subclusters (within the parent
     # cells only) so the agent sees what distinguishes them without extra
     # roundtrips
-    sub = ad[parent_mask].copy()
-    sub.obs["_sub"] = pd.Categorical(sub_labels.values)
-    sc.tl.rank_genes_groups(sub, "_sub", method="wilcoxon", use_raw=False)
-    top = sc.get.rank_genes_groups_df(sub, group=None).groupby("group", observed=True).head(10)
+    top = cellgraph.wilcoxon(ad.X, ad.obs[new_key].astype(str), [(s, None) for s in subs], keep=parent_mask,
+                             names=ad.var_names, top_n=10)
 
     sizes = sub_labels.value_counts()
     lines = [f"cluster {cluster} split into {len(subs)} subclusters at resolution {resolution}:"]

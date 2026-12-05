@@ -24,8 +24,7 @@ dependencies = [
     "seaborn",
     "adjustText",
     "igraph",
-    "python-igraph",
-    "leidenalg",
+    "python-igraph",  # scanpy's PAGA; Leiden is eca-leiden (decision 0030), in the science lock with brisc and eca-*
     "stanhue>=1.1.0",
     "rich>=13",
 ]

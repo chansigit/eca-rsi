@@ -24,8 +24,7 @@ import os
 import numpy as np
 import pandas as pd
 import scanpy as sc
-from anndata import AnnData
-from msp.api import rank_genes_groups, save_single_umap, slug
+from msp.api import save_single_umap, slug, wilcoxon
 
 log = logging.getLogger(__name__)
 
@@ -50,15 +49,10 @@ def lineage_markers(ad, lineage_col, outdir, top_n=TOP_N):
         else:
             eligible.append(g)
     # Exclude tiny groups from testing, not from the other groups' reference cells.
-    if eligible:
-        # Ranking needs X and the grouping only, not raw/counts, graphs or embeddings.
-        tmp = AnnData(X=ad.X, obs=ad.obs[[lineage_col]].copy(), var=pd.DataFrame(index=ad.var_names.copy()))
-        if "log1p" in ad.uns:
-            tmp.uns["log1p"] = dict(ad.uns["log1p"])
-        rank_genes_groups(tmp, lineage_col, groups=eligible, method="wilcoxon", use_raw=False, pts=True)
+    labels = ad.obs[lineage_col].astype(str)
+    table = wilcoxon(ad.X, labels, [(g, None) for g in eligible], names=ad.var_names) if eligible else pd.DataFrame(columns=["group"])
     rows = []
-    for g in eligible:
-        df = sc.get.rank_genes_groups_df(tmp, group=g)
+    for g, df in table.groupby("group", sort=False):
         df = df.rename(columns={"pct_nz_group": "pct_in", "pct_nz_reference": "pct_out"})
         df = df[(df["logfoldchanges"] > 0) & (df["pct_out"] < MAX_PCT_OUT)].head(top_n)
         for rank, r in enumerate(df.itertuples(index=False), 1):

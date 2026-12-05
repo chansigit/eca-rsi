@@ -1,10 +1,11 @@
-"""cellgraph (decision 0027, amended 2026-12-01): brisc's clipped PCA, neighbour search, UMAP, cxds and Scrublet's
-PCA and neighbours; scanpy's graph; igraph's Leiden through leiden() and leiden_search(); eca-harmony's Harmony on the CPU and the GPU (decision 0028). Arrays in,
-arrays out."""
+"""cellgraph (decision 0027, amended 2026-12-01): brisc's clipped PCA, neighbour search, cxds and Scrublet's PCA and
+neighbours; scanpy's graph (built by eca-umap); our own eca-leiden through leiden() and leiden_search() (decision
+0030), eca-umap's layout (0029), eca-harmony's Harmony on the CPU and the GPU (0028). Arrays in, arrays out."""
 import shutil
 
 import anndata as ad
 import numpy as np
+import pandas as pd
 import pytest
 import scanpy as sc
 import scipy.sparse as sp
@@ -42,8 +43,42 @@ def test_leiden_finds_the_planted_populations():
     assert g["neighbors"]["params"]["method"] == "umap", "scanpy's UMAP-weighted graph"
 
 
-def test_results_do_not_depend_on_the_number_of_threads(monkeypatch):
+def test_the_graph_is_the_one_scanpy_builds_from_the_same_neighbours():
+    """graph() builds UMAP's fuzzy graph with eca_umap.fuzzy_graph; sc.pp.neighbors on the same neighbours gives the
+    same matrix bit for bit and the same uns record, so the builder changed no cluster."""
     counts, _ = populations()
+    pcs, g = run(counts)
+
+    class Found:  # sc.pp.neighbors' transformer protocol around the neighbours graph() found
+        def get_params(self, deep=True):
+            return {"n_neighbors": 15}
+
+        def fit(self, X):
+            return self
+
+        def fit_transform(self, X):
+            return g["distances"]
+
+        transform = fit_transform
+
+    a = ad.AnnData(np.zeros((360, 1), dtype=np.float32), obsm={"X": pcs})
+    sc.pp.neighbors(a, n_neighbors=15, use_rep="X", transformer=Found())
+    theirs, ours = sp.csr_matrix(a.obsp["connectivities"]), g["connectivities"].copy()
+    theirs.sort_indices()
+    ours.sort_indices()
+    assert theirs.dtype == ours.dtype == np.float32
+    assert np.array_equal(theirs.indptr, ours.indptr) and np.array_equal(theirs.indices, ours.indices)
+    assert theirs.data.tobytes() == ours.data.tobytes()
+    record = dict(a.uns["neighbors"])
+    record["params"] = {k: v for k, v in record["params"].items() if k != "use_rep"} | {"knn": "brisc"}
+    assert g["neighbors"] == record
+
+
+def test_results_do_not_depend_on_the_number_of_threads(monkeypatch):
+    """The PCA, the graph and the layout always; the Leiden labels in eca-leiden's deterministic mode (the fast mode,
+    the one in use, repeats its labels on one thread only: the next two tests)."""
+    counts, _ = populations()
+    monkeypatch.setattr(cellgraph, "LEIDEN_DETERMINISTIC", True)
     monkeypatch.setattr(cellgraph, "threads", lambda: 1)
     one = run(counts)
     monkeypatch.setattr(cellgraph, "threads", lambda: 2)
@@ -72,16 +107,14 @@ def test_the_stored_graph_serves_paga_and_a_restricted_leiden():
         cellgraph.leiden(a, {2.0: "sub"}, restrict_to=("leiden_r1.0", ["no such cluster"]))
 
 
-def test_leiden_runs_on_scanpys_graph_built_once_and_its_seed_fixes_the_labels():
-    """leiden(): the igraph graph is the one scanpy builds (edges, weights); random.Random(seed) repeats the labels;
-    obs and uns are written as scanpy's tl.leiden writes them."""
+def test_leiden_writes_what_scanpy_writes_and_one_thread_repeats_its_labels(monkeypatch):
+    """leiden(): eca-leiden on the stored graph; obs and uns are written as scanpy's tl.leiden writes them, with the
+    runs eca-leiden made (2 below resolution 1, 3 from 1 on); on one thread the seed fixes the labels."""
     from natsort import natsorted
-    from scanpy._utils import get_igraph_from_adjacency
 
-    counts, _ = populations()
+    counts, truth = populations()
     _, g = run(counts)
-    mine, scanpys = cellgraph._igraph(g["connectivities"]), get_igraph_from_adjacency(g["connectivities"], directed=False)
-    assert mine.get_edgelist() == scanpys.get_edgelist() and np.array_equal(mine.es["weight"], scanpys.es["weight"])
+    monkeypatch.setattr(cellgraph, "threads", lambda: 1)
     runs = []
     for _ in range(2):
         a = ad.AnnData(np.zeros((360, 1), dtype=np.float32))
@@ -92,12 +125,36 @@ def test_leiden_runs_on_scanpys_graph_built_once_and_its_seed_fixes_the_labels()
     cats = list(runs[0].obs["b"].cat.categories)
     assert cats == natsorted(cats) and cats[0] == "0" and runs[0].obs["b"].nunique() > runs[0].obs["a"].nunique()
     assert runs[0].uns["a"]["params"] == {"resolution": 0.5, "random_state": 0, "n_iterations": 2}
+    assert runs[0].uns["b"]["params"]["n_iterations"] == 3
     assert 0 < runs[0].uns["a"]["modularity"] < 1
+    codes = runs[0].obs["a"].cat.codes.to_numpy()
+    assert all(np.bincount(truth[codes == c]).max() / (codes == c).sum() > 0.9 for c in np.unique(codes))
 
 
-def test_leiden_search_stops_within_the_tolerance():
+def test_leiden_uses_every_cpu_of_the_task_and_several_resolutions_run_side_by_side(monkeypatch):
+    """What reaches eca-leiden: a thread per CPU of the task, never 1 by default; one resolution is one call, several
+    go to leiden_many, which shares the threads out among them."""
+    import eca_leiden
+
     counts, _ = populations()
     _, g = run(counts)
+    seen = []
+    one, many = eca_leiden.leiden, eca_leiden.leiden_many
+    monkeypatch.setattr(cellgraph, "threads", lambda: 2)
+    monkeypatch.setattr(eca_leiden, "leiden", lambda a, r, **kw: seen.append(("one", kw["num_threads"])) or one(a, r, **kw))
+    monkeypatch.setattr(eca_leiden, "leiden_many", lambda a, rs, **kw: seen.append(("many", kw["num_threads"])) or many(a, rs, **kw))
+    a = ad.AnnData(np.zeros((360, 1), dtype=np.float32))
+    cellgraph.leiden(a, {0.5: "a", 1.0: "b", 2.0: "c"}, adjacency=g["connectivities"])
+    cellgraph.leiden(a, {1.0: "d"}, adjacency=g["connectivities"])
+    cellgraph.leiden_search(g["connectivities"], 30, 0.15)
+    assert seen[:2] == [("many", 2), ("one", 2)] and set(seen[2:]) == {("one", 2)}
+    assert a.obs["c"].nunique() >= a.obs["a"].nunique() >= 3
+
+
+def test_leiden_search_stops_within_the_tolerance(monkeypatch):
+    counts, _ = populations()
+    _, g = run(counts)
+    monkeypatch.setattr(cellgraph, "threads", lambda: 1)  # one thread: the fast mode repeats its labels
     labels, r = cellgraph.leiden_search(g["connectivities"], 30, 0.15)
     median = np.median(np.unique(labels, return_counts=True)[1])
     assert labels.shape == (360,) and 30 / 1.15 <= median <= 30 * 1.15 and r > 1
@@ -162,7 +219,7 @@ def test_scrublet_follows_scanpys():
 def test_importing_brisc_or_eca_harmony_keeps_the_task_on_its_cpus():
     """brisc's __init__ (and eca-harmony's before 0.2.2) widens the CPU affinity to the whole job; the pool pins each
     task to its own CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it. eca-umap pins its threads
-    during a layout and gives the task its mask back afterwards."""
+    during a layout and gives the task its mask back afterwards, as eca-leiden does after a clustering."""
     import subprocess
     import sys
 
@@ -171,10 +228,47 @@ def test_importing_brisc_or_eca_harmony_keeps_the_task_on_its_cpus():
             "x = np.random.default_rng(0).normal(size=(40, 3)); cellgraph.harmony(x, ['a', 'b'] * 20); "
             "b = os.sched_getaffinity(0) == cpus; "
             "ring = sp.csr_matrix(np.roll(np.eye(40), 1, 1) + np.roll(np.eye(40), -1, 1)); "
-            "u = cellgraph.umap_layout(x, ring); "
-            "print(a, b, os.sched_getaffinity(0) == cpus, cellgraph.threads() == len(cpus), u.shape == (40, 2))")
+            "u = cellgraph.umap_layout(x, ring); c = os.sched_getaffinity(0) == cpus; "
+            "import anndata; t = anndata.AnnData(np.zeros((40, 1), dtype=np.float32)); "
+            "cellgraph.leiden(t, {0.5: 'a', 1.0: 'b'}, adjacency=ring); cellgraph.leiden_search(ring, 5, 0.15); "
+            "cellgraph.wilcoxon(sp.csr_matrix(np.abs(x)), ['a', 'b'] * 20, names=['p', 'q', 'r']); "
+            "print(a, b, c, os.sched_getaffinity(0) == cpus, cellgraph.threads() == len(cpus), u.shape == (40, 2))")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
-    assert out == ["True"] * 5
+    assert out == ["True"] * 6
+
+
+def test_wilcoxon_runs_scanpys_test_on_every_cpu_of_the_task(monkeypatch):
+    """What reaches eca-deg: a thread per CPU of the task, scanpy's statistic (no tie correction); the table does not
+    depend on the number of threads. keep leaves cells out of every group and reference without a copy, a reference
+    list pools its groups, a cell without a label is in every rest."""
+    import eca_deg
+
+    counts, labels = populations()
+    X = sp.csr_matrix(np.log1p(counts))
+    names = [f"g{i}" for i in range(X.shape[1])]
+    labels = labels.astype(str)
+    seen, real = [], eca_deg.wilcoxon
+    monkeypatch.setattr(eca_deg, "wilcoxon", lambda *a, **kw: seen.append((kw["n_threads"], kw["tie_correct"])) or real(*a, **kw))
+    tables = []
+    for n in (1, 3):
+        monkeypatch.setattr(cellgraph, "threads", lambda n=n: n)
+        tables.append(cellgraph.wilcoxon(X, labels, names=names, top_n=10))
+    assert seen == [(1, False), (3, False)]
+    pd.testing.assert_frame_equal(tables[0], tables[1])
+    t = tables[0]
+    assert list(t.columns) == ["group", "names", "scores", "logfoldchanges", "pvals", "pvals_adj", "pct_nz_group", "pct_nz_reference"]
+    assert t.groupby("group").size().to_dict() == {"0": 10, "1": 10, "2": 10}
+    assert set(t.query("group == '1'").names) <= set(names[30:60]), "population 1 expresses the second third"
+
+    keep = labels != "2"
+    kept = cellgraph.wilcoxon(X, labels, [("0", None)], keep=keep, names=names)
+    pooled = cellgraph.wilcoxon(X, labels, [("0", ["1"])], names=names)
+    subset = cellgraph.wilcoxon(X[keep], labels[keep], [("0", None)], names=names)
+    pd.testing.assert_frame_equal(kept, subset)
+    pd.testing.assert_frame_equal(pooled, subset)
+    unlabelled = np.where(labels == "2", None, labels)
+    pd.testing.assert_frame_equal(cellgraph.wilcoxon(X, unlabelled, [("0", None)], names=names),
+                                  cellgraph.wilcoxon(X, labels, [("0", None)], names=names))
 
 
 def planted(n=100, seed=0):

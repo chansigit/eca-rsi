@@ -171,14 +171,10 @@ def test_a_workflow_holds_the_handoff_without_the_sample_manifest(tmp_path):
 
 
 
-def test_large_units_send_smaller_deg_batches_and_more_of_them_at_once():
+def test_every_deg_comparison_of_a_stage_is_one_request():
     from ecarsi.control.common import deg_batches
-    assert deg_batches(20, 0) == ([list(range(0, 8)), list(range(8, 16)), [16, 17, 18, 19]], 1)
-    assert deg_batches(20, 50_000)[1] == 1
-    batches, factor = deg_batches(20, 100_000)
-    assert batches[0] == [0, 1, 2, 3] and len(batches) == 5 and factor == 2
-    batches, factor = deg_batches(20, 418_322)   # the scale test: one comparison per request, 8x in flight
-    assert batches == [[i] for i in range(20)] and factor == 8
+    assert deg_batches(20) == [list(range(20))]
+    assert deg_batches(0) == []
 
 
 @workflow.defn(name="AgentWorkflow")
@@ -255,9 +251,10 @@ def test_workflow_fanout_and_annotation_order(change_limit):
             assert await handle.result() == "publication"
             return await handle.query(CrosssampleWorkflow.stage)
     assert asyncio.run(scenario()) == "complete"
-    assert live["peak"] == (5 if change_limit else 3) and events.index("assemble") > events.index("deg-72")
+    # decision 0031: the 80 comparisons are one request; the limit still takes updates and holds nothing back
+    assert live["peak"] == 1 and events.index("assemble") > events.index("deg-0")
     assert events.index("agent-type") < events.index("agent-quality") < events.index("finalize")
-    assert len(requests["assemble"][1]) == 11  # the computed bundle and ten batches of eight
+    assert requests["deg-0"][0]["indices"] == list(range(80)) and len(requests["assemble"][1]) == 2
     assert requests["finalize"][0]["paths"] == ["assemble", "decision-type", "decision-quality"]
 
 
@@ -321,7 +318,7 @@ def test_a_long_history_continues_as_new_once_the_comparisons_are_in():
 
 
 @pytest.mark.parametrize("cells", [None, 418_322])
-def test_comparisons_are_batched_eight_per_request(cells):
+def test_every_comparison_is_one_request_whatever_the_size(cells):
     events, requests, live = [], {}, {"active": 0, "peak": 0}
     async def scenario():
         activities = fakes(crosssample_step=stage_fakes(20, events, requests, {"n_selected": cells} if cells else None),
@@ -330,12 +327,7 @@ def test_comparisons_are_batched_eight_per_request(cells):
             return await client.execute_workflow(CrosssampleWorkflow.run, dict(SPEC, max_in_flight_deg=2),
                                                  id="cross-sample/test", task_queue=QUEUE)
     assert asyncio.run(scenario()) == "publication"
-    # submitted in any order: Temporal runs the concurrent submit activities in parallel
-    degs = sorted((e for e in events if e.startswith("deg-")), key=lambda d: int(d[4:]))
-    if cells:   # 418k cells: one comparison per request, 2 x 8 requests in flight
-        assert degs == ["deg-" + str(i) for i in range(20)] and live["peak"] == 16
-        return
-    assert degs == ["deg-0", "deg-8", "deg-16"] and live["peak"] == 2
-    assert requests["deg-8"][0]["indices"] == list(range(8, 16)) and requests["deg-16"][0]["indices"] == [16, 17, 18, 19]
-    assert requests["assemble"][0]["paths"] == ["compute", "deg-0", "deg-8", "deg-16"] and len(requests["assemble"][1]) == 4
+    assert [e for e in events if e.startswith("deg-")] == ["deg-0"] and live["peak"] == 1
+    assert requests["deg-0"][0]["indices"] == list(range(20))
+    assert requests["assemble"][0]["paths"] == ["compute", "deg-0"] and len(requests["assemble"][1]) == 2
 

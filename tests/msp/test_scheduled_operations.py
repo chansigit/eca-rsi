@@ -8,7 +8,7 @@ import pytest
 
 from .synthetic_data import write_samples
 from msp.integrate import integrate_adata, load_and_merge
-from msp.integrate.deg import compute_deg_task, load_deg_input, write_deg_results
+from msp.integrate.deg import compute_deg, load_deg_input, write_deg_results
 from msp.evidence import DegTables
 from msp.steps import step_pending
 
@@ -28,9 +28,9 @@ def test_deferred_integration_and_readonly_database(tmp_path):
     plan = json.loads((split/'deg_plan.json').read_text())
     results=[]
     for item in plan['plan']:
-        for cluster in [None,*item['valid']]:
-            frame = compute_deg_task(data,item,cluster)
-            results.append((item['key'],'global' if cluster is None else 'local',cluster,frame))
+        frames = compute_deg(data,item)
+        for cluster in [None,*item['cats']]:
+            results.append((item['key'],'global' if cluster is None else 'local',cluster,frames[cluster]))
     write_deg_results({**plan,'results':results},plan['keys'],str(split))
     for original in legacy.glob('deg_*.csv'):
         pd.testing.assert_frame_equal(pd.read_csv(original),pd.read_csv(split/original.name))
@@ -79,6 +79,6 @@ def test_sparse_global_does_not_modify_mapped_input(tmp_path):
     before={p.name:p.read_bytes() for p in (tmp_path/'mapped').glob('*.npy')}
     mapped=load_deg_input(tmp_path/'mapped')
     assert not mapped.X.data.flags.writeable
-    frame=compute_deg_task(mapped,dict(key='group',valid=['a','b']))
-    assert set(frame['group'])=={'a','b'}
+    frames=compute_deg(mapped,dict(key='group',valid=['a','b'],cats=['a','b'],top3={'a':['b']}))
+    assert set(frames[None]['group'])=={'a','b'} and set(frames['a']['group'])=={'a'} and frames['b'] is None
     assert {p.name:p.read_bytes() for p in (tmp_path/'mapped').glob('*.npy')}==before

@@ -30,7 +30,9 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.4.29 |
 | brisc / polars (compute image; `cellgraph`, decision 0027) | 0.2.7.dev6+gf7b9812 (built from main, see the science lock) / 2.2.0 |
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.2 (the owner's release wheel, see the science lock) |
-| eca-umap (compute image; `cellgraph`'s UMAP layout, decision 0029) | 0.1.0+gad41cef (the owner's image wheel, see the science lock) |
+| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.0+gad41cef (the owner's image wheel, see the science lock) |
+| eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.1.0+g7d7b48c (the owner's image wheel, see the science lock) |
+| eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.0+g91b25a8 (the owner's image wheel, see the science lock) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
 | temporalio | 1.32.0 |
@@ -341,10 +343,12 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
   --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812 \
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.2 \
-  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0
+  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0 \
+  --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0 \
+  --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.0
 ```
 
-(3.6 GB of wheels; docrep comes as an sdist; the three `--find-links` are for brisc, eca-harmony and eca-umap, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
+(3.6 GB of wheels; docrep comes as an sdist; the `--find-links` are for brisc, eca-harmony, eca-umap, eca-leiden and eca-deg, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
 
 ### B.6 Source repositories
 
@@ -372,6 +376,12 @@ eca-umap ([chansigit/eca-umap](https://github.com/chansigit/eca-umap), the owner
 release [`v0.1.0`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.0) (commit ad41cef) carries general
 manylinux_2_28 wheels and one image wheel, `0.1.0+gad41cef`, built for the compute image's glibc; the science lock pins
 the image wheel.
+
+eca-leiden ([chansigit/eca-leiden](https://github.com/chansigit/eca-leiden), the owner's own Leiden, decision 0030) and
+eca-deg ([chansigit/eca-deg](https://github.com/chansigit/eca-deg), the owner's own Wilcoxon DEG, decision 0031): their
+releases `v0.1.0` (commits 7d7b48c and 91b25a8) carry general wheels and one image wheel each, `0.1.0+g7d7b48c` and
+`0.1.0+g91b25a8`, built for the compute image's glibc (manylinux_2_38); the science lock pins the image wheels (their
+sha256 are the releases' asset digests).
 
 ## C. Run-time configuration
 

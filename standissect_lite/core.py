@@ -62,8 +62,10 @@ import numpy as np
 import pandas as pd
 
 
-# VENDORED from standissect/cluster.py (canonical source) — keep semantics
-# byte-compatible so both packages name fragments identically. Parameters here
+# VENDORED from standissect/cluster.py (canonical source). Since 2026-12-05 the
+# Leiden here is eca-leiden (standissect's is leidenalg): the same objective and
+# search, other labels, so the two packages no longer name the same fragments.
+# Parameters here
 # carry no ``umap_`` prefix: the function name already scopes everything to the
 # UMAP side (``dissect_partition``'s ``umap_*`` knobs forward 1:1 onto these).
 def umap_leiden_partition(
@@ -75,29 +77,36 @@ def umap_leiden_partition(
     tol: int = 2,
     max_iter: int = 12,
     random_state: int = 0,
+    num_threads: int | None = None,
+    deterministic: bool = False,
 ) -> tuple[pd.Series, dict]:
     """kNN+Leiden on UMAP-2D for all cells. Returns (labels Series, info dict).
 
     If ``target_k`` is given, binary-search ``resolution`` so the result has
     ``target_k ± tol`` clusters (up to ``max_iter`` iterations). Otherwise use
     ``resolution`` directly.
+
+    Leiden is eca-leiden on the unweighted kNN graph: modularity with a
+    resolution, the objective leidenalg's RBConfigurationVertexPartition
+    optimised here before (one thread, 26 s of the search on 67,588 cells).
+    ``num_threads``: threads for the neighbour search and Leiden (None: the
+    CPUs this process may use). ``deterministic``: eca-leiden's mode whose
+    labels depend on the seed only; the default, faster one may give other
+    labels from run to run on several threads.
     """
+    import os
+
+    import eca_leiden
     from sklearn.neighbors import kneighbors_graph
-    import igraph as ig
-    import leidenalg
+    threads = int(num_threads) if num_threads else len(os.sched_getaffinity(0))
     k = min(n_neighbors, max(2, len(umap_xy) - 1))
-    knn = kneighbors_graph(umap_xy, n_neighbors=k, mode='connectivity', include_self=False)
+    knn = kneighbors_graph(umap_xy, n_neighbors=k, mode='connectivity', include_self=False, n_jobs=threads)
     knn = knn.maximum(knn.T)
-    sources, targets = knn.nonzero()
-    edges = list({(int(min(s, t)), int(max(s, t))) for s, t in zip(sources, targets) if s != t})
-    g = ig.Graph(n=len(umap_xy), edges=edges, directed=False)
+    work = eca_leiden.Workspace()  # the runs of the search share their working memory
 
     def _run(res):
-        part = leidenalg.find_partition(
-            g, leidenalg.RBConfigurationVertexPartition,
-            resolution_parameter=res, seed=random_state,
-        )
-        return np.array(part.membership)
+        return eca_leiden.leiden(knn, res, seed=random_state, num_threads=threads,
+                                 deterministic=deterministic, workspace=work)
 
     history = []
     if target_k is None:
@@ -218,6 +227,8 @@ def dissect_partition(
     umap_target_tol: int = 2,
     umap_random_state: int = 0,
     min_subcluster_size: int = 50,
+    num_threads: int | None = None,
+    deterministic: bool = False,
 ) -> PartitionResult:
     """Split each precomputed RNA cluster into a main core + minor siblings.
 
@@ -257,6 +268,8 @@ def dissect_partition(
     min_subcluster_size
         Not a clustering knob: fragments with rank > 0 and at least this many
         cells get ``is_minor_sibling=True`` in the fragment table.
+    num_threads, deterministic
+        Threads and mode of the UMAP-side clustering (``umap_leiden_partition``).
 
     Returns
     -------
@@ -284,7 +297,8 @@ def dissect_partition(
     raw, info = umap_leiden_partition(
         xy, target_k=umap_target_k, resolution=umap_resolution,
         n_neighbors=umap_n_neighbors, tol=umap_target_tol,
-        random_state=umap_random_state)
+        random_state=umap_random_state, num_threads=num_threads,
+        deterministic=deterministic)
     umap_lab = np.array([f"u{int(x)}" for x in raw])
 
     # 3 — the cartesian product: RNA-cluster × UMAP-cluster cell counts.

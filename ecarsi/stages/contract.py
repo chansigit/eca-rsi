@@ -131,12 +131,18 @@ def amended(args, state, tool):
         for field, given in value.items():
             keys = [_entry_key(e) for e in given] if isinstance(given, list) else []
             if isinstance(merged.get(field), list) and keys and all(keys):
-                at = {_entry_key(e): i for i, e in enumerate(merged[field])}
-                for key, entry in zip(keys, given):
-                    if key in at:
-                        merged[field][at[key]] = entry
-                    else:
-                        merged[field].append(entry)
+                # An amended entry replaces every entry of its key, in the place of the first: a draft rejected for
+                # a duplicated cluster is fixed by amending that cluster once (before, one of the two stayed).
+                new = dict(zip(keys, given))
+                entries, done = [], set()
+                for entry in merged[field]:
+                    key = _entry_key(entry)
+                    if key not in new:
+                        entries.append(entry)
+                    elif key not in done:
+                        entries.append(new[key])
+                        done.add(key)
+                merged[field] = entries + [new[key] for key in dict.fromkeys(keys) if key not in done]
             else:
                 merged[field] = given
         value = merged

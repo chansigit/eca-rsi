@@ -507,7 +507,7 @@ def test_memory_ceilings_come_from_the_table_and_the_pool_config(tmp_path):
     from ecarsi.stages.resources import MEASURED_CEILING_MB, size
     from ecarsi.warm_pool.state import operator_ceiling
     deg = dict(request_id="d", operation_id="zoom-in.deg", args=["x"], cpus=2, memory_mb=8192, timeout_seconds=10, outputs=["r"])
-    assert size(deg)["memory_mb"] == MEASURED_CEILING_MB["zoom-in.deg"] == 4096 and size(deg)["cpus"] == 1
+    assert size(deg)["memory_mb"] == MEASURED_CEILING_MB["zoom-in.deg"] == 4096 and size(deg)["cpus"] == 2  # eca-deg: not capped
     assert operator_ceiling(deg, {"zoom-in.deg": 1024})["memory_mb"] == 1024
     assert operator_ceiling(dict(deg, memory_mb=800), {"zoom-in.deg": 1024})["memory_mb"] == 800  # never raised
     tmp_path.chmod(0o700)

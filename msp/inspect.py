@@ -16,11 +16,9 @@ import matplotlib
 matplotlib.use("Agg")
 import numpy as np
 import pandas as pd
-import scanpy as sc
 
 import cellgraph
 
-from .deg_logging import rank_genes_groups
 from .evidence import (
     QC_COLS,
     DegCache,
@@ -45,15 +43,12 @@ def _subcluster_once(ad, key, cluster, resolution, new_key, remove_mask, *, comp
     if len(subs) < 2:
         del ad.obs[new_key]
         return 0, f"cluster {cluster} did not split at resolution {resolution}; try higher"
-    sub = ad[parent_mask].copy()
-    sub.obs["_sub"] = pd.Categorical(sub_labels.values)
-    sub_clean = sub[~remove_mask[parent_mask]].copy()
+    clean = parent_mask & ~np.asarray(remove_mask)
+    clean_sizes = ad.obs[new_key][clean].astype(str).value_counts()
     top = None
-    clean_sizes = sub_clean.obs["_sub"].value_counts()
-    clean_sizes = clean_sizes[clean_sizes > 0]
     if compute_markers and len(clean_sizes) >= 2 and clean_sizes.min() >= 2:
-        rank_genes_groups(sub_clean, "_sub", method="wilcoxon", use_raw=False)
-        top = sc.get.rank_genes_groups_df(sub_clean, group=None).groupby("group", observed=True).head(10)
+        top = cellgraph.wilcoxon(ad.X, ad.obs[new_key].astype(str), [(s, None) for s in clean_sizes.index],
+                                 keep=clean, names=ad.var_names, top_n=10)
     sizes = sub_labels.value_counts()
     lines = [f"cluster {cluster} split into {len(subs)} subclusters at resolution {resolution}:"]
     for s in subs:

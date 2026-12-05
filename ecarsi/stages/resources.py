@@ -38,10 +38,12 @@ MEASURED_CEILING_MB = {
 }
 
 
-# cpu_seconds / wall over 11.6k DEG and 280 compute receipts (2026-09-16, 15:53-20:40): DEG runs
-# exactly one core on its 2-CPU grant; zoom-in compute/markers peak at 1.0-1.4 cores of 4. The
-# thread caps (OMP/OPENBLAS/NUMBA) follow spec["cpus"], so a smaller grant changes nothing they did.
-MEASURED_CPUS = {'zoom-in.deg': 1, 'cross-sample.deg': 1, 'zoom-in.compute': 2, 'zoom-in.markers': 2}
+# cpu_seconds / wall over 280 compute receipts (2026-09-16, 15:53-20:40): zoom-in compute/markers peak at
+# 1.0-1.4 cores of 4. The thread caps (OMP/OPENBLAS/NUMBA) follow spec["cpus"], so a smaller grant changes
+# nothing they did. Still so on 2026-12-04 with eca-umap / eca-leiden: PBMC68k's T-cell lineage (53,285 cells)
+# 72.6 s on 1 CPU, 60.4 s on 2, 53.1 s on 4, 0.9-1.4 cores busy. DEG is no longer capped (decision 0031): one
+# request runs every comparison of a stage on eca-deg, a thread per CPU of its grant.
+MEASURED_CPUS = {'zoom-in.compute': 2, 'zoom-in.markers': 2}
 
 
 # Steps that hold their whole input matrix, dense HVG copies included: (fixed MiB, MiB per cell).

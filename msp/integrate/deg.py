@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import logging
 import os
-from copy import deepcopy
 
 import anndata as an
 import numpy as np
@@ -15,7 +14,6 @@ import cellgraph
 from genesets import is_mito, is_stress
 
 from ..compute import gpu_requested, resolve_endpoint
-from ..deg_logging import rank_genes_groups
 
 log = logging.getLogger(__name__)
 
@@ -50,24 +48,6 @@ def _stress_row(key, cluster, view, names, small=False, stress=True) -> dict:
     return {"key": key, "cluster": cluster, "view": view, "n_hits": len(hits), "hit_genes": "|".join(hits),
             "stress": stress and len(hits) > STRESS_HIT_THRESHOLD, "n_mito_hits": len(mito), "mito_genes": "|".join(mito),
             "mito": view == "local" and small and len(mito) > STRESS_HIT_THRESHOLD}
-
-
-def _global_deg_workspace(ad, genes=None):
-    """Private mutable metadata and a safe numerical workspace, on the `genes` mask if given.
-
-    Scanpy eliminates explicit zeros in sparse X in place, even when no
-    zeros are present. Copy sparse buffers so concurrent globals cannot
-    mutate shared input or fail on read-only mapped files (a column subset
-    is a new matrix already). Dense X remains shared when all genes are
-    kept; counts layers and graphs are never copied.
-    """
-    from scipy import sparse
-    X, var = ad.X, ad.var
-    if genes is not None and not genes.all():
-        X, var = X[:, genes], var.iloc[genes]
-    elif sparse.issparse(X):
-        X = X.copy()
-    return an.AnnData(X=X, obs=ad.obs.copy(), var=var.copy(), uns=deepcopy(ad.uns))
 
 
 def save_deg_input(data, directory):
@@ -162,97 +142,35 @@ def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     return ad_excl, {"paga": paga, "skipped": skipped, "plan": plan}
 
 
-def _expressed(ad):
-    """Genes that some cell of `ad` expresses: a stored value in sparse X (an explicit zero keeps its
-    gene, which is only tested for nothing), a nonzero in dense X. Read in blocks: the mapped indices of
-    a 400k-cell input hold about a billion entries."""
-    from scipy import sparse
-    X = ad.X
-    keep = np.zeros(ad.n_vars, bool)
-    if sparse.issparse(X):
-        indices = X.tocsr().indices
-        for start in range(0, len(indices), 1 << 26):
-            keep[indices[start:start + (1 << 26)]] = True
-        return keep
-    for start in range(0, ad.n_obs, 10000):
-        keep |= (np.asarray(X[start:start + 10000]) != 0).any(axis=0)
-    return keep
-
-
-def _adjust_over_all_genes(df, n_genes):
-    """Benjamini-Hochberg over all n_genes genes of the data, as Scanpy computes it: the genes left out
-    have p = 1 and only count toward the number of tests."""
-    from statsmodels.stats.multitest import multipletests
-    df = df.copy()
-    for _, rows in (df.groupby("group", observed=True, sort=False) if "group" in df else [(None, df)]):
-        p = rows["pvals"].fillna(1).to_numpy(float)
-        padded = np.concatenate([p, np.ones(n_genes - len(p))])
-        df.loc[rows.index, "pvals_adj"] = multipletests(padded, alpha=0.05, method="fdr_bh")[1][: len(p)]
-    return df
-
-
-def compute_deg_task(ad_excl, item, cluster=None, gpu=False):
-    """One global resolution or one local target; input metadata is never mutated.
-
-    Genes no cell of the comparison expresses are left out of the test. Such a gene ties every cell at
-    zero: score 0, p 1, in both groups. A gene expressed in only one of the two groups is kept, of course.
-    Scores, p-values, log fold changes and percentages of the tested genes do not depend on the other
-    genes, and pvals_adj is corrected over all genes, so the tables match the full test. In the
-    2026-10-05 scale test (392k cells, 56k genes) no cell expressed 20 % of the genes, and a cluster
-    alone left out 49 % (median): the Wilcoxon cost is per gene, whatever its zeros."""
-    rgg = rank_genes_groups
-    if gpu:
-        import rapids_singlecell as rsc
-        def rgg(a, key, **kw):
-            rsc.get.anndata_to_GPU(a)
-            return rsc.tl.rank_genes_groups(a, key, **{k: v for k, v in kw.items() if k != "use_raw"})
-    if cluster is None:
-        key = item["key"]
-        slot = f"_rgg_{key}"
-        work = _global_deg_workspace(ad_excl, _expressed(ad_excl))
-        rgg(work, key, groups=item["valid"], method="wilcoxon", use_raw=False, pts=True, key_added=slot)
-        gdf = sc.get.rank_genes_groups_df(work, group=None, key=slot)
-        # Scanpy omits group when only one group qualifies for testing.
-        if "group" not in gdf and len(item["valid"]) == 1:
-            gdf.insert(0, "group", item["valid"][0])
-        gdf = _adjust_over_all_genes(gdf, ad_excl.n_vars)
-        return gdf.rename(columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"})
-
-    else:
-        c = cluster
-        key = item["key"]
-        neighbors = item["top3"].get(c, [])
-        if not neighbors:
-            return None
-        sub = ad_excl[ad_excl.obs[key].isin([c, *neighbors])]
-        if int((sub.obs[key] == c).sum()) < MIN_DE_GROUP_SIZE:
-            return None
-        sub = sub[:, _expressed(sub)].copy()
-        rgg(sub, key, groups=[c], reference="rest", method="wilcoxon", use_raw=False, pts=True)
-        ldf = _adjust_over_all_genes(sc.get.rank_genes_groups_df(sub, group=c), ad_excl.n_vars)
-        ldf = ldf.rename(columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"})
-        # rank_genes_groups_df drops the "group" column when `group` is a scalar
-        # (only keeps it for group=None/list) — put it back for schema parity
-        # with the global-view CSV and so the report can key off it
-        ldf.insert(0, "group", c)
-        ldf["neighbors"] = "|".join(neighbors)
-        return ldf
-
+def compute_deg(ad_excl, item, top_n=None):
+    """Every comparison of one resolution, on eca-deg (cellgraph.wilcoxon, decision 0031): {None: the global table
+    (each valid cluster against the rest), cluster: its local table (against its PAGA neighbours, pooled), or None
+    for a cluster without neighbours or under MIN_DE_GROUP_SIZE cells}; each cluster's top_n genes, or all. Every
+    gene is tested and pvals_adj is corrected over all of them; the input is not changed.
+    ponytail: two passes over the matrix (global, local); eca-deg takes both lists in one call, worth it only if a
+    pass ever shows in a profile (0.2-0.4 s at 67,588 cells)."""
+    labels, columns = ad_excl.obs[item["key"]], {"pct_nz_group": "pct1", "pct_nz_reference": "pct2"}
+    out = {c: None for c in item["cats"]}
+    out[None] = cellgraph.wilcoxon(ad_excl.X, labels, [(c, None) for c in item["valid"]], names=ad_excl.var_names,
+                                   top_n=top_n).rename(columns=columns)
+    sizes = labels.value_counts()
+    local = [(c, item["top3"].get(c, [])) for c in item["cats"]]
+    local = [(c, neighbors) for c, neighbors in local if neighbors and sizes.get(c, 0) >= MIN_DE_GROUP_SIZE]
+    if local:
+        table = cellgraph.wilcoxon(ad_excl.X, labels, local, names=ad_excl.var_names, top_n=top_n).rename(columns=columns)
+        for (c, neighbors), (_, frame) in zip(local, table.groupby("group", sort=False), strict=True):
+            out[c] = frame.reset_index(drop=True).assign(neighbors="|".join(neighbors))
+    return out
 
 
 def _compute_de(X, var_names, labels, log1p, rep, keys, gpu=False):
-    """Legacy combined endpoint, using the same independently schedulable kernels."""
-    from concurrent.futures import ThreadPoolExecutor
-    from ..resources import available_cpus
+    """Legacy combined endpoint: the plan and every comparison in one call."""
     ad_excl, out = prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=gpu)
-    n_workers = 1 if gpu else max(1, min(available_cpus(), 8))
-    with ThreadPoolExecutor(max_workers=n_workers) as pool:
-        futures = []
-        for item in out["plan"]:
-            futures.append((item["key"], "global", None, pool.submit(compute_deg_task, ad_excl, item, gpu=gpu)))
-            for c in item["cats"]:
-                futures.append((item["key"], "local", c, pool.submit(compute_deg_task, ad_excl, item, c, gpu=gpu)))
-        out["results"] = [(key, view, c, f.result()) for key, view, c, f in futures]
+    out["results"] = []
+    for item in out["plan"]:
+        frames = compute_deg(ad_excl, item)
+        out["results"].append((item["key"], "global", None, frames[None]))
+        out["results"] += [(item["key"], "local", c, frames[c]) for c in item["cats"]]
     return out
 
 
@@ -272,13 +190,9 @@ def _cluster_annotations(ad, remove_mask, leiden_keys, resolutions, outdir, top_
     whole (key, cluster) is recommend_removal, written to stress_clusters.csv. Same rule as everywhere else in msp:
     propose, never remove cells directly.
 
-    The wilcoxon runs (2 global + one local per cluster per key, all
-    independent of each other) go through a thread pool sized to the CPUs
-    this process may actually use (msp.resources): on a 59k-cell object the
-    stage dropped from ~5 min to ~2.3 min. Outputs are assembled in the
-    same key/cluster order as the old sequential loop, so the CSVs are
-    byte-identical; every run owns its mutable metadata, so global result
-    writes cannot race with local subset copying."""
+    The Wilcoxon tests run on eca-deg (compute_deg): every comparison of a
+    resolution in two passes over the matrix, on the CPUs of the task, also
+    on a GPU worker."""
     keep_mask = ~remove_mask
     n_excluded = int((~keep_mask).sum())
     ad_excl = ad[keep_mask].copy()

@@ -1,17 +1,19 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
-0027, amended 2026-12-01): brisc runs the PCA, the neighbour search and cxds; scanpy builds the graph (as before
-0.4.23), and igraph's Leiden runs on it through leiden() / leiden_search(): the igraph graph built once for all
-resolutions, the random numbers from random.Random (0.4.29). Arrays in, arrays out. osp and msp import it (zmip through
-msp); a GPU worker keeps the RAPIDS path of its kernel. Every result is deterministic for any number of threads.
-Harmony, on the CPU and on a GPU, is our own eca-harmony (decision 0028); the UMAP layout, on every path, our own
-eca-umap on that same graph (umap_layout, decision 0029).
+0027, amended 2026-12-01): brisc runs the PCA, the neighbour search and cxds; the graph is scanpy's UMAP-weighted
+graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision 0030) through leiden() /
+leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP layout our own eca-umap
+on that same graph (umap_layout, decision 0029), the Wilcoxon DEG our own eca-deg (wilcoxon, decision 0031). Each of
+them gets a thread per CPU of the task (threads()). Arrays in,
+arrays out. osp and msp import it (zmip through msp); a GPU worker keeps the RAPIDS path of its kernel. The PCA, the
+graph, Harmony and the layout are the same for any number of threads; the Leiden labels are when LEIDEN_DETERMINISTIC.
 
 pca() clips each scaled gene at SCALE_MAX, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
 unclipped, a gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on
-one T-cell lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (sc.pp.neighbors) on the neighbours brisc
-finds: brisc's shared-nearest-neighbour graph cut the same cells into 16 clusters and twice the standissect fragments.
-store() writes it in scanpy's layout, so PAGA, a Leiden restricted to one cluster, msp's overcluster and zmip's lineage
-plan read it unchanged. scrublet() is scanpy's Scrublet with its PCA and its neighbour search on brisc."""
+one T-cell lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (what sc.pp.neighbors gives, from
+eca_umap.fuzzy_graph) on the neighbours brisc finds: brisc's shared-nearest-neighbour graph cut the same cells into 16
+clusters and twice the standissect fragments. store() writes it in scanpy's layout, so PAGA, a Leiden restricted to
+one cluster, msp's overcluster and zmip's lineage plan read it unchanged. scrublet() is scanpy's Scrublet with its PCA
+and its neighbour search on brisc."""
 import os
 
 import numpy as np
@@ -143,24 +145,6 @@ def umap_layout(rep, connectivities) -> np.ndarray:
     return eca_umap.umap(rep, graph=sp.csr_matrix(connectivities), min_dist=0.5, seed=0, num_threads=threads())
 
 
-class _Neighbours:
-    """sc.pp.neighbors' transformer protocol around neighbours already found; n_neighbors counts the cell itself."""
-
-    def __init__(self, distances, n_neighbors):
-        self.distances, self.n_neighbors = distances, n_neighbors
-
-    def get_params(self, deep=True):
-        return {"n_neighbors": self.n_neighbors}
-
-    def fit(self, X):
-        return self
-
-    def fit_transform(self, X):
-        return self.distances
-
-    transform = fit_transform
-
-
 def _knn(cells, k):
     """Each cell's k nearest other cells in brisc's IVF search: (indices, Euclidean distances), cells x k."""
     s = cells.neighbors(QC_column=None, num_neighbors=int(k))
@@ -169,13 +153,16 @@ def _knn(cells, k):
 
 def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     """The n_neighbors nearest neighbours of each cell in `rep` (the cell itself counted, as scanpy counts it) from
-    brisc's search, scanpy's UMAP-weighted graph on them (sc.pp.neighbors), a Leiden clustering per resolution
-    (igraph, 2 iterations, as the kernels ran it) and, with `umap`, eca-umap's layout of the same graph
-    (umap_layout). Returns distances and connectivities (scipy CSR, cells x cells), labels
-    {resolution: (codes, categories)}, umap (cells x 2 float32 or None) and the uns['neighbors'] record."""
+    brisc's search, UMAP's fuzzy graph on them, a Leiden clustering per resolution (eca-leiden, _communities) and,
+    with `umap`, eca-umap's layout of the same graph (umap_layout). The graph is
+    eca_umap.fuzzy_graph's: the one sc.pp.neighbors builds from the same neighbours, bit for bit (PBMC68k at 15 and
+    30 neighbours, 5,000 and 150 cells, more neighbours than cells, duplicated cells), in 0.09 s at 67,588 cells
+    where scanpy's first call of a process imports umap-learn and compiles its numba code (owner 2026-12-05).
+    Returns distances and connectivities (scipy CSR, cells x cells), labels {resolution: (codes, categories)}, umap
+    (cells x 2 float32 or None) and the uns['neighbors'] record as scanpy writes it."""
     import anndata as an
+    import eca_umap
     import pandas as pd
-    import scanpy as sc
 
     n = rep.shape[0]
     if n < MIN_CELLS:
@@ -183,17 +170,17 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     k = int(min(n_neighbors, n))
     rep = np.ascontiguousarray(rep, dtype=np.float32)
     idx, dist = _knn(_cells(n, obsm={"pca": rep}), k - 1)
-    knn = sp.csr_matrix((dist.ravel(), idx.ravel(), np.arange(0, n * (k - 1) + 1, k - 1)), shape=(n, n))
-    tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(n).astype(str)), obsm={"X": rep})
-    sc.pp.neighbors(tmp, n_neighbors=k, use_rep="X", transformer=_Neighbours(knn, k))
+    distances = sp.csr_matrix((dist.ravel(), idx.ravel(), np.arange(0, n * (k - 1) + 1, k - 1)), shape=(n, n))
+    _keep_affinity()
+    connectivities = eca_umap.fuzzy_graph(idx, dist, fix_self_nn=True, num_threads=threads())
+    tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(n).astype(str)))
     keys = {float(r): f"_leiden_{i}" for i, r in enumerate(resolutions)}
-    leiden(tmp, keys)
+    leiden(tmp, keys, adjacency=connectivities)
     labels = {r: (tmp.obs[k].cat.codes.to_numpy().astype(np.int32), list(tmp.obs[k].cat.categories)) for r, k in keys.items()}
-    embedding = umap_layout(rep, tmp.obsp["connectivities"]) if umap else None
-    record = dict(tmp.uns["neighbors"])
-    record["params"] = {key: v for key, v in record["params"].items() if key != "use_rep"} | {"knn": "brisc"}
-    return {"distances": sp.csr_matrix(tmp.obsp["distances"]), "connectivities": sp.csr_matrix(tmp.obsp["connectivities"]),
-            "labels": labels, "umap": embedding, "neighbors": record}
+    embedding = umap_layout(rep, connectivities) if umap else None
+    record = {"connectivities_key": "connectivities", "distances_key": "distances",
+              "params": {"n_neighbors": k, "method": "umap", "random_state": 0, "metric": "euclidean", "knn": "brisc"}}
+    return {"distances": distances, "connectivities": connectivities, "labels": labels, "umap": embedding, "neighbors": record}
 
 
 def store(ad, g, keys):
@@ -205,49 +192,48 @@ def store(ad, g, keys):
     for r, key in keys.items():
         codes, cats = g["labels"][float(r)]
         ad.obs[key] = pd.Categorical.from_codes(codes, cats)
-        ad.uns[key] = {"params": {"resolution": float(r), "random_state": 0, "n_iterations": 2}}
+        ad.uns[key] = {"params": _leiden_params(float(r), 0)}
     if g["umap"] is not None:
         ad.obsm["X_umap"] = g["umap"]
 
 
-def _igraph(adjacency):
-    """The igraph graph scanpy's leiden(flavor="igraph") builds: every stored entry of the symmetric adjacency an
-    undirected edge in row-major order, its value the weight (same edges, weights and labels as scanpy's
-    get_igraph_from_adjacency on PBMC68k). From numpy arrays, not a list of tuples: 0.6 s instead of 1.0 s on 67,588
-    cells, and built once for all the resolutions run on it (owner 2026-12-04)."""
-    import igraph as ig
-
-    coo = sp.coo_matrix(adjacency, copy=True)
-    coo.sum_duplicates()
-    nz = coo.data != 0
-    g = ig.Graph(n=coo.shape[0], edges=np.column_stack([coo.row[nz], coo.col[nz]]), directed=False)
-    g.es["weight"] = coo.data[nz]
-    return g
+# eca-leiden's mode (owner 2026-12-04: the fast one). False: threads move cells as soon as they have decided, so
+# with two or more threads the labels differ from run to run about as they do between two seeds (PBMC68k, 4 threads:
+# ARI between two runs 0.95 / 0.92 / 0.81 at resolution 0.3 / 1 / 2; igraph between seeds 0 and 1: 0.94 at 1, 0.60 at
+# 2); one thread repeats. True: the seed fixes the labels for any number of threads, 0.05-0.1 s more per call at
+# 67,588 cells. No step computes a clustering twice and expects the same labels: each is written where it is made.
+LEIDEN_DETERMINISTIC = False
 
 
-def _membership(g, resolution, seed):
-    """(membership, modularity): igraph's Leiden as scanpy's flavor="igraph" runs it (modularity, 2 iterations), with
-    the random numbers of random.Random(seed), whose getrandbits is C; scanpy's wrapper calls numpy back for every draw
-    (0.15-0.25 s of 2.4 s per run on PBMC68k). The labels differ from scanpy's, the quality does not (modularity 0.7747
-    vs 0.7751 at r 1, 0.4924 vs 0.4915 at r 9.9). igraph's own C generator would be as fast, but python-igraph gives no
-    way to seed it (owner 2026-12-04)."""
-    import random
+def _leiden_params(resolution, seed):
+    import eca_leiden
 
-    import igraph as ig
+    return {"resolution": resolution, "random_state": seed, "n_iterations": eca_leiden.default_iterations(resolution)}
 
-    ig.set_random_number_generator(random.Random(seed))
-    try:
-        p = g.community_leiden(objective_function="modularity", weights="weight", resolution=resolution, n_iterations=2)
-    finally:
-        ig.set_random_number_generator(random)  # python-igraph's default
-    return np.asarray(p.membership), p.modularity
+
+def _communities(adjacency, resolutions, seed) -> dict:
+    """{resolution: labels (int32, 0 = the largest community)} of the symmetric weighted graph `adjacency`: our own
+    eca-leiden (decision 0030) on every CPU of the task, modularity with a resolution as igraph's Leiden optimised
+    it, its own number of runs (2 below resolution 1, 3 from 1 on). Several resolutions run side by side
+    (leiden_many shares the threads out among them: 0.66 s against 0.81 s one after another for PBMC68k's three on 4
+    CPUs; igraph took 3.5-4.6 s each)."""
+    import eca_leiden
+
+    _keep_affinity()
+    a = sp.csr_matrix(adjacency)
+    rs = [float(r) for r in resolutions]
+    kw = dict(seed=seed, num_threads=threads(), deterministic=LEIDEN_DETERMINISTIC)
+    if len(rs) == 1:
+        return {rs[0]: eca_leiden.leiden(a, rs[0], **kw)}
+    return eca_leiden.leiden_many(a, rs, **kw) if rs else {}
 
 
 def leiden(ad, keys, *, adjacency=None, seed=0, restrict_to=None):
-    """Leiden at each resolution of `keys` ({resolution: obs key}) on one graph built once (ad.obsp["connectivities"]
-    unless `adjacency`), written as scanpy's tl.leiden writes it: obs[key] categorical with natsorted string
+    """Leiden at each resolution of `keys` ({resolution: obs key}) on one graph (ad.obsp["connectivities"] unless
+    `adjacency`; _communities), written as scanpy's tl.leiden writes it: obs[key] categorical with natsorted string
     categories, uns[key] {"params", "modularity"}. restrict_to=(obs key, [categories]) clusters only those cells; they
     get scanpy's labels ("3,0", "3,1"), every other cell keeps its own."""
+    import eca_leiden
     import pandas as pd
     from natsort import natsorted
 
@@ -260,16 +246,16 @@ def leiden(ad, keys, *, adjacency=None, seed=0, restrict_to=None):
                 raise ValueError(f"{c!r} is not a valid category for {rkey!r}")
         inside = ad.obs[rkey].isin(cats).to_numpy()
         adjacency = sp.csr_matrix(adjacency)[inside][:, inside]
-    g = _igraph(adjacency)
+    found = _communities(adjacency, list(keys), seed)
     for r, key in keys.items():
-        m, q = _membership(g, float(r), seed)
+        m = found[float(r)]
         groups = m.astype(str)
         if inside is not None:
             whole = ad.obs[rkey].astype(str).to_numpy(dtype=object)
             whole[inside] = [f"{'-'.join(cats)},{x}" for x in groups]
             groups = whole
         ad.obs[key] = pd.Categorical(values=groups, categories=natsorted(map(str, np.unique(groups))))
-        ad.uns[key] = {"params": {"resolution": r, "random_state": seed, "n_iterations": 2}, "modularity": q}
+        ad.uns[key] = {"params": _leiden_params(r, seed), "modularity": eca_leiden.quality(adjacency, m, float(r))}
 
 
 def leiden_search(adjacency, target, tolerance, seed=0) -> tuple[np.ndarray, float]:
@@ -281,12 +267,16 @@ def leiden_search(adjacency, target, tolerance, seed=0) -> tuple[np.ndarray, flo
     7-10 (owner 2026-12-04: 15 %). Fewer than 2 x target cells: resolution 0.1."""
     import math
 
-    g = _igraph(adjacency)
+    import eca_leiden
+
+    _keep_affinity()
+    graph = sp.csr_matrix(adjacency)  # not `a`: the interpolation below names its logs a and b
+    work = eca_leiden.Workspace()  # the runs of one search share their working memory
     tried = {}
 
     def median(r):
         if r not in tried:
-            m, _ = _membership(g, r, seed)
+            m = eca_leiden.leiden(graph, r, seed=seed, num_threads=threads(), deterministic=LEIDEN_DETERMINISTIC, workspace=work)
             tried[r] = (float(np.median(np.bincount(m))), m)
         return tried[r][0]
 
@@ -294,7 +284,7 @@ def leiden_search(adjacency, target, tolerance, seed=0) -> tuple[np.ndarray, flo
         return abs(math.log(tried[r][0] / target))
 
     tol = math.log(1 + tolerance)
-    if g.vcount() < 2 * target:
+    if graph.shape[0] < 2 * target:
         median(0.1)
     else:
         lo = hi = 1.0
@@ -312,6 +302,46 @@ def leiden_search(adjacency, target, tolerance, seed=0) -> tuple[np.ndarray, flo
             lo, hi = (mid, hi) if median(mid) > target else (lo, mid)
     best = min(tried, key=lambda r: (off(r), r))
     return tried[best][1].astype(str), best
+
+
+def wilcoxon(X, labels, comparisons=None, *, names, keep=None, top_n=None):
+    """Wilcoxon rank-sum tests of groups of cells for every gene, on our own eca-deg (decision 0031), as the table
+    sc.get.rank_genes_groups_df gave with pts: group, names, scores, logfoldchanges, pvals, pvals_adj
+    (Benjamini-Hochberg over all genes of X), pct_nz_group, pct_nz_reference; the comparisons in their order, each
+    by score, highest first, its top_n rows or all of them.
+
+    X: cells x genes, log-normalised, CSR or dense. labels: one per cell; a cell without one (NaN) is in no group and
+    in every "rest". comparisons: [(group, reference)], reference None = every other cell, else the groups pooled
+    (a name that is no group counts for nothing); default every group that has cells against the rest. keep: boolean mask of the cells that take part at all; the
+    others are in no group and no reference, and nothing is copied to leave them out.
+
+    The scores are scanpy's default (the normal approximation without tie correction: every threshold here was set
+    on them), on values compared to two decimals. One pass over X computes every comparison, on a thread per CPU of
+    the task; the result does not depend on the number of threads."""
+    import eca_deg
+    import pandas as pd
+
+    _keep_affinity()
+    cat = pd.Categorical(labels)
+    groups = np.asarray(cat.categories, dtype=object)
+    codes = cat.codes.astype(np.int32)
+    codes[codes < 0] = len(groups)
+    if keep is not None:
+        codes[~np.asarray(keep, dtype=bool)] = -1
+    at = {g: i for i, g in enumerate(groups)}
+    if comparisons is None:
+        sizes = np.bincount(codes[codes >= 0], minlength=len(groups))[: len(groups)]
+        comparisons = [(g, None) for g in groups[sizes > 0]]
+    pairs = [(at[g], None if ref is None else [at[r] for r in ref if r in at and r != g]) for g, ref in comparisons]
+    if sp.issparse(X) and X.format == "csr" and not X.has_sorted_indices:
+        X = X.sorted_indices()  # eca-deg reads each row's genes in order
+    result = eca_deg.wilcoxon(X, codes, pairs, tie_correct=False, n_threads=threads())
+    table = result.table(top_n=top_n or 0, full=top_n is None, names=np.asarray(names, dtype=object), n_threads=threads())
+    group = np.asarray([g for g, _ in comparisons], dtype=object)[table["comparison"].to_numpy()]
+    return pd.DataFrame({
+        "group": group, "names": table["gene"], "scores": table["z"], "logfoldchanges": table["logfc"],
+        "pvals": table["pval"], "pvals_adj": table["pval_adj"], "pct_nz_group": table["pct1"],
+        "pct_nz_reference": table["pct2"]})
 
 
 def doublets(counts) -> tuple[np.ndarray, float]:

@@ -81,13 +81,16 @@ def blobs(n_blobs=10, per_blob=200, seed=0):
     return data
 
 
-def test_overclustering_finds_the_resolution_for_the_median_cluster_size():
+def test_overclustering_finds_the_resolution_for_the_median_cluster_size(monkeypatch):
+    import cellgraph
+
+    monkeypatch.setattr(cellgraph, "threads", lambda: 1)  # eca-leiden's fast mode repeats on one thread only
     data = blobs(per_blob=200)
     labels, resolution = D.overcluster(data, target=100)
     median = float(np.median(labels.value_counts()))
     assert 100 / 1.15 <= median <= 100 * 1.15 and resolution > 0, "within OVERCLUSTER_TOLERANCE"
     again, same = D.overcluster(data, target=100)
-    assert same == resolution and again.equals(labels), "fixed seed: the same partition"
+    assert same == resolution and again.equals(labels), "fixed seed, one thread: the same partition"
 
 
 def test_contamination_is_judged_on_foreign_soup_genes_in_clusters_with_a_large_background():

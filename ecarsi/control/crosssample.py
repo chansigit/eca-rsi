@@ -234,9 +234,9 @@ class CrosssampleWorkflow:
         self._stage = 'DEG comparisons'
         plan = await call(crosssample_step, 'read', [prepared])
         n = len(plan['tasks'])
-        batches, factor = deg_batches(n, plan.get('n_selected') or plan.get('n_input') or 0)
+        batches = deg_batches(n)
         start = lambda k: run_operation('deg-batch', [prepared], [parent], indices=batches[k])
-        ordered = await run_degs(len(batches), start, lambda: self._deg_limit * factor)
+        ordered = await run_degs(len(batches), start, lambda: self._deg_limit)
         if workflow.info().get_current_history_length() > history_limit:
             # Nothing is in flight here. A fresh execution re-drives inspection, inclusion and every
             # comparison from their saved results in a few events each, then carries on.

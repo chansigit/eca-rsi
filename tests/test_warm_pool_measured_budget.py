@@ -24,9 +24,10 @@ def _pool(tmp_path):
 
 def test_cpu_counts_are_capped_from_measurements_too():
     from ecarsi.stages.resources import MEASURED_CPUS
-    capped = size(dict(_spec("d", "zoom-in.deg", 2560), cpus=2))
-    assert capped["cpus"] == MEASURED_CPUS["zoom-in.deg"] == 1 and capped["memory_mb"] == 2560
-    assert size(dict(_spec("d", "zoom-in.deg", 2560), cpus=1))["cpus"] == 1
+    capped = size(dict(_spec("z", "zoom-in.compute", 8192), cpus=4))
+    assert capped["cpus"] == MEASURED_CPUS["zoom-in.compute"] == 2 and capped["memory_mb"] == 8192
+    assert size(dict(_spec("z", "zoom-in.compute", 8192), cpus=1))["cpus"] == 1
+    assert size(dict(_spec("d", "zoom-in.deg", 2560), cpus=4))["cpus"] == 4, "eca-deg uses every CPU it gets"
     assert size(dict(_spec("c", "cross-sample.compute", 12288), cpus=8))["cpus"] == 8
 
 

@@ -11,9 +11,9 @@ Standard scRNA-seq clustering flow:
   HVG(seurat) → PCA(50) of the scaled HVGs, clipped at 10 → neighbors →
   leiden (adjustable resolution) → umap; from cellgraph.MIN_CELLS cells on the
   CPU the PCA, the neighbour search and the UMAP layout run on brisc through
-  cellgraph (decision 0027; scanpy's graph on brisc's neighbours, igraph's Leiden through cellgraph.leiden),
-  scanpy below it and RAPIDS on a GPU → rank_genes_groups
-  (wilcoxon on the log-normalized X) → per-cluster top-N DE gene table → PAGA
+  cellgraph (decision 0027; scanpy's graph on brisc's neighbours built by eca-umap, eca-leiden through cellgraph.leiden),
+  scanpy below it and RAPIDS on a GPU → cellgraph.wilcoxon
+  (our own eca-deg on the log-normalized X, decision 0031) → per-cluster top-N DE gene table → PAGA
   (cluster-cluster connectivity over the neighbors graph).
 
 Two API layers:
@@ -304,13 +304,11 @@ def cluster_and_deg(
     if single_cluster:
         de_top = pd.DataFrame(columns=de_columns)
     else:
-        log.info(f"== rank_genes_groups on {primary_key}")
-        sc.tl.rank_genes_groups(ad, primary_key, method="wilcoxon", use_raw=False, pts=True)
-        de_df = sc.get.rank_genes_groups_df(ad, group=None)
+        log.info(f"== Wilcoxon DEG on {primary_key}")
         # pct1/pct2 = fraction of cells expressing (non-zero) the gene inside this
         # cluster / in all other cells; column names match deg_two_groups' output
-        de_df = de_df.rename(columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"})
-        de_top = de_df.groupby("group", observed=True).head(top_n_de).reset_index(drop=True)
+        de_top = cellgraph.wilcoxon(ad.X, ad.obs[primary_key], names=ad.var_names, top_n=top_n_de).rename(
+            columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"})
 
     cluster_summary = _cluster_summary_table(ad, primary_key)
 
