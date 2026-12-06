@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **eca-leiden 0.2.1** (2026-12-06, decision 0030): a cluster that is not connected is split into its connected pieces;
+  labels change only where that happens (3 of 84 test runs, modularity slightly higher), 1-3 % slower.
 - **eca-pca 0.1.2** (2026-12-06, decision 0033): a GPU task's PCA runs on the GPU (other bits than the CPU's; falls
   back to the CPU when the GPU is busy or short of memory); on the CPU the same bits as 0.1.1 below 250,000 cells, a
   warm start above (subspace within sin 8.2e-6), 5-28 % faster.

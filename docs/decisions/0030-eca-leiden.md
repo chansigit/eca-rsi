@@ -52,3 +52,8 @@ runs are not redone.
 Since 2026-12-06 the lock pins v0.2.0's image wheel, `0.2.0+gf6c2e1e` (commit f6c2e1e): the fast mode's code is
 unchanged (single-thread labels 0.1.0's bit for bit on 18 cases); the deterministic mode, not used, changed its labels
 to match a GPU mode (`eca_leiden.gpu`, not used).
+Since 2026-12-06 (later) it pins v0.2.1's, `0.2.1+g031acf1` (commit 031acf1; per its session): before labels are
+numbered, a cluster that is not connected (by its edges of positive weight) is split into its connected pieces, in
+every mode on CPU and GPU; only runs that had such a cluster change (3 of 84 on its seven test graphs, modularity
++0.000001 to +0.000003), the rest give 0.2.0's labels bit for bit, at 1-3 % more CPU time. `eca_leiden.gpu.available()`
+is False on compute capability 6.x cards (TITAN Xp, P100), where 0.2.0 crashed; ECA-RSI does not use the GPU mode.
