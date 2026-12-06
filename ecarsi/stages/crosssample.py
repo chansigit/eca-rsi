@@ -199,7 +199,8 @@ def compute(inspected_ref, inclusion_ref, destination):
             obs = read_elem(stream['obs'])
             doublets, scrublet = ({} if f'uns/{k}' not in stream else read_elem(stream[f'uns/{k}']) for k in ('doublets', 'scrublet'))
         ids = obs.index.copy()
-        # the library's doublet threshold for MSP's doublet checks (#70): cxds records its own (decision 0027);
+        # the library's doublet threshold for MSP's doublet checks (#70): OSP outputs made with cxds (0.4.23-0.4.29,
+        # removed in decision 0036) record their own;
         # Scrublet's, also in OSP outputs from before 0.4.23, is judged by library_threshold
         thresholds.update(dict.fromkeys(ids, float(doublets['threshold']) if doublets.get('method') == 'cxds' else
                                         library_threshold(scrublet.get('threshold'), scrublet.get('doublet_scores_sim'), SCRUBLET_MIN_SIM_ABOVE)))

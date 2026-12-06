@@ -1,5 +1,5 @@
 """cellgraph (decision 0027, amended 2026-12-01): eca-pca's clipped PCA (0033), eca-neighbors' exact search (0035),
-brisc's cxds and Scrublet's neighbours; scanpy's graph (built by eca-umap); our own eca-leiden through leiden() and leiden_search() (decision
+brisc's neighbours for Scrublet; scanpy's graph (built by eca-umap); our own eca-leiden through leiden() and leiden_search() (decision
 0030), eca-umap's layout (0029), eca-harmony's Harmony on the CPU and the GPU (0028). Arrays in, arrays out."""
 import shutil
 
@@ -182,14 +182,6 @@ def test_leiden_search_stops_within_the_tolerance(monkeypatch):
     again, same = cellgraph.leiden_search(g["connectivities"], 30, 0.15)
     assert same == r and np.array_equal(again, labels)
     assert cellgraph.leiden_search(g["connectivities"], 200, 0.15)[1] == 0.1, "fewer than 2 x target cells"
-
-
-def test_cxds_threshold_reproduces_its_calls():
-    counts, _ = populations()
-    doublets = counts[:20] + counts[120:140]
-    score, threshold = cellgraph.doublets(sp.vstack([counts, doublets]))
-    assert score.shape == (380,) and np.isfinite(threshold)
-    assert (score[360:] > threshold).mean() > (score[:360] > threshold).mean()
 
 
 def test_too_few_cells_are_refused():

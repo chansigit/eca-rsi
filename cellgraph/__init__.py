@@ -1,6 +1,6 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
 0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; 0.0.x on brisc's IRLBA), our own
-eca-neighbors the graph's neighbour search (exact; decision 0035), brisc Scrublet's neighbour search and cxds; the graph
+eca-neighbors the graph's neighbour search (exact; decision 0035), brisc Scrublet's neighbour search; the graph
 is scanpy's UMAP-weighted
 graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision 0030) through leiden() /
 leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP layout our own eca-umap
@@ -333,19 +333,6 @@ def wilcoxon(X, labels, comparisons=None, *, names, keep=None, top_n=None):
         "group": group, "names": table["gene"].to_numpy(dtype=object), "scores": table["z"], "logfoldchanges": table["logfc"],
         "pvals": table["pval"], "pvals_adj": table["pval_adj"], "pct_nz_group": table["pct1"],
         "pct_nz_reference": table["pct2"]})
-
-
-def doublets(counts) -> tuple[np.ndarray, float]:
-    """cxds doublet scores (co-expression of gene pairs rarely seen together) of one library and the threshold brisc
-    calls doublets above: the median score of doublets simulated from random pairs of its cells. Returned as the
-    highest score of a cell brisc did not call, so score > threshold is exactly its call."""
-    s = _cells(counts.shape[0], X=counts).find_doublets(QC_column=None, batch_column=None)
-    score = s.obs["doublet_score"].to_numpy().astype(np.float64)
-    called = s.obs["doublet"].to_numpy().astype(bool)
-    threshold = float(score[~called].max()) if (~called).any() else float(score.min()) - 1.0
-    if not np.array_equal(score > threshold, called):
-        raise ValueError("cxds calls are not a threshold on its scores")
-    return score.astype(np.float32), threshold
 
 
 def scrublet(counts, n_prin_comps=30, seed=0) -> dict:

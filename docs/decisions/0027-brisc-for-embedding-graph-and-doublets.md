@@ -72,7 +72,8 @@ twice the fragments on brisc's, also at lower resolutions).
   11-85 s, with about as many clusters and fragments. Clusters at resolution 1.0 agree with 0.4.22's at ARI
   0.64-0.90, 0.4.22's with themselves at another seed 0.61-0.92; on pbmc68k (0.69, against 0.81-0.92) the difference
   lies inside the T cells, 80 % of the cells (outside them 0.999).
-- Doublet detection is Scrublet by default again, cxds on request. `cellgraph.scrublet` is scanpy's Scrublet with
+- Doublet detection is Scrublet by default again, cxds on request (since 0.4.30 Scrublet only,
+  [0036](0036-doublets-scrublet-only.md)). `cellgraph.scrublet` is scanpy's Scrublet with
   its two slow steps on brisc: the PCA (fitted to the observed cells, the simulated doublets projected onto its
   axes, recovered from the PCs) and the neighbour search (approximate, Scrublet's own default; a point's score
   counts its k_adj - 1 nearest other points over k_adj, as scanpy's). On a 20,000-cell sample with 2 threads the

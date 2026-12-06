@@ -174,14 +174,11 @@ def _doublet_summary(ad):
     (every predicted_doublet is then False regardless of the scores).
     """
     scores = ad.obs["doublet_score"].to_numpy(dtype=float)
-    record = ad.uns.get("doublets", {})
     quantiles = {
         "median_doublet_score": float(np.median(scores)),
         "p90_doublet_score": float(np.quantile(scores, 0.9)),
         "p99_doublet_score": float(np.quantile(scores, 0.99)),
     }
-    if record.get("method") == "cxds":
-        return {"doublet_method": "cxds", "doublet_threshold": float(record["threshold"]), "doublets_called": True, **quantiles}
     threshold = ad.uns.get("scrublet", {}).get("threshold")
     called, sim_above = _scrublet_call(ad)
     return {
@@ -379,11 +376,11 @@ def assert_single_sample(adata, sample_col="sample"):
         raise ValueError(f"expected a single sample, got {len(unique)}: {unique}")
 
 
-# scrublet and cxds simulate a doublet distribution from the sample itself; below
+# Scrublet simulates a doublet distribution from the sample itself; below
 # this many cells that distribution is not statistically meaningful (plate
 # wells this small have been observed to have scrublet flag every cell)
 MIN_CELLS_FOR_SCRUBLET = 100
-DOUBLET_METHODS = ("scrublet", "cxds")  # decision 0027 as amended 2026-12-01: Scrublet by default, cxds on request
+DOUBLET_METHODS = ("scrublet",)  # Scrublet only (decision 0036, owner 2026-12-05); cxds, 0.4.23-0.4.29, is gone
 
 
 def qc_one_sample(
@@ -430,12 +427,10 @@ def qc_one_sample(
          and summary["n_mito_genes"] is 0)
       4. Not a removal (#70): with run_scrublet=True, doublet detection sets
          obs["doublet_score"] and obs["qc_doublet"] and keeps the cell; MSP decides
-         doublets against the library's threshold (decision 0027). doublet_method
-         "scrublet" (default; cellgraph.scrublet: scanpy's Scrublet with its PCA and
-         neighbour search on brisc) runs within the single sample; no batch_key
-         needed. "cxds" (brisc, cellgraph.doublets) calls a cell above the median
-         score of doublets simulated from the sample; on pbmc68k it put 37 % of NK
-         cells above it and 0.2 % of B cells. Scrublet's predicted_doublet call rests
+         doublets against the library's threshold (decision 0027). The method
+         is Scrublet (decision 0036; cellgraph.scrublet: scanpy's Scrublet with
+         eca-pca's PCA and brisc's neighbour search) within the single sample; no
+         batch_key needed. Scrublet's predicted_doublet call rests
          on an automatic threshold that is unreliable when the simulated score
          histogram is not bimodal, so the summary also records the threshold
          (``scrublet_threshold``, ``None`` when scanpy found none) and the
@@ -612,14 +607,9 @@ def qc_one_sample(
     if run_scrublet and ad.n_obs < MIN_CELLS_FOR_SCRUBLET:
         log.info(f"== skipping doublet detection: {ad.n_obs} cell(s) < {MIN_CELLS_FOR_SCRUBLET}")
         run_scrublet = False
-    if run_scrublet and doublet_method == "cxds":
-        score, threshold = cellgraph.doublets(ad.X)
-        ad.obs["doublet_score"] = score
-        ad.uns["doublets"] = {"method": "cxds", "threshold": threshold}
-        doublet_flag = score > threshold
-    elif run_scrublet:
+    if run_scrublet:
         n_prin_comps = min(30, ad.n_obs - 1, ad.n_vars - 1)
-        # scanpy's Scrublet with its PCA and neighbour search on brisc (decision 0027, owner 2026-12-01): the exact
+        # scanpy's Scrublet with eca-pca's PCA and brisc's neighbour search (decisions 0027, 0036): the exact
         # search was 10.5 and the PCA 6.3 of its 26.5 s on a 20,000-cell sample (2 threads)
         res = cellgraph.scrublet(ad.X, n_prin_comps=max(1, n_prin_comps))
         ad.obs["doublet_score"], ad.obs["predicted_doublet"] = res["doublet_score"], res["predicted_doublet"]

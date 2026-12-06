@@ -80,8 +80,8 @@ def validate_spec(spec, *, resume=False):
     if (not required_config <= set(cfg) or set(cfg) - required_config - {"compute_backend", "gpu_min_cells", "gpu_memory_mb", "doublet_method"}
             or any(type(cfg[k]) is not bool for k in ("scrublet", "decontx"))):
         raise ValueError("Explicit Scrublet, DecontX, resolution and tissue settings are required")
-    if cfg.get("doublet_method", "scrublet") not in {"scrublet", "cxds"}:  # `scrublet` switches doublet detection on (0027)
-        raise ValueError("doublet_method must be scrublet or cxds")
+    if cfg.get("doublet_method", "scrublet") != "scrublet":  # `scrublet` switches doublet detection on (0027)
+        raise ValueError("doublet_method must be scrublet (cxds was removed, decision 0036)")
     if cfg.get("compute_backend", "cpu") not in {"cpu", "rapids", "auto"}:
         raise ValueError("compute_backend must be cpu, rapids or auto")
     if cfg.get("compute_backend", "cpu") != "cpu":

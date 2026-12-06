@@ -41,3 +41,4 @@ decision that is replaced keeps its page and says so at the top.
 | [0033](0033-eca-pca.md) | The PCA is our own eca-pca |
 | [0034](0034-quality-lists-non-keeps.md) | A quality proposal lists only what the agent does not simply keep |
 | [0035](0035-eca-neighbors.md) | The graph's neighbour search is our own eca-neighbors |
+| [0036](0036-doublets-scrublet-only.md) | Doublet detection is Scrublet only |

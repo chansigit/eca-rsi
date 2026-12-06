@@ -18,7 +18,7 @@ exact neighbours it found 99.927-99.959 % of them on cell embeddings, 99.56-99.6
   task too), MSP's integration and the graph of its DEG plan (`prepare_deg`, the cells left after removals), zoom-in's
   lineages. Below `cellgraph.MIN_CELLS` cells scanpy's search stays; the clustering graph of a GPU task stays RAPIDS'.
   (standissect-lite's fragments search their UMAP coordinates with scikit-learn, as before.)
-- Scrublet keeps brisc's search until eca-doublet replaces the whole doublet detection; cxds stays brisc's.
+- Scrublet keeps brisc's search until eca-doublet replaces the whole doublet detection; cxds is gone ([0036](0036-doublets-scrublet-only.md)).
 - eca-neighbors also has `snn(indices)` (Seurat's shared-nearest-neighbour graph). It is not used: the graph stays
   UMAP's fuzzy graph on the k nearest neighbours.
 

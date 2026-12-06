@@ -101,15 +101,12 @@ labels are recorded as `decontx_z_source="user"`. The same summary carries
 and the annotation agent all see the degenerate flag without opening the
 H5AD.
 
-Doublet detection (`run_scrublet=True`) uses `doublet_method="scrublet"` by
-default (scanpy's Scrublet with its PCA and neighbour search on brisc,
-`cellgraph.scrublet`) or `"cxds"` (brisc's co-expression score; a cell above
-the median score of doublets simulated from the sample is called; on pbmc68k
-it favoured NK, plasma and dendritic cells; decision 0027).
-`uns["doublets"]` records the method, and for cxds its threshold; MSP compares
-each `doublet_score` with its library's threshold. The QC summary carries
-`doublet_method`, the threshold (`doublet_threshold` for cxds;
-`scrublet_threshold`, `None` if scanpy found none, for Scrublet) and the
+Doublet detection (`run_scrublet=True`) is Scrublet (scanpy's Scrublet with
+eca-pca's PCA and brisc's neighbour search, `cellgraph.scrublet`; cxds was
+removed in decision 0036). `uns["doublets"]` records the method (outputs of
+0.4.23-0.4.29 made with cxds also its threshold); MSP compares each
+`doublet_score` with its library's threshold. The QC summary carries
+`doublet_method`, `scrublet_threshold` (`None` if scanpy found none) and the
 `doublet_score` median, p90 and p99; Scrublet adds
 `pct_doublet_score_above_0.25`. Treat the score distribution, not `n_doublet`,
 as the primary doublet evidence.

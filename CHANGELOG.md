@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Doublet detection is Scrublet only** (owner 2026-12-05: "双细胞检测只用 Scrublet 同意", decision 0036): the cxds
+  option and `cellgraph.doublets` are gone; `doublet_method` accepts only `scrublet`, a spec with `cxds` is rejected.
+  In 0.4.23's PBMC68k test cxds removed 97.8 % of plasma cells and 62.5 % of NK cells. OSP outputs made with cxds
+  still give cross-sample their recorded threshold.
 - **The graph's neighbours are exact, from our own eca-neighbors** (owner 2026-12-05: "建图可以替换", decision 0035):
   `cellgraph.graph` (OSP clustering and DecontX's coarse clusters, MSP integration and its DEG plan's graph, zoom-in
   lineages) takes each cell's neighbours from `eca_neighbors.knn`. The search is exact, ties go to the lower

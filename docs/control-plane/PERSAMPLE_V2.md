@@ -33,7 +33,7 @@ The dataset spec contains this block under `per_sample`. Standalone:
 }
 ```
 
-`scrublet` switches doublet detection on or off; `doublet_method` chooses it: `scrublet` (the default) or `cxds` (brisc; decision 0027: on pbmc68k it favoured NK, plasma and dendritic cells). Either flags doublets only; MSP's doublet checks compare each cell's score with its library's threshold.
+`scrublet` switches doublet detection on or off; the method is Scrublet (`doublet_method` accepts only `scrublet`; cxds, which on pbmc68k favoured NK, plasma and dendritic cells, was removed in decision 0036). It flags doublets only; MSP's doublet checks compare each cell's score with its library's threshold.
 
 Use a fresh output root. `batch_size` limits preparation per grant. `max_in_flight_samples` limits sample computation. An accepted compute receipt releases the slot before annotation starts.
 
