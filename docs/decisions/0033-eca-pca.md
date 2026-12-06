@@ -37,7 +37,7 @@ weighted by calls; 15-40 ms more in a new process (1.5-5 s). Closer to the exact
 float64: Lymph_Node 2.4e-7, 0.0.2 2.3e-6; PBMC68k 4.2e-6, 0.0.2 1.6e-4). The PCs differ from 0.0.2's in the last
 bits, so clusters and Scrublet's scores move as with another seed; across CPU models the bits may differ (owner's
 rule, reproducibility on one machine only). It raises if another thread of the process changes OpenBLAS's thread
-count during a call (nothing in ECA-RSI does); `pca_gpu` still runs on the CPU until 0.2.0. ECA-RSI's suite with it:
+count during a call (nothing in ECA-RSI does); `pca_gpu` still runs on the CPU until 0.1.2 (announced as 0.2.0). ECA-RSI's suite with it:
 1071 passed (no test held 0.0.2's bits).
 
 **0.1.1** (2026-12-06, release v0.1.1, main aaada94; per its session): `pca`, `pca_gpu` and `pcs(scale=True)`, the
@@ -47,3 +47,17 @@ large to compute raises instead of returning 0 or NaN; a fork during a call no l
 Accepted on six CPU types (Sapphire Rapids 6426Y, Zen 2 7502, Zen 3 7543, Zen 4 8224P, Broadwell E5-2640 v4, Skylake
 5118): the same bits for 1-16 threads, its 58-case accuracy gate, Lymph_Node 50 PCs 4 threads 0.53-1.17 s (0.14-0.17x
 of 0.0.2's time), per-sample calls 0.29-0.33x, at most 1.36x the wall time with one CPU of the grant busy.
+
+**0.1.2** (2026-12-06, release v0.1.2, commit 4a92609; per its session, the GPU release announced as 0.2.0, numbered
+0.1.2 by its maintainer's rule): the same interface. `pca_gpu` now runs on the GPU when the HVG part has at least 3
+million nonzeros, more than 256 cells and HVGs, 2(n_comps+16) <= HVGs <= 4096 and a free GPU; otherwise, and when the
+driver or CUDA libraries are missing, the GPU is held by another process, its memory is short (the request plus 256
+MiB above the free memory or above 80 % of the card, e.g. a cupy/RMM pool of the same process) or in a forked child,
+it falls back to the CPU without an error. GPU bits differ from the CPU's and between card types, not between runs
+or thread counts on one card; which path a GPU task takes can depend on the card's state, so one input can get either
+(the owner's rule: reproducibility across thread counts on one machine only; `ECA_PCA_PROFILE=1` prints the route).
+It needs nvidia-cublas-cu12 and nvidia-cusolver-cu12, in the compute image since 20261204-3. On the CPU, `pca` and
+`pcs(scale=True)` give 0.1.1's bits below 250,000 cells; from 250,000 cells the gene-space Lanczos starts from a
+1/16 row subsample (largest subspace angle sin <= 8.2e-6, Procrustes <= 1.0e-6, no sign flips), still the same for
+any thread count. CPU 5-11 % faster (Sapphire Rapids about 22 %, at 250,000 cells and more 20-28 %); Lymph_Node 50
+PCs on an L40S 0.535 -> 0.192 s.

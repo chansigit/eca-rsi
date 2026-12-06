@@ -45,8 +45,8 @@ def pca(X, hvg, n_comps) -> np.ndarray:
     """PCs of the highly variable genes `hvg` (boolean per gene) of the log-normalised X (normalize_total and log1p,
     which the caller has already): each gene of `hvg` scaled to zero mean and unit variance and clipped at 10, then
     PCA; float32, cells x n_comps, sc.pp.scale(max_value=10) and PCA on X[:, hvg]. By eca-pca on the task's CPUs
-    (decision 0033), its GPU entry in a task the pool gave a GPU (CUDA_VISIBLE_DEVICES not empty; 0.1.x runs that on
-    the CPU too)."""
+    (decision 0033), its GPU entry in a task the pool gave a GPU (CUDA_VISIBLE_DEVICES not empty; since 0.1.2 on the
+    GPU when the input is large enough and the GPU free, other bits than the CPU's, else on the CPU)."""
     import eca_pca
 
     run = eca_pca.pca_gpu if os.environ.get("CUDA_VISIBLE_DEVICES") else eca_pca.pca

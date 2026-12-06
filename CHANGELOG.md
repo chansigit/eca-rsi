@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **eca-pca 0.1.2** (2026-12-06, decision 0033): a GPU task's PCA runs on the GPU (other bits than the CPU's; falls
+  back to the CPU when the GPU is busy or short of memory); on the CPU the same bits as 0.1.1 below 250,000 cells, a
+  warm start above (subspace within sin 8.2e-6), 5-28 % faster.
 - **eca-deg 0.1.3** (2026-12-06, decision 0031): the same tables as 0.1.2 byte for byte, the full table a little faster;
   its new scanpy-style entry `rank_genes_groups` is not used.
 - **One eca-deg call per DEG stage** (2026-12-06, decision 0031): cross-sample's and zoom-in's DEG passes both
