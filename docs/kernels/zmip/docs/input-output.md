@@ -23,7 +23,7 @@ labels pass through and marker computation is skipped.
 ## Local analysis
 
 Each selected lineage receives new features, PCA, Harmony integration,
-neighbors, Leiden clusters, and UMAP through MSP (partly on brisc for a CPU run, decision 0027). Foreign-lineage scores
+neighbors, Leiden clusters, and UMAP through MSP (through cellgraph for a CPU run, decision 0027). Foreign-lineage scores
 provide evidence for reviewing misassignment, shared biology, doublets, and
 ambient RNA. Marker estimation requires at least two cells in both a lineage
 and its reference; ineligible groups receive no markers but remain available

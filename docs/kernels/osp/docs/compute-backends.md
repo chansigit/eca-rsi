@@ -1,10 +1,10 @@
 # CPU and GPU computation
 
-`osp.cluster.cluster_and_deg(adata, compute_backend="rapids", ...)` runs PCA,
-neighbors and UMAP with RAPIDS on one visible NVIDIA GPU, and Leiden with scanpy
-on the CPU. The default is `cpu`, where samples of 100 cells or more run the
-PCA, the neighbour search and the UMAP layout on brisc and scanpy's graph and
-Leiden on those neighbours (`cellgraph`, decision 0027): the two backends find
+`osp.cluster.cluster_and_deg(adata, compute_backend="rapids", ...)` finds the
+neighbours with RAPIDS on one visible NVIDIA GPU; the PCA is eca-pca's GPU
+entry, Leiden eca-leiden and the layout eca-umap, on the CPU. The default is `cpu`, where samples of 100 cells or more run the
+PCA (eca-pca), the exact neighbour search (eca-neighbors) and the UMAP layout
+(eca-umap) and scanpy's graph and Leiden on those neighbours (`cellgraph`, decision 0027): the two backends find
 somewhat different neighbours and clusters. Normalization, HVG
 selection, Wilcoxon DEG and output contracts are shared.
 `adata.uns["osp_compute_backend"]` records the backend.

@@ -91,9 +91,9 @@ def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     ad_excl = an.AnnData(X=X, obs=obs, var=pd.DataFrame(index=pd.Index(var_names)), uns={"log1p": dict(log1p)})
     if rep is not None:
         ad_excl.obsm["X_pca_harmony"] = rep
-    brisc = not gpu and rep is not None and ad_excl.n_obs >= cellgraph.MIN_CELLS  # decision 0027
-    log.info("== cluster annotations: neighbors on the excluded subset" + (" [gpu]" if gpu else " [brisc]" if brisc else ""))
-    if brisc:
+    cpu = not gpu and rep is not None and ad_excl.n_obs >= cellgraph.MIN_CELLS  # cellgraph, decision 0027
+    log.info("== cluster annotations: neighbors on the excluded subset" + (" [gpu]" if gpu else " [cellgraph]" if cpu else ""))
+    if cpu:
         g = cellgraph.graph(rep, 15, umap=False)
         ad_excl.obsp["distances"], ad_excl.obsp["connectivities"] = g["distances"], g["connectivities"]
         ad_excl.uns["neighbors"] = g["neighbors"]

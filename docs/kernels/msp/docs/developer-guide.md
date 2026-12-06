@@ -68,12 +68,13 @@ scaled-HVG PCA, Harmony, neighbors, Leiden, and UMAP. All genes remain in the
 output. A single batch skips Harmony and uses PCA directly.
 
 Since decision 0027 (amended in 0.4.24) a CPU run of 100 cells or more goes
-through the `cellgraph` package: brisc's IRLBA PCA of the scaled HVGs clipped
-at 10 (as `sc.pp.scale(max_value=10)`), brisc's Harmony2, brisc's approximate
-neighbour search (`obsp["distances"]`), scanpy's UMAP-weighted graph on those
-neighbours (`obsp["connectivities"]`, which Leiden, PAGA, the restricted Leiden
-of `subcluster_once` and `overcluster` read) and brisc's UMAP layout
-(min_dist 0.5). Every result is the same for any number of threads. A GPU
+through the `cellgraph` package: eca-pca's IRLBA PCA of the scaled HVGs
+clipped at 10 (as `sc.pp.scale(max_value=10)`; decision 0033), eca-harmony's
+Harmony (0028), eca-neighbors' exact neighbour search (`obsp["distances"]`;
+0035), scanpy's UMAP-weighted graph on those neighbours
+(`obsp["connectivities"]`, which eca-leiden, PAGA, the restricted Leiden of
+`subcluster_once` and `overcluster` read) and eca-umap's layout (min_dist 0.5;
+0029). Every result is the same for any number of threads. A GPU
 run keeps RAPIDS and a smaller one scanpy and harmonypy, below.
 On a T-cell lineage of pbmc68k (57,592 cells, 4 CPUs) the PCA took 1.6 s
 instead of 26 s, and neighbours, graph, two Leiden resolutions and UMAP 23 s
@@ -106,7 +107,7 @@ clusters agree with those labels at ARI 0.51 vs 0.53. Running 2.0.0 with
 | `var["highly_variable"]` | Genes selected for PCA. |
 | `obsm["X_pca"]`, `obsm["X_pca_harmony"]` | Original and corrected PCA coordinates. |
 | `obsm["X_umap"]` | UMAP coordinates from the integrated neighbor graph. |
-| `obsp["distances"]`, `obsp["connectivities"]`, `uns["neighbors"]` | The kNN and the graph Leiden ran on (scanpy's UMAP connectivities; on the CPU from 100 cells on brisc's neighbours). |
+| `obsp["distances"]`, `obsp["connectivities"]`, `uns["neighbors"]` | The kNN and the graph Leiden ran on (scanpy's UMAP connectivities; on the CPU from 100 cells on eca-neighbors' exact neighbours). |
 | `obs["msp_leiden_r..."]` | Clusters at each requested resolution; CLI defaults are 0.3, 1.0, and 2.0. |
 | `obs["standissect_product"]` | Fragment labels used in geometry and QC evidence. |
 | `uns["msp"]` | Input paths, species, batch column, dimensions, and integration settings. |

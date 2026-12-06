@@ -10,8 +10,8 @@ belong in this module.
 Standard scRNA-seq clustering flow:
   HVG(seurat) → PCA(50) of the scaled HVGs, clipped at 10 → neighbors →
   leiden (adjustable resolution) → umap; from cellgraph.MIN_CELLS cells on the
-  CPU the PCA, the neighbour search and the UMAP layout run on brisc through
-  cellgraph (decision 0027; scanpy's graph on brisc's neighbours built by eca-umap, eca-leiden through cellgraph.leiden),
+  CPU the PCA (eca-pca), the neighbour search (eca-neighbors, exact) and the UMAP layout (eca-umap) run through
+  cellgraph (decision 0027; scanpy's graph on those neighbours built by eca-umap, eca-leiden through cellgraph.leiden),
   scanpy below it and RAPIDS on a GPU → cellgraph.wilcoxon
   (our own eca-deg on the log-normalized X, decision 0031) → per-cluster top-N DE gene table → PAGA
   (cluster-cluster connectivity over the neighbors graph).
@@ -136,10 +136,11 @@ def cluster_and_deg(
     """Normalize→HVG→PCA→neighbors→Leiden→UMAP→DEG on an already-QC'ed
     single-sample adata.
 
-    On the CPU, from cellgraph.MIN_CELLS cells, the PCA, the neighbour search and the UMAP run on brisc (decision
-    0027: IRLBA PCA of the scaled HVGs clipped at 10, scanpy's graph on brisc's neighbours, cellgraph.leiden); smaller
+    On the CPU, from cellgraph.MIN_CELLS cells, the PCA, the neighbour search and the UMAP run through cellgraph (decision
+    0027: IRLBA PCA of the scaled HVGs clipped at 10, scanpy's graph on eca-neighbors' exact neighbours, cellgraph.leiden); smaller
     samples keep scanpy.
-    ``compute_backend="rapids"`` runs PCA, neighbors and UMAP on one visible GPU (Leiden on the CPU). QC, HVG
+    ``compute_backend="rapids"`` finds the neighbours with RAPIDS on one visible GPU (PCA eca-pca, Leiden eca-leiden,
+    layout eca-umap). QC, HVG
     selection, DEG, plotting and output contracts are shared. QC metrics are no longer appended to the PCA input
     (decision 0027).
 
@@ -268,7 +269,7 @@ def cluster_and_deg(
     n_comps = min(n_pcs, n_hvg - 1, ad.n_obs - 1)
     k = min(n_neighbors, ad.n_obs - 1)
     if rsc is None and ad.n_obs >= cellgraph.MIN_CELLS:
-        log.info(f"== PCA / neighbors / leiden {leiden_keys} / umap (brisc, eca-umap)")
+        log.info(f"== PCA / neighbors / leiden {leiden_keys} / umap (cellgraph)")
         ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)
         cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
     else:

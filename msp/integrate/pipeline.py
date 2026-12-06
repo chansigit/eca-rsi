@@ -320,8 +320,8 @@ def _preprocess(ad, batch_col, n_top_genes, normalized=False):
     ad.uns["hvg"] = {"flavor": "seurat"}
 
 
-def _brisc(ad):
-    """The CPU builds the graph on brisc (cellgraph, decision 0027) from cellgraph.MIN_CELLS cells; a GPU run keeps
+def _cellgraph(ad):
+    """The CPU builds the graph through cellgraph (decision 0027) from cellgraph.MIN_CELLS cells; a GPU run keeps
     RAPIDS for it and a smaller one scanpy."""
     return not gpu_requested() and ad.n_obs >= cellgraph.MIN_CELLS
 
@@ -375,8 +375,8 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
     return n_comps, harmony_record
 
 
-def _run_cluster_brisc(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """:func:`_run_cluster` through cellgraph (decision 0027): brisc's neighbour search, scanpy's graph and Leiden on
+def _run_cluster_cellgraph(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
+    """:func:`_run_cluster` through cellgraph (decision 0027): eca-neighbors' exact search (0035), scanpy's graph and Leiden on
     those neighbours, eca-umap's layout of that graph (0029); the same return structure."""
     g = cellgraph.graph(rep, n_neighbors, resolutions)
     return {
@@ -446,10 +446,10 @@ def _cluster(ad, resolutions, n_neighbors):
     ComputeEndpoint task. Returns the leiden keys in resolution order."""
     leiden_keys = [f"msp_leiden_r{r}" for r in resolutions]
     gpu = gpu_requested()
-    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap)" + (" [gpu]" if gpu else " [brisc]" if _brisc(ad) else ""))
+    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap)" + (" [gpu]" if gpu else " [cellgraph]" if _cellgraph(ad) else ""))
     with resolve_endpoint() as ep:
         out = ep.submit(
-            _run_cluster_gpu if gpu else _run_cluster_brisc if _brisc(ad) else _run_cluster,
+            _run_cluster_gpu if gpu else _run_cluster_cellgraph if _cellgraph(ad) else _run_cluster,
             ad.obsm["X_pca_harmony"],
             n_neighbors,
             tuple(resolutions),

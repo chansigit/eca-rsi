@@ -332,7 +332,7 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     sc.pp.log1p(tmp)
     sc.pp.highly_variable_genes(tmp, n_top_genes=n_top_genes, flavor="seurat")
     if ad.n_obs >= cellgraph.MIN_CELLS:
-        # cellgraph (decision 0027): brisc's PCA and neighbour search, scanpy's graph and Leiden
+        # cellgraph (decision 0027): eca-pca, eca-neighbors' exact search, scanpy's graph, eca-leiden
         hvg = tmp.var["highly_variable"].to_numpy()
         hvg = hvg if hvg.sum() >= 2 else np.ones(ad.n_vars, dtype=bool)
         pcs = cellgraph.pca(tmp.X, hvg, min(n_pcs, int(hvg.sum()) - 1, ad.n_obs - 1))

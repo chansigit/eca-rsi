@@ -1,6 +1,7 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
-0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; 0.0.x on brisc's IRLBA), brisc the neighbour
-search and cxds; the graph is scanpy's UMAP-weighted
+0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; 0.0.x on brisc's IRLBA), our own
+eca-neighbors the graph's neighbour search (exact; decision 0035), brisc Scrublet's neighbour search and cxds; the graph
+is scanpy's UMAP-weighted
 graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision 0030) through leiden() /
 leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP layout our own eca-umap
 on that same graph (umap_layout, decision 0029), the Wilcoxon DEG our own eca-deg (wilcoxon, decision 0031). Each of
@@ -11,8 +12,8 @@ graph, Harmony and the layout are the same for any number of threads; the Leiden
 pca() clips each scaled gene at 10, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
 unclipped, a gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on
 one T-cell lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (what sc.pp.neighbors gives, from
-eca_umap.fuzzy_graph) on the neighbours brisc finds: brisc's shared-nearest-neighbour graph cut the same cells into 16
-clusters and twice the standissect fragments. store() writes it in scanpy's layout, so PAGA, a Leiden restricted to
+eca_umap.fuzzy_graph) on the exact neighbours eca-neighbors finds (brisc's approximate search until 0.4.30): brisc's
+shared-nearest-neighbour graph cut the same cells into 16 clusters and twice the standissect fragments. store() writes it in scanpy's layout, so PAGA, a Leiden restricted to
 one cluster, msp's overcluster and zmip's lineage plan read it unchanged. scrublet() is scanpy's Scrublet with its PCA
 and its neighbour search on brisc."""
 import os
@@ -20,8 +21,8 @@ import os
 import numpy as np
 import scipy.sparse as sp
 
-# Below this many cells brisc has too little to work with (its Leiden at resolution 2 put each of 20 cells in a
-# cluster of its own and stopped); callers keep their scanpy path, as they do on a GPU worker.
+# Below this many cells callers keep their scanpy path, as they do on a GPU worker (set for brisc in decision 0027: its
+# Leiden at resolution 2 put each of 20 cells in a cluster of its own and stopped).
 MIN_CELLS = 100
 # The CPUs this task may use: the pool pins each task to its own (warm_pool --pin). Read before brisc is imported, whose
 # __init__ widens the affinity to every CPU of the job (os.sched_setaffinity(0, range(os.cpu_count()))); _brisc() puts
@@ -139,8 +140,8 @@ def _knn(cells, k):
 
 
 def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
-    """The n_neighbors nearest neighbours of each cell in `rep` (the cell itself counted, as scanpy counts it) from
-    brisc's search, UMAP's fuzzy graph on them, a Leiden clustering per resolution (eca-leiden, _communities) and,
+    """The n_neighbors nearest neighbours of each cell in `rep` (the cell itself counted, as scanpy counts it), exact,
+    from eca-neighbors (ties by index, the same for any number of threads), UMAP's fuzzy graph on them, a Leiden clustering per resolution (eca-leiden, _communities) and,
     with `umap`, eca-umap's layout of the same graph (umap_layout). The graph is
     eca_umap.fuzzy_graph's: the one sc.pp.neighbors builds from the same neighbours, bit for bit (PBMC68k at 15 and
     30 neighbours, 5,000 and 150 cells, more neighbours than cells, duplicated cells), in 0.09 s at 67,588 cells
@@ -148,6 +149,7 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     Returns distances and connectivities (scipy CSR, cells x cells), labels {resolution: (codes, categories)}, umap
     (cells x 2 float32 or None) and the uns['neighbors'] record as scanpy writes it."""
     import anndata as an
+    import eca_neighbors
     import eca_umap
     import pandas as pd
 
@@ -156,7 +158,7 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
         raise ValueError(f"cellgraph needs at least {MIN_CELLS} cells, got {n}")
     k = int(min(n_neighbors, n))
     rep = np.ascontiguousarray(rep, dtype=np.float32)
-    idx, dist = _knn(_cells(n, obsm={"pca": rep}), k - 1)
+    idx, dist = eca_neighbors.knn(rep, k - 1, num_threads=threads())
     distances = sp.csr_matrix((dist.ravel(), idx.ravel(), np.arange(0, n * (k - 1) + 1, k - 1)), shape=(n, n))
     _keep_affinity()
     connectivities = eca_umap.fuzzy_graph(idx, dist, fix_self_nn=True, num_threads=threads())
@@ -166,7 +168,7 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     labels = {r: (tmp.obs[k].cat.codes.to_numpy().astype(np.int32), list(tmp.obs[k].cat.categories)) for r, k in keys.items()}
     embedding = umap_layout(rep, connectivities) if umap else None
     record = {"connectivities_key": "connectivities", "distances_key": "distances",
-              "params": {"n_neighbors": k, "method": "umap", "random_state": 0, "metric": "euclidean", "knn": "brisc"}}
+              "params": {"n_neighbors": k, "method": "umap", "random_state": 0, "metric": "euclidean", "knn": "eca-neighbors"}}
     return {"distances": distances, "connectivities": connectivities, "labels": labels, "umap": embedding, "neighbors": record}
 
 

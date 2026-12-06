@@ -87,10 +87,10 @@ its image lookup uses `qc_figures/` and `figures/` under the output directory.
 OSP keeps the full gene matrix; HVG selection is used for PCA input. QC
 metrics are not part of the PCA input (decision 0027). On the CPU, from
 `cellgraph.MIN_CELLS` (100) cells, the PCA, the neighbour search and the UMAP
-layout run on brisc through the `cellgraph` package: IRLBA PCA of the scaled
-HVGs clipped at 10, brisc's approximate neighbours (`obsp["distances"]`),
-scanpy's UMAP-weighted graph on them (`obsp["connectivities"]`) with Leiden as
-before, and brisc's UMAP. Smaller samples keep scanpy, and a GPU run keeps RAPIDS. A DecontX fit
+layout run through the `cellgraph` package: IRLBA PCA of the scaled HVGs
+clipped at 10 (eca-pca), eca-neighbors' exact neighbours (`obsp["distances"]`),
+scanpy's UMAP-weighted graph on them (`obsp["connectivities"]`) with
+eca-leiden, and eca-umap's layout. Smaller samples keep scanpy, and a GPU run keeps RAPIDS. A DecontX fit
 marked with `uns["osp_decontx_degenerate"]` retains its values for inspection.
 
 The historical summary value `decontx_z_source="leiden_fallback"` denotes

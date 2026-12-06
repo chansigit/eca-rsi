@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The graph's neighbours are exact, from our own eca-neighbors** (owner 2026-12-05: "建图可以替换", decision 0035):
+  `cellgraph.graph` (OSP clustering and DecontX's coarse clusters, MSP integration and its DEG plan's graph, zoom-in
+  lineages) takes each cell's neighbours from `eca_neighbors.knn`. The search is exact, ties go to the lower
+  index, and the result is the same for any number of threads. brisc's approximate search had found 99.927-99.959 %
+  of them. 4 threads, CPU s, brisc / eca-neighbors: Lymph_Node 122,695 cells k 14 10.3-11.2 / 6.6-6.7, k 29
+  10.5-11.0 / 8.0-8.3; 411,827 cells k 14 52.3-53.4 / 38.6-39.6, k 29 53.6-54.0 / 44.2-46.4. Scrublet keeps brisc's
+  search until our own doublet detection (eca-doublet). The graph's record says `"knn": "eca-neighbors"`.
 - **Less disk for intermediates** (owner 2026-12-05: "1 和 2 现在就做"; docs/history/PERF_20261204.md, Disk): OSP's
   clustered.h5ad no longer holds decontX_counts (nothing read it; the contamination table and heatmap use it in
   memory, obs decontX_contamination stays; Lymph_Node 4.9 GB). A zoom-in lineage's annotated.h5ad holds only the
