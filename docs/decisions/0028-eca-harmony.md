@@ -39,7 +39,15 @@ seed does; it passes on a V100 and on an AMD CPU without AVX-512 (docs/history/P
 **0.2.2** (owner 2026-12-05, release v0.2.2, commit f0bea30): fixes from an independent code review (parameters
 checked after rounding to float32, PCs too large for half precision corrected in float32, the caller's CUDA stream
 respected, a NaN objective raised as an error, `import eca_harmony` keeps the CPU mask, and others); for valid input
-the CPU result is bit for bit 0.2.1's. The science lock pins its cp312 wheel.
+the CPU result is bit for bit 0.2.1's.
+
+**0.2.4** (owner 2026-12-05, release v0.2.4, commit 770cb27; 0.2.3's library is 0.2.2's byte for byte): a GPU error
+names the CUDA, cuBLAS or cuSOLVER call that failed, with its code; above 2 million cells the default thread count
+follows the process's CPU mask (cellgraph always passes the task's threads, so nothing changes for us); per-thread
+sums no longer keep the last pass's values under OMP_DYNAMIC; NaN float32 labels count as missing. Checked by the
+owner's eca-harmony session in our image 20261204-3: its CPU and GPU tests pass, and on the gate, kidney 50k and
+kidney 440k inputs (2 seeds) the CPU output on 4 threads equals 0.2.3's (and so 0.2.2's) bit for bit, the GPU output
+within 1e-5 to 3e-5, as two runs of one version differ. The science lock pins its cp312 wheel.
 
 **Iterations** (owner 2026-12-05, with ECA-PP 0.6.6): eca-harmony's 10 iterations leave some sources unconverged
 (baietal/SCP259's 83 SampleIDs converge at 11, SCP1884 at 14). ECA-PP runs 10 and, without convergence, 100; msp runs

@@ -391,7 +391,12 @@ def apply_lineage(evidence, decision, destination):
             if entry.get('host_adjustment', {}).get('policy') in (STRESS_HOST_POLICY, REMOVAL_CHECK_POLICY):
                 ids = data.obs_names[q.eq(group['cluster_id']) & t.isin(entry['type_clusters'])]
                 retained.update({cell: entry['host_adjustment']['state'] for cell in ids})
-    kept = data[data.obs.msp_ann_action.astype(str).eq('keep')].copy()
+    import anndata as an
+
+    # The survivors' obs (and UMAP, for the report) only: the merge reads nothing else from a lineage, and the
+    # matrices stay in the lineage's integrated.h5ad (owner 2026-12-05: a lineage's matrices were written twice).
+    keep = data.obs.msp_ann_action.astype(str).eq('keep').to_numpy()
+    kept = an.AnnData(obs=data.obs[keep].copy(), obsm={k: data.obsm[k][keep] for k in ('X_umap',) if k in data.obsm})
     before = set(kept.obs_names[kept.obs[RETAINED].astype(str).ne('')]) if RETAINED in kept.obs else set()
     mark_retained(kept.obs, retained)
     new = kept.obs.loc[~kept.obs_names.isin(list(before)), RETAINED].astype(str)
@@ -412,8 +417,6 @@ def apply_lineage(evidence, decision, destination):
     save(destination / 'annotation_proposal.json', accepted)
     degraded = lineage_report(bundle, data, kept, destination)
     kept.write_h5ad(destination / 'annotated.h5ad')
-    import anndata as an
-
     disk = an.read_h5ad(destination / 'annotated.h5ad', backed='r')
     try:
         if not disk.obs_names.equals(kept.obs_names):

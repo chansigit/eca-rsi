@@ -80,7 +80,7 @@ its image lookup uses `qc_figures/` and `figures/` under the output directory.
 | `X` | Expression normalized to 10,000 counts per cell, then log1p transformed |
 | `layers["counts"]` | Raw counts, preserved before normalization (or the caller's configured layer name) |
 | `raw.X` | Full normalized, log1p expression used for primary marker testing; this is not raw counts |
-| `layers["decontX_counts"]` | Corrected counts, when DecontX ran upstream; not substituted into clustering input |
+| `layers["decontX_counts"]` | Not in the file (since 2026-12-05): the corrected counts serve the contamination table and heatmap in memory only; `obs["decontX_contamination"]` stays |
 | `obs["leiden_r..."]` | Leiden labels for each requested resolution |
 | `obsm["X_pca"]`, `obsm["X_umap"]` | PCA and UMAP coordinates |
 

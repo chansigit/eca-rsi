@@ -4,9 +4,9 @@
 # eca (= upstream main at f7b9812, which adds pca(scale=False); decision 0027), built by ops/build-brisc-main.sh.
 # pip -r this lock needs --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812
 # The hash below is that file's: a rebuild of the same commit has the same contents and another archive hash.
-# eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.2
-# (commit f0bea30, built in manylinux_2_28):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.2
+# eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.4
+# (commit 770cb27, built in manylinux_2_28; owner 2026-12-05 "让他用新版本"):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4
 # eca-umap is the owner's own UMAP layout (github.com/chansigit/eca-umap; decision 0029), the image wheel of its
 # release v0.1.0 (commit ad41cef, built for this image's glibc):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0
@@ -43,7 +43,7 @@ dask==2025.9.1 --hash=sha256:2a8a7dc933caaea2f47745a65a6ec93d9e616e12aab53b4f03e
 docrep==0.3.2 --hash=sha256:ed8a17e201abd829ef8da78a0b6f4d51fb99a4cbd0554adbed3309297f964314
 donfig==0.8.1.post1 --hash=sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4d1c6194644b8204f9d
 eca-deg==0.1.1+g86bd84a --hash=sha256:4ac1e328edf858dafbc716dbd6fe2adf983880a05eb3526c2e60becffa90615e
-eca-harmony==0.2.2 --hash=sha256:d84f5d58bc7933d6efbaa1772cab4fa23958eee78519fb90fa76eaab654801fe
+eca-harmony==0.2.4 --hash=sha256:73b0b1c240a42c7ac6f487ad3f82bb132674e1053f3eb7c2c0be873e03768240
 eca-leiden==0.1.0+g7d7b48c --hash=sha256:695756a05d7004a2272415b34973740be2ff3e03eb8adf5fa9157349fba6f7ac
 eca-pca==0.0.2 --hash=sha256:fa649209cc57605a1fe58c335b3a36f663737ece2ca7665d9d0abded3fd3ccbb
 eca-umap==0.1.0+gad41cef --hash=sha256:d1f83213e62a9a8bad563038acad5f932503062d35516d94bad10bdc32711a03

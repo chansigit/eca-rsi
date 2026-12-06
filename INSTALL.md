@@ -29,7 +29,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 |---|---|
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.4.29 |
 | brisc / polars (compute image; `cellgraph`, decision 0027) | 0.2.7.dev6+gf7b9812 (built from main, see the science lock) / 2.2.0 |
-| eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.2 (the owner's release wheel, see the science lock) |
+| eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.4 (the owner's release wheel, see the science lock) |
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.0+gad41cef (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.1.0+g7d7b48c (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.1+g86bd84a (the owner's image wheel, see the science lock) |
@@ -343,7 +343,7 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
   --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812 \
-  --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.2 \
+  --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4 \
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1 \
@@ -367,8 +367,8 @@ science lock pins its sha256. For a new commit, `OUT=<dir> bash ops/build-brisc-
 checkout `$CODE_HOME/src/brisc`; publish it as a release of the fork before the lock pins it (the fork's `WHEELS.md`).
 
 eca-harmony ([chansigit/eca-harmony](https://github.com/chansigit/eca-harmony), the owner's own Harmony, decision 0028)
-comes as the owner's release wheel since 0.2.1: release [`v0.2.2`](https://github.com/chansigit/eca-harmony/releases/tag/v0.2.2)
-(commit f0bea30) has a cp312 wheel built in manylinux_2_28 (gcc 14, x86-64-v3, AVX-512 kernels chosen at run time),
+comes as the owner's release wheel since 0.2.1: release [`v0.2.4`](https://github.com/chansigit/eca-harmony/releases/tag/v0.2.4)
+(commit 770cb27) has a cp312 wheel built in manylinux_2_28 (gcc 14, x86-64-v3, AVX-512 kernels chosen at run time),
 its GPU part with CUDA 12.8 (static cudart, sm_60 to sm_90 and PTX), and the science lock pins its sha256.
 `OUT=<dir> bash ops/build-eca-harmony.sh [commit]` still builds one wheel from the checkout `$CODE_HOME/src/eca-harmony`
 (CUDA 12.4 and the image's compiler); the 0.1.0 and 0.2.0 wheels of the images before came from it. Built so, 0.2.0

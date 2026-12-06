@@ -338,7 +338,12 @@ def cluster_and_deg(
                 os.path.join(outdir, f"decontx_top_genes_{primary_key}.csv"),
                 index=False,
             )
+        # decontX_counts is read only here, for the table and heatmap above and below: clustered.h5ad goes
+        # without it (owner 2026-12-05, a quarter of the file; DecontX's per-cell contamination stays in obs)
+        decontx_counts = ad.layers.pop("decontX_counts", None)
         atomic_write_h5ad(ad, os.path.join(outdir, "clustered.h5ad"))
+        if decontx_counts is not None:
+            ad.layers["decontX_counts"] = decontx_counts
 
     if make_plots:
         os.makedirs(resolved_figdir, exist_ok=True)

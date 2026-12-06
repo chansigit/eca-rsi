@@ -21,9 +21,11 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import h5py
 import numpy as np
 import pandas as pd
 import scanpy as sc
+from anndata.io import read_elem
 from msp.api import UMAP_DPI, palette, save_single_umap, umap_axes
 
 from . import publication
@@ -102,7 +104,7 @@ def _validate_annotation(name, survivors, reassigned, own_labels, all_labels):
 def merge_back(ad, plan, results, outdir, coarse_col="msp_ann_coarse", fine_col="msp_ann_fine", *, with_report=False):
     """results: {lineage_name: {"dir": path, "removed": df, "reassigned": df}}
     for every ZOOMED lineage (the lineage dir holds annotated.h5ad whose obs
-    carries msp_ann_cluster/coarse/fine for the survivors)."""
+    carries msp_ann_cluster/coarse/fine for the survivors; only its obs is read)."""
     if not ad.obs_names.is_unique:
         raise ValueError("input cell identifiers must be unique before merging")
     names = [ln["name"] for ln in plan["lineages"]]
@@ -130,12 +132,9 @@ def merge_back(ad, plan, results, outdir, coarse_col="msp_ann_coarse", fine_col=
     rm_frames, ra_frames = [], []
 
     for name, r in results.items():
-        sub = sc.read_h5ad(os.path.join(r["dir"], "annotated.h5ad"), backed="r")
-        try:
-            # Only metadata is needed; release the backed file even on failure.
-            so = sub.obs.copy()
-        finally:
-            sub.file.close()
+        # obs alone: a backed read would load every layer of a lineage written with its matrices
+        with h5py.File(os.path.join(r["dir"], "annotated.h5ad"), "r") as f:
+            so = read_elem(f["obs"])
         expected = obs.index[coarse0.map(label_to_lineage).eq(name)]
         _validate_partition(name, expected, so, r["removed"], r["reassigned"])
         own_labels = [lab for lab, owner in label_to_lineage.items() if owner == name]

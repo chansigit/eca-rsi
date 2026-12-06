@@ -83,6 +83,9 @@ def test_zoom_handoffs_and_exact_global_conservation(tmp_path):
     decision=immutable(tmp_path/'decision.json',dict(accepted=True,evidence=evidence,types=types,quality=quality))
     applied = folder('apply')
     apply_lineage(evidence, decision, applied)
+    import h5py
+    with h5py.File(applied / 'annotated.h5ad', 'r') as h:  # obs and UMAP only (2026-12-05); the merge reads obs
+        assert 'X' not in h and not len(h['layers']) and list(h['obsm']) == ['X_umap']
     merged = folder('merge')
     merge(prepared, plan, [reference(applied / 'final.json')], merged)
     final = verified(reference(merged / 'final.json'))
@@ -91,6 +94,9 @@ def test_zoom_handoffs_and_exact_global_conservation(tmp_path):
     assert final['n_input']==n and len(kept)+len(ledger)==n
     assert set(kept.obs_names)|set(ledger.cell_uid)==set(data.obs_names)
     assert set(data.obs_names[80:])<=set(kept.obs_names)  # skipped lineage stays
+    rows = data[kept.obs_names]  # the merge's matrices come from the cross-sample input, not the lineage files
+    for a, b in ((kept.X, rows.X), (kept.layers['counts'], rows.layers['counts'])):
+        assert np.array_equal(sp.csr_matrix(a).toarray(), sp.csr_matrix(b).toarray())
     # the lineage page is drawn and published where the round report links it (#26)
     assert (applied/'report.html').is_file() and (merged/'Epithelial'/'report.html').is_file()
     state=immutable(tmp_path/'state.json',dict(evidence=evidence,kind='lineage',read=[],lookups=[],qc=False,types=None,quality=None))

@@ -22,7 +22,7 @@ Fine identity uses Leiden 1.0. Quality uses Leiden 2.0. The host records exact c
 The workflow skips a lineage if its session dies twice. The lineage keeps its cross-sample labels. The stage fails when skipped lineages hold more than 10 % of the round's cells. The workflow continues as new past 5,000 history events. It carries finished lineages forward.
 ## Outputs
 
-Each lineage produces `annotated.h5ad`, `annotation_removed.csv`, `annotation_reassigned.csv`, and `cell_exclusions.csv.gz`. Each exclusion records the original cell identity, the two cluster IDs, reasons, and evidence. Reassignment is not an exclusion.
+Each lineage produces `annotated.h5ad` (the survivors' obs and UMAP only, no matrices, since 2026-12-05: the merge reads its obs, the matrices stay in the lineage's `integrated.h5ad`), `annotation_removed.csv`, `annotation_reassigned.csv`, and `cell_exclusions.csv.gz`. Each exclusion records the original cell identity, the two cluster IDs, reasons, and evidence. Reassignment is not an exclusion.
 ## Commands
 
 The stage starts automatically inside a dataset workflow. For standalone use, run:

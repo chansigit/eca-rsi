@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Less disk for intermediates** (owner 2026-12-05: "1 和 2 现在就做"; docs/history/PERF_20261204.md, Disk): OSP's
+  clustered.h5ad no longer holds decontX_counts (nothing read it; the contamination table and heatmap use it in
+  memory, obs decontX_contamination stays; Lymph_Node 4.9 GB). A zoom-in lineage's annotated.h5ad holds only the
+  survivors' obs and UMAP: the merge reads its obs (h5py, not a backed read that loaded every layer, 10.6 GB of counts
+  on Lymph_Node), the matrices stay in the lineage's integrated.h5ad and the merge takes them from the cross-sample
+  input as before (Lymph_Node 21.3 GB). Lineage files of earlier versions, with matrices, still merge.
 - **Quality proposals list only what is not a plain keep** (owner 2026-12-05, decision 0034): the cross-sample and
   zoom-in quality agents list drops, flags, removals, reassignments and, to have them reviewed, keeps of low
   confidence; an empty list keeps everything, and a zoom-in 2.0 cluster may name only part of its type
@@ -81,10 +87,11 @@
   scanpy's connectivities, the graph Leiden clusters, with min_dist 0.5, seed 0 and a thread per CPU of the task. It
   replaces brisc's single-threaded layout, the small-input fallback's scanpy UMAP and the GPU path's RAPIDS UMAP;
   OSP's three-cell workaround is gone. Science lock: the image wheel `0.1.0+gad41cef` of release v0.1.0.
-- **eca-harmony 0.2.2** (owner 2026-12-04/05): the owner's release wheels v0.2.1 and then v0.2.2 (built in
+- **eca-harmony 0.2.4** (owner 2026-12-04/05): the owner's release wheels v0.2.1, v0.2.2 and then v0.2.4 (built in
   manylinux_2_28, CUDA 12.8) instead of our own build. 0.2.2 fixes what an independent review found (parameter
   checks, half-precision overflow of large PCs, the caller's CUDA stream, NaN objective, the import keeps the CPU
-  mask); for valid input its CPU result equals 0.2.1's bit for bit. AVX-512 and AVX2 kernels chosen at run time, e-means initial centroids, less memory,
+  mask); for valid input its CPU result equals 0.2.1's bit for bit. 0.2.4 names the failing CUDA call in a GPU error and
+  fixes OMP_DYNAMIC sums; its CPU output equals 0.2.2's bit for bit on the gate and two kidney inputs (decision 0028). AVX-512 and AVX2 kernels chosen at run time, e-means initial centroids, less memory,
   NaN input refused again; about twice as fast as 0.1.0 on 4 threads (439,891 cells: 0.71-1.07 s instead of 1.57 s)
   and the result changes as a seed does; passes on a V100 and on an AMD CPU without AVX-512
   (docs/history/PERF_20261204.md). Harmony keeps getting one thread per CPU of its task, never 1 (a test now checks
