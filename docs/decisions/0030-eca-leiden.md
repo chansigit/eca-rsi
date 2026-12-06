@@ -49,3 +49,6 @@ runs are not redone.
 
 **Build.** Release v0.1.0 (commit 7d7b48c) carries general wheels (also on PyPI) and one image wheel,
 `0.1.0+g7d7b48c`, built for the compute image's glibc; the science lock pins it by its sha256 (INSTALL.md B.6).
+Since 2026-12-06 the lock pins v0.2.0's image wheel, `0.2.0+gf6c2e1e` (commit f6c2e1e): the fast mode's code is
+unchanged (single-thread labels 0.1.0's bit for bit on 18 cases); the deterministic mode, not used, changed its labels
+to match a GPU mode (`eca_leiden.gpu`, not used).

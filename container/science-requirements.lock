@@ -11,9 +11,9 @@
 # release v0.1.1 (commit 4a8038d, built for this image's glibc; the CPU results bit for bit as 0.1.0's):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.1
 # eca-leiden is the owner's own Leiden (github.com/chansigit/eca-leiden; decision 0030) and eca-deg the owner's own
-# Wilcoxon DEG (github.com/chansigit/eca-deg; decision 0031), the image wheels of their releases v0.1.0 and v0.1.1
-# (commits 7d7b48c and 86bd84a, built for this image's glibc):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0
+# Wilcoxon DEG (github.com/chansigit/eca-deg; decision 0031), the image wheels of their releases v0.2.0 and v0.1.1
+# (commits f6c2e1e and 86bd84a, built for this image's glibc):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.0
 # and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1
 # eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), 0.0.x a pure-Python stand-in on brisc, the
 # wheel of its release v0.0.2 (commit 849d5a0):
@@ -47,7 +47,7 @@ docrep==0.3.2 --hash=sha256:ed8a17e201abd829ef8da78a0b6f4d51fb99a4cbd0554adbed33
 donfig==0.8.1.post1 --hash=sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4d1c6194644b8204f9d
 eca-deg==0.1.1+g86bd84a --hash=sha256:4ac1e328edf858dafbc716dbd6fe2adf983880a05eb3526c2e60becffa90615e
 eca-harmony==0.2.4 --hash=sha256:73b0b1c240a42c7ac6f487ad3f82bb132674e1053f3eb7c2c0be873e03768240
-eca-leiden==0.1.0+g7d7b48c --hash=sha256:695756a05d7004a2272415b34973740be2ff3e03eb8adf5fa9157349fba6f7ac
+eca-leiden==0.2.0+gf6c2e1e --hash=sha256:7464634551f714c7cd0f8cf9a6c20c6c19e46a61e2d3d17fa1c86374cad0ad22
 eca-neighbors==0.0.2 --hash=sha256:7ae5aaeb0f08795e7e2e1c6d1bd12562996625f65e4cfcd7b45719cc811dc36c
 eca-pca==0.0.2 --hash=sha256:fa649209cc57605a1fe58c335b3a36f663737ece2ca7665d9d0abded3fd3ccbb
 eca-umap==0.1.1+g4a8038d --hash=sha256:bab96d7e52e457551e4de00688788eb469a8d3426dc56b0ab253bb7d9b9910a6

@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-- **eca-neighbors 0.0.2 and eca-umap 0.1.1 in the science lock** (2026-12-06). eca-neighbors 0.0.2 is eca-doublet's
+- **eca-neighbors 0.0.2, eca-umap 0.1.1 and eca-leiden 0.2.0 in the science lock** (2026-12-06). eca-neighbors 0.0.2 is eca-doublet's
   search in C (owner: "要把它的做法搬到 eca-neighbors"): the same neighbours as 0.0.1, distances bit for bit, no
   numba compilation at the first call. 4 threads, CPU s, 0.0.1 / 0.0.2 on a quiet EPYC 8224P: Lymph_Node k 14 3.75 /
   3.11, k 29 4.94 / 3.76; five TS-clean organs (411,827 cells) k 14 23.2 / 17.7, k 29 28.0 / 20.4 (decision 0035).
   eca-umap 0.1.1 (the owner's release): the CPU layout bit for bit as 0.1.0's, invalid input refused, a GPU layout
-  that `cellgraph` does not use (decision 0029).
+  that `cellgraph` does not use (decision 0029). eca-leiden 0.2.0 (the owner's release): the fast mode `cellgraph`
+  uses is unchanged; a GPU mode and a changed deterministic mode, neither used (decision 0030).
 - **Doublet detection is Scrublet only** (owner 2026-12-05: "双细胞检测只用 Scrublet 同意", decision 0036): the cxds
   option and `cellgraph.doublets` are gone; `doublet_method` accepts only `scrublet`, a spec with `cxds` is rejected.
   In 0.4.23's PBMC68k test cxds removed 97.8 % of plasma cells and 62.5 % of NK cells. OSP outputs made with cxds
