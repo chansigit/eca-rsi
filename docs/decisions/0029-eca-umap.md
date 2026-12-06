@@ -22,7 +22,8 @@ nodes) is gone, eca-umap lays out any n ≥ 3.
 
 **Build.** The release v0.1.0 (commit ad41cef) carries general manylinux_2_28 wheels (also on PyPI) and one image
 wheel, `0.1.0+gad41cef`, built in python:3.12-trixie, the compute image's base; the science lock pins the image
-wheel by its sha256 (INSTALL.md B.6).
+wheel by its sha256 (INSTALL.md B.6). Since 2026-12-06 the lock pins v0.1.1's image wheel, `0.1.1+g4a8038d`: the CPU
+results are 0.1.0's bit for bit; it adds a GPU layout (`device="cuda"`, not used) and refuses invalid input.
 
 **Consequences.** The layout changes as a seed does, a little more compact than brisc's. What reads it: zoom-in's
 islands (`lineage_islands.csv`), standissect's fragments (MSP's `fragments_*.csv`; the small ones are tested for

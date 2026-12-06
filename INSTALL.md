@@ -30,11 +30,11 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.4.29 |
 | brisc / polars (compute image; `cellgraph`, decision 0027) | 0.2.7.dev6+gf7b9812 (built from main, see the science lock) / 2.2.0 |
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.4 (the owner's release wheel, see the science lock) |
-| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.0+gad41cef (the owner's image wheel, see the science lock) |
+| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.1+g4a8038d (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.1.0+g7d7b48c (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.1+g86bd84a (the owner's image wheel, see the science lock) |
 | eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.0.2 (pure Python, the stand-in on brisc) |
-| eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.1 (pure Python, numba) |
+| eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.2 (C, AVX2; our cp312 wheel, see the science lock) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
 | temporalio | 1.32.0 |
@@ -345,11 +345,11 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
   --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812 \
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4 \
-  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.0 \
+  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.1 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.1.0 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.1 \
   --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.2 \
-  --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.1
+  --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.2
 ```
 
 (3.6 GB of wheels; docrep comes as an sdist; the `--find-links` are for brisc, eca-harmony, eca-umap, eca-leiden, eca-deg, eca-pca and eca-neighbors, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
@@ -377,9 +377,10 @@ its GPU part with CUDA 12.8 (static cudart, sm_60 to sm_90 and PTX), and the sci
 and earlier miss NaN input (`-Ofast`); `cellgraph` checks the input first.
 
 eca-umap ([chansigit/eca-umap](https://github.com/chansigit/eca-umap), the owner's own UMAP layout, decision 0029):
-release [`v0.1.0`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.0) (commit ad41cef) carries general
-manylinux_2_28 wheels and one image wheel, `0.1.0+gad41cef`, built for the compute image's glibc; the science lock pins
-the image wheel.
+release [`v0.1.1`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.1) (commit 4a8038d) carries general
+manylinux_2_28 wheels and one image wheel, `0.1.1+g4a8038d` (manylinux_2_39, with its GPU code and the CUDA runtime
+inside; the layout runs on the CPU), built for the compute image's glibc; the science lock pins the image wheel. Its
+CPU results are 0.1.0's bit for bit.
 
 eca-leiden ([chansigit/eca-leiden](https://github.com/chansigit/eca-leiden), the owner's own Leiden, decision 0030) and
 eca-deg ([chansigit/eca-deg](https://github.com/chansigit/eca-deg), the owner's own Wilcoxon DEG, decision 0031): their
@@ -393,8 +394,9 @@ on brisc; release `v0.0.2` (commit 849d5a0) carries its wheel `eca_pca-0.0.2-py3
 pins (sha256 = the asset digest).
 
 eca-neighbors ([chansigit/eca-neighbors](https://github.com/chansigit/eca-neighbors), our own exact neighbour search,
-decision 0035): pure Python on numba; release `v0.0.1` (commit 4958bb0) carries its wheel
-`eca_neighbors-0.0.1-py3-none-any.whl`, which the science lock pins (sha256 = the asset digest).
+decision 0035): C with AVX2 and OpenMP (x86-64-v3); release `v0.0.2` (commit f15ad3d) carries its wheel
+`eca_neighbors-0.0.2-cp312-cp312-manylinux_2_38_x86_64.whl`, built in python:3.12-trixie by its `build-wheel.sh`,
+which the science lock pins (sha256 = the asset digest).
 
 ## C. Run-time configuration
 
