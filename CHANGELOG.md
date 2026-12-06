@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **One eca-deg call per DEG stage** (2026-12-06, decision 0031): cross-sample's and zoom-in's DEG passes both
+  resolutions' global and local comparisons to eca-deg at once (`cellgraph.wilcoxon_sets`; `compute_deg` takes a list
+  of plan items) instead of four calls on the same matrix; TS-clean Fat 1.24-1.34 -> 0.50-0.60 s with 4 threads, every
+  table identical.
 - **eca-doublet 0.1.0 runs Scrublet** (2026-12-06, decision 0036): `cellgraph.scrublet` is our own eca-doublet, scanpy's
   Scrublet with eca-pca's PCA and exact neighbours (eca-neighbors' `knn_counts`) instead of brisc's approximate search;
   3.0-8.4x faster with 4 threads, the same result for any number of threads. Thresholds on four libraries equal or

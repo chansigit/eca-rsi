@@ -18,7 +18,7 @@ sorted, multithreaded, the same result for any number of threads.
   cell or a list of groups; `keep` leaves cells out without copying the matrix.
 - It replaces every DEG: OSP's cluster markers and subcluster tool, msp's subcluster tool, the live DEG of the agent
   tools (`deg_frame`), the parent-core DEG of the fragment heatmap, the global and local tables of cross-sample and
-  zoom-in (`compute_deg`: a resolution's tables in two passes), zoom-in's stress test and lineage markers.
+  zoom-in (`compute_deg`: every resolution's tables in one call, below), zoom-in's stress test and lineage markers.
 - A stage's comparisons are one pool request (`control.common.deg_batches`), on the stage's `deg_budget` CPUs; the
   1-CPU cap on DEG requests is gone. `max_in_flight_deg` stays a valid spec key and holds nothing back.
 - `msp.deg_logging` (the numba rank sums and scanpy's warning summary) is deleted, and so is the GPU path's
@@ -59,3 +59,14 @@ Skylake-SP 4 threads 2.49-2.65 -> 2.36-2.46 s, Sapphire Rapids 64 threads 0.19 -
 2.1 ms per call. On Rome, Milan and Skylake-SP its copy buffer is larger: at most +43 MB at 50,000 rows, +102 MB at
 100,000, +358 MB near 350,000 (0 below 22,000). The DEG requests' reservation is unchanged (`from_deg_buffers`: 2 GiB plus
 four copies of the input, at most the measured ceiling); a request over it is retried at twice the memory. Its buffers ask for huge pages (madvise).
+
+**One call per DEG stage** (2026-12-06, suggested by eca-deg's session, owner: how ECA-RSI calls eca-deg is ours to
+build and check). A DEG stage called eca-deg four times on the same matrix: r1.0 and r2.0, each its global and its
+local comparisons. Reading, binning and transposing the matrix is most of a call; counting is a small part. eca-deg
+takes several groupings at once (codes as a cells x K array, one list of comparisons per column, since 0.1.1), so
+`cellgraph.wilcoxon_sets` passes all of them in one call and `compute_deg` takes the stage's resolutions together
+(`stages/common.py` `_deg_frames`); a table's `comparison` column tells a cluster's global and local tables apart.
+TS-clean Fat (79,933 cells x 42,128 genes, 28 and 45 clusters, top 50 tables, EPYC 8224P dev node, 4 threads, two
+alternated runs of three): four calls 1.24-1.34 s, one call 0.50-0.60 s; all 75 tables identical
+(`pd.testing.assert_frame_equal`). The other DEG sites call eca-deg once per tool call or stage already (osp's and
+msp's subcluster tools and `deg_frame` serve one agent request each). Run dir `runs/deg-onecall-20261206`.

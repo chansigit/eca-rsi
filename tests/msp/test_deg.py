@@ -51,7 +51,7 @@ def test_global_and_local_tables_are_scanpys_and_the_input_is_not_changed():
     ad = data()
     before = ad.X.copy()
     item = {"key": "k", "cats": ["a", "b", "c"], "valid": ["a", "b", "c"], "top3": {"a": ["b"], "b": ["a", "c"], "c": []}}
-    frames = compute_deg(ad, item)
+    frames = compute_deg(ad, [item])[0]
     same(frames[None], scanpy_table(ad, groups=["a", "b", "c"]))
     same(frames["a"].drop(columns="neighbors"), scanpy_table(ad[ad.obs["k"].isin(["a", "b"])], groups=["a"], reference="rest"))
     same(frames["b"].drop(columns="neighbors"), scanpy_table(ad, groups=["b"], reference="rest"))
@@ -64,9 +64,27 @@ def test_global_and_local_tables_are_scanpys_and_the_input_is_not_changed():
 def test_top_n_is_the_head_of_each_table_and_small_clusters_get_no_local_view():
     ad = data()
     item = {"key": "k", "cats": ["a", "b", "c"], "valid": ["a", "b"], "top3": {"a": ["b"], "b": ["a"], "c": ["a"]}}
-    full, top = compute_deg(ad, item), compute_deg(ad, item, top_n=5)
+    full, top = compute_deg(ad, [item])[0], compute_deg(ad, [item], top_n=5)[0]
     assert set(full[None]["group"]) == {"a", "b"}
     pd.testing.assert_frame_equal(top[None], full[None].groupby("group", sort=False).head(5).reset_index(drop=True))
     pd.testing.assert_frame_equal(top["a"], full["a"].head(5))
     small = ad[:205].copy()  # c keeps 5 cells
-    assert compute_deg(small, item)["c"] is None, "under MIN_DE_GROUP_SIZE cells"
+    assert compute_deg(small, [item])[0]["c"] is None, "under MIN_DE_GROUP_SIZE cells"
+
+
+def test_resolutions_in_one_call_are_each_alone():
+    """compute_deg takes a stage's resolutions together (one eca-deg call): each item's tables are the ones it gets
+    alone, a cluster's global and local tables apart though both are its group."""
+    ad = data()
+    ad.obs["k2"] = pd.Categorical(np.repeat(["x", "y", "z", "w"], 75))
+    one = {"key": "k", "cats": ["a", "b", "c"], "valid": ["a", "b", "c"], "top3": {"a": ["b"], "b": ["a", "c"], "c": []}}
+    two = {"key": "k2", "cats": ["x", "y", "z", "w"], "valid": ["x", "y", "w"], "top3": {"x": ["y"], "y": [], "z": ["w"], "w": ["z", "x"]}}
+    both = compute_deg(ad, [one, two], top_n=7)
+    for item, frames in zip([one, two], both, strict=True):
+        alone = compute_deg(ad, [item], top_n=7)[0]
+        assert frames.keys() == alone.keys()
+        for c, frame in alone.items():
+            assert (frame is None) == (frames[c] is None), c
+            if frame is not None:
+                pd.testing.assert_frame_equal(frames[c], frame)
+    assert set(both[0]["a"]["group"]) == {"a"} and len(both[0]["a"]) == 7 and len(both[0][None]) == 21

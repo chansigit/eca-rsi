@@ -118,14 +118,18 @@ def _deg_buffers(prepared_ref):
     return bundle,read(artifact(bundle,'deg_plan.json'))['plan'],load_deg_input(directory)
 
 
-def _deg_one(prepared_ref,bundle,plan,loaded,index,destination,frames):
-    """One comparison's result document. `frames` holds every comparison of a resolution once one of them was
-    asked for: eca-deg computes them together (decision 0031)."""
+def _deg_frames(bundle,plan,loaded,indices):
+    """The tables of every plan item (resolution) the comparisons `indices` belong to, all in one eca-deg call
+    (decision 0031): eca-deg reads the matrix once for all of them."""
     from msp.api import compute_deg
+    wanted=sorted({bundle['tasks'][i]['plan_index'] for i in indices})
+    # Stress uses only top 10; annotation keeps the documented top 50 per view.
+    return dict(zip(wanted,compute_deg(loaded,[plan[p] for p in wanted],top_n=50),strict=True))
+
+
+def _deg_one(prepared_ref,bundle,index,destination,frames):
+    """One comparison's result document, from _deg_frames' tables."""
     task=bundle['tasks'][index]
-    if task['plan_index'] not in frames:
-        # Stress uses only top 10; annotation keeps the documented top 50 per view.
-        frames[task['plan_index']]=compute_deg(loaded,plan[task['plan_index']],top_n=50)
     frame=frames[task['plan_index']][task['cluster']]
     if frame is None:
         raise ValueError('A planned DEG comparison has no eligible reference')
@@ -135,7 +139,7 @@ def _deg_one(prepared_ref,bundle,plan,loaded,index,destination,frames):
 
 def deg(prepared_ref, index, destination):
     bundle,plan,loaded=_deg_buffers(prepared_ref)
-    _deg_one(prepared_ref,bundle,plan,loaded,index,destination,{})
+    _deg_one(prepared_ref,bundle,index,destination,_deg_frames(bundle,plan,loaded,[index]))
 
 
 def deg_batch(prepared_ref, indices, destination):
@@ -146,11 +150,12 @@ def deg_batch(prepared_ref, indices, destination):
     if len(set(indices)) != len(indices):
         raise ValueError('A DEG batch lists each comparison once')
     bundle, plan, loaded = _deg_buffers(prepared_ref)
-    results, frames = [], {}
+    frames = _deg_frames(bundle, plan, loaded, indices)
+    results = []
     for index in indices:
         folder = destination / ('deg-' + str(index))
         folder.mkdir()
-        results.append(_deg_one(prepared_ref,bundle,plan,loaded,index,folder,frames))
+        results.append(_deg_one(prepared_ref,bundle,index,folder,frames))
     immutable(destination/'results.json',dict(prepared=prepared_ref,indices=indices,results=results))
 
 

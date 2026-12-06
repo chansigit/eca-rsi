@@ -142,24 +142,30 @@ def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     return ad_excl, {"paga": paga, "skipped": skipped, "plan": plan}
 
 
-def compute_deg(ad_excl, item, top_n=None):
-    """Every comparison of one resolution, on eca-deg (cellgraph.wilcoxon, decision 0031): {None: the global table
-    (each valid cluster against the rest), cluster: its local table (against its PAGA neighbours, pooled), or None
-    for a cluster without neighbours or under MIN_DE_GROUP_SIZE cells}; each cluster's top_n genes, or all. Every
-    gene is tested and pvals_adj is corrected over all of them; the input is not changed.
-    ponytail: two passes over the matrix (global, local); eca-deg takes both lists in one call, worth it only if a
-    pass ever shows in a profile (0.2-0.4 s at 67,588 cells)."""
-    labels, columns = ad_excl.obs[item["key"]], {"pct_nz_group": "pct1", "pct_nz_reference": "pct2"}
-    out = {c: None for c in item["cats"]}
-    out[None] = cellgraph.wilcoxon(ad_excl.X, labels, [(c, None) for c in item["valid"]], names=ad_excl.var_names,
-                                   top_n=top_n).rename(columns=columns)
-    sizes = labels.value_counts()
-    local = [(c, item["top3"].get(c, [])) for c in item["cats"]]
-    local = [(c, neighbors) for c, neighbors in local if neighbors and sizes.get(c, 0) >= MIN_DE_GROUP_SIZE]
-    if local:
-        table = cellgraph.wilcoxon(ad_excl.X, labels, local, names=ad_excl.var_names, top_n=top_n).rename(columns=columns)
-        for (c, neighbors), (_, frame) in zip(local, table.groupby("group", sort=False), strict=True):
-            out[c] = frame.reset_index(drop=True).assign(neighbors="|".join(neighbors))
+def compute_deg(ad_excl, items, top_n=None):
+    """Every comparison of the plan items (resolutions) given, on eca-deg in one call (cellgraph.wilcoxon_sets,
+    decision 0031): per item {None: the global table (each valid cluster against the rest), cluster: its local table
+    (against its PAGA neighbours, pooled), or None for a cluster without neighbours or under MIN_DE_GROUP_SIZE cells};
+    each cluster's top_n genes, or all. Every gene is tested and pvals_adj is corrected over all of them; the input is
+    not changed."""
+    columns, sets, locals_ = {"pct_nz_group": "pct1", "pct_nz_reference": "pct2"}, [], []
+    for item in items:
+        labels = ad_excl.obs[item["key"]]
+        sizes = labels.value_counts()
+        local = [(c, item["top3"].get(c, [])) for c in item["cats"]]
+        local = [(c, neighbors) for c, neighbors in local if neighbors and sizes.get(c, 0) >= MIN_DE_GROUP_SIZE]
+        sets.append((labels, [(c, None) for c in item["valid"]] + local))
+        locals_.append(local)
+    tables = cellgraph.wilcoxon_sets(ad_excl.X, sets, names=ad_excl.var_names, top_n=top_n) if sets else []
+    out = []
+    for item, local, table in zip(items, locals_, tables, strict=True):
+        table, n = table.rename(columns=columns), len(item["valid"])
+        frames = {c: None for c in item["cats"]}
+        frames[None] = table[table["comparison"] < n].drop(columns="comparison").reset_index(drop=True)
+        parts = dict(list(table[table["comparison"] >= n].groupby("comparison", sort=False)))
+        for i, (c, neighbors) in enumerate(local):
+            frames[c] = parts[n + i].drop(columns="comparison").reset_index(drop=True).assign(neighbors="|".join(neighbors))
+        out.append(frames)
     return out
 
 
@@ -167,8 +173,7 @@ def _compute_de(X, var_names, labels, log1p, rep, keys, gpu=False):
     """Legacy combined endpoint: the plan and every comparison in one call."""
     ad_excl, out = prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=gpu)
     out["results"] = []
-    for item in out["plan"]:
-        frames = compute_deg(ad_excl, item)
+    for item, frames in zip(out["plan"], compute_deg(ad_excl, out["plan"]), strict=True):
         out["results"].append((item["key"], "global", None, frames[None]))
         out["results"] += [(item["key"], "local", c, frames[c]) for c in item["cats"]]
     return out
@@ -190,8 +195,8 @@ def _cluster_annotations(ad, remove_mask, leiden_keys, resolutions, outdir, top_
     whole (key, cluster) is recommend_removal, written to stress_clusters.csv. Same rule as everywhere else in msp:
     propose, never remove cells directly.
 
-    The Wilcoxon tests run on eca-deg (compute_deg): every comparison of a
-    resolution in two passes over the matrix, on the CPUs of the task, also
+    The Wilcoxon tests run on eca-deg (compute_deg): every comparison of both
+    resolutions in one pass over the matrix, on the CPUs of the task, also
     on a GPU worker."""
     keep_mask = ~remove_mask
     n_excluded = int((~keep_mask).sum())

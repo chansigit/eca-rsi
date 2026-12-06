@@ -27,8 +27,7 @@ def test_deferred_integration_and_readonly_database(tmp_path):
     assert not (data.X.data if sparse.issparse(data.X) else data.X).flags.writeable
     plan = json.loads((split/'deg_plan.json').read_text())
     results=[]
-    for item in plan['plan']:
-        frames = compute_deg(data,item)
+    for item,frames in zip(plan['plan'],compute_deg(data,plan['plan']),strict=True):
         for cluster in [None,*item['cats']]:
             results.append((item['key'],'global' if cluster is None else 'local',cluster,frames[cluster]))
     write_deg_results({**plan,'results':results},plan['keys'],str(split))
@@ -79,6 +78,6 @@ def test_sparse_global_does_not_modify_mapped_input(tmp_path):
     before={p.name:p.read_bytes() for p in (tmp_path/'mapped').glob('*.npy')}
     mapped=load_deg_input(tmp_path/'mapped')
     assert not mapped.X.data.flags.writeable
-    frames=compute_deg(mapped,dict(key='group',valid=['a','b'],cats=['a','b'],top3={'a':['b']}))
+    frames=compute_deg(mapped,[dict(key='group',valid=['a','b'],cats=['a','b'],top3={'a':['b']})])[0]
     assert set(frames[None]['group'])=={'a','b'} and set(frames['a']['group'])=={'a'} and frames['b'] is None
     assert {p.name:p.read_bytes() for p in (tmp_path/'mapped').glob('*.npy')}==before
