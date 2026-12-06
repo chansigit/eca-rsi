@@ -391,7 +391,7 @@ def scrublet(counts, n_prin_comps=30, seed=0) -> dict:
     score_obs, score_sim = score[:n_obs], score[n_obs:]
     record = {"doublet_scores_sim": score_sim,
               "parameters": {"expected_doublet_rate": expected_rate, "sim_doublet_ratio": 2.0, "n_neighbors": k,
-                             "random_state": seed, "pca": "brisc", "neighbours": "brisc"}}
+                             "random_state": seed, "pca": "eca-pca", "neighbours": "brisc"}}
     doublet_score = np.full(n_cells, np.nan)
     doublet_score[kept] = score_obs
     predicted = np.zeros(n_cells, dtype=bool)
