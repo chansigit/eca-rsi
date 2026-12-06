@@ -12,7 +12,7 @@ graph, Harmony and the layout are the same for any number of threads; the Leiden
 pca() clips each scaled gene at 10, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
 unclipped, a gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on
 one T-cell lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (what sc.pp.neighbors gives, from
-eca_umap.fuzzy_graph) on the exact neighbours eca-neighbors finds (brisc's approximate search until 0.4.30): brisc's
+eca_umap.fuzzy_graph) on the exact neighbours eca-neighbors finds (brisc's approximate search until 0.5.0): brisc's
 shared-nearest-neighbour graph cut the same cells into 16 clusters and twice the standissect fragments. store() writes it in scanpy's layout, so PAGA, a Leiden restricted to
 one cluster, msp's overcluster and zmip's lineage plan read it unchanged. scrublet() is eca-doublet's Scrublet: scanpy's,
 with eca-pca's PCA and exact neighbours counted by eca-neighbors."""

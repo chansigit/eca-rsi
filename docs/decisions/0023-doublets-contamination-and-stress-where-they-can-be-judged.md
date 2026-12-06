@@ -25,7 +25,7 @@ since its Scrublet threshold was untrusted in every library.
   of the cells below it in its r1.0 cluster and library; in an over-clustering cluster (median size about 200,
   fixed seed) of 20 or more cells half above the threshold with no gene of its own; a decontX candidate with a
   doublet score above its cluster's 95th percentile and raised RNA.
-  Since 0027 the method is switchable (Scrublet by default again since 0.4.24, cxds on request; Scrublet only since 0.4.30, 0036); OSP records the method in `uns['doublets']`
+  Since 0027 the method is switchable (Scrublet by default again since 0.4.24, cxds on request; Scrublet only since 0.5.0, 0036); OSP records the method in `uns['doublets']`
   (with cxds's threshold; Scrublet's is judged by `library_threshold`), and these checks compare each score with its
   library's threshold.
 - *decontX decides contamination only*, after the type agent, in cross-sample finalize: a candidate is removed

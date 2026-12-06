@@ -72,7 +72,7 @@ twice the fragments on brisc's, also at lower resolutions).
   11-85 s, with about as many clusters and fragments. Clusters at resolution 1.0 agree with 0.4.22's at ARI
   0.64-0.90, 0.4.22's with themselves at another seed 0.61-0.92; on pbmc68k (0.69, against 0.81-0.92) the difference
   lies inside the T cells, 80 % of the cells (outside them 0.999).
-- Doublet detection is Scrublet by default again, cxds on request (since 0.4.30 Scrublet only,
+- Doublet detection is Scrublet by default again, cxds on request (since 0.5.0 Scrublet only,
   [0036](0036-doublets-scrublet-only.md)). `cellgraph.scrublet` is scanpy's Scrublet with
   its two slow steps on brisc: the PCA (fitted to the observed cells, the simulated doublets projected onto its
   axes, recovered from the PCs) and the neighbour search (approximate, Scrublet's own default; a point's score
@@ -91,9 +91,9 @@ twice the fragments on brisc's, also at lower resolutions).
   change, modularity does not. msp's overcluster search brackets by factors of 4, interpolates, and stops once the
   median cluster size is within 15 % of 200: 1-5 Leiden runs instead of 7-10. Numbers in
   [PERF_20261204](../history/PERF_20261204.md).
-- Since 0.4.30 eca-umap's `fuzzy_graph` builds scanpy's graph ([0029](0029-eca-umap.md)) on eca-neighbors' exact
+- Since 0.5.0 eca-umap's `fuzzy_graph` builds scanpy's graph ([0029](0029-eca-umap.md)) on eca-neighbors' exact
   neighbours ([0035](0035-eca-neighbors.md)) and
   eca-leiden clusters it ([0030](0030-eca-leiden.md)); the Wilcoxon DEG is eca-deg ([0031](0031-eca-deg.md)).
-- Since 0.4.30 nothing runs on brisc: the PCA is eca-pca ([0033](0033-eca-pca.md)), Scrublet eca-doublet
+- Since 0.5.0 nothing runs on brisc: the PCA is eca-pca ([0033](0033-eca-pca.md)), Scrublet eca-doublet
   ([0036](0036-doublets-scrublet-only.md)). brisc, polars and polars-runtime-32 left the science lock (owner
   2026-12-06: "好，去掉"); `build-images-update.sh DROP=` takes them out of the images. ECA-PP's probe keeps our build.
