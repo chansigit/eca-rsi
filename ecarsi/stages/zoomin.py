@@ -91,17 +91,24 @@ def markers(prepared, decision, destination):
 
 
 def subset(prepared, decision, index, destination):
+    import anndata as an
+    import h5py
+    from anndata.io import read_elem
     from zmip.api import subset_for
+    from .h5ad import rows
 
     plan = accepted_plan(prepared, decision)
     line = plan['lineages'][index]
     if not line['zoom']:
         raise ValueError('The plan did not authorize this lineage computation')
     source = verified(prepared)
-    # backed: one lineage's rows of X, not the whole matrix once per lineage (subset_for loads the selection).
-    # ponytail: layers and obsp still load whole in backed mode; anndata's read_lazy would avoid that but needs xarray
-    data = data_from(verified(source['input']), 'annotated.h5ad', backed='r')
-    sub = subset_for(data, line['coarse_labels'], 'msp_ann_coarse', 'msp_ann_fine')
+    # obs, var and the lineage's rows of X, nothing else (owner 2026-12-05): compute gathers the counts from the
+    # cross-sample file, and its integration drops embeddings, graphs and uns. A backed read loaded every layer whole.
+    path = artifact(verified(source['input']), 'annotated.h5ad')
+    with h5py.File(path, 'r') as f:
+        obs, var = read_elem(f['obs']), read_elem(f['var'])
+    sub = subset_for(an.AnnData(obs=obs, var=var), line['coarse_labels'], 'msp_ann_coarse', 'msp_ann_fine')
+    sub.X = rows(path, 'X', sub.obs_names)
     if len(sub) != line['n_cells']:
         raise ValueError('Lineage membership changed')
     sub.write_h5ad(destination / 'subset.h5ad')
@@ -122,6 +129,13 @@ def compute(subset_ref, marker_ref, destination):
     os.environ['MSP_COMPUTE_GPU'] = '1' if backend == 'rapids' else '0'
     line = source['lineage']
     data = data_from(source, 'subset.h5ad')
+    if 'counts' not in data.layers:  # subsets since 2026-12-05: the counts stay in the cross-sample file
+        from .h5ad import rows
+
+        # its path, not artifact(): the subset step checked this file's digest, and hashing it again would read the
+        # whole cross-sample file once more per lineage; rows() fails on a cell the file lacks
+        cross = verified(verified(source['prepared'])['input'])['files']['annotated.h5ad']['path']
+        data.layers['counts'] = rows(cross, 'layers/counts', data.obs_names)
     foreign = compute_lineage(
         data,
         line['name'],

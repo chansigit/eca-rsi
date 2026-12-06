@@ -7,8 +7,8 @@ The zoom-in workflow reuses ZMIP's lineage planning, marker scoring, and merge c
 2. Lineage plan: an agent session chooses the lineages to zoom into. The default minimum is 800 cells. The host checks island connectivity. It rejects plans that merge separate islands into one lineage. Plans that split one island need `confirm_shared_islands: true`.
 3. `markers`: create one shared marker table for all lineages.
 4. For each lineage, allow at most `max_in_flight_lineages` lineages to compute at once:
-   1. `subset`;
-   2. `compute`: reset from counts. Then run normalization, HVG, PCA, Harmony, neighbors, Leiden at 1.0 and 2.0, UMAP and QC.
+   1. `subset`: the lineage's obs, var and rows of X from the cross-sample `annotated.h5ad`, read with h5py (since 2026-12-05 no counts, embeddings, graphs or uns: compute resets them, and a backed read loaded every layer whole);
+   2. `compute`: gather the lineage's counts from the cross-sample file, reset from counts. Then run normalization, HVG, PCA, Harmony, neighbors, Leiden at 1.0 and 2.0, UMAP and QC.
    3. DEG: run eight comparisons per request (`deg-batch`), fewer for a lineage above 50,000 cells. Apply the `max_in_flight_deg` limit, raised by the same factor.
    4. `assemble`;
    5. lineage annotation: one agent session submits types (`submit_types`, Leiden 1.0). It then submits quality (`submit_quality`, Leiden 2.0): only removals, reassignments and keeps of low confidence; the code keeps every 2.0 cluster and type intersection left out (decision 0034). Release numerical admission before the session starts. Another lineage can then compute while this one waits.
@@ -22,7 +22,7 @@ Fine identity uses Leiden 1.0. Quality uses Leiden 2.0. The host records exact c
 The workflow skips a lineage if its session dies twice. The lineage keeps its cross-sample labels. The stage fails when skipped lineages hold more than 10 % of the round's cells. The workflow continues as new past 5,000 history events. It carries finished lineages forward.
 ## Outputs
 
-Each lineage produces `annotated.h5ad` (the survivors' obs and UMAP only, no matrices, since 2026-12-05: the merge reads its obs, the matrices stay in the lineage's `integrated.h5ad`), `annotation_removed.csv`, `annotation_reassigned.csv`, and `cell_exclusions.csv.gz`. Each exclusion records the original cell identity, the two cluster IDs, reasons, and evidence. Reassignment is not an exclusion.
+Each lineage produces `annotated.h5ad` (the survivors' obs and UMAP only, no matrices, since 2026-12-05: the merge reads its obs, the matrices stay in the lineage's `integrated.h5ad`). The lineage's `integrated.h5ad` holds X but not the counts (since 2026-12-05, written once by zmip): what reads it after compute (the agent's tools, refine, apply) counts detections, which X shows as well; the counts stay in the cross-sample file, `annotation_removed.csv`, `annotation_reassigned.csv`, and `cell_exclusions.csv.gz`. Each exclusion records the original cell identity, the two cluster IDs, reasons, and evidence. Reassignment is not an exclusion.
 ## Commands
 
 The stage starts automatically inside a dataset workflow. For standalone use, run:

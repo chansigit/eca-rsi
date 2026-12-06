@@ -96,6 +96,7 @@ def test_lineage_compute_persists_two_fresh_partitions_and_deferred_deg(tmp_path
                     n_top_genes=30,n_pcs=10,n_neighbors=10)
     saved=an.read_h5ad(tmp_path/'integrated.h5ad')
     assert saved.obs_names.equals(obs.index)
+    assert 'counts' not in saved.layers and 'counts' in data.layers  # the file goes without them (2026-12-05)
     assert all('inherited' not in set(saved.obs[k]) for k in (TYPE_KEY,QUALITY_KEY))
     plan=json.loads((tmp_path/'deg_plan.json').read_text())
     assert set(plan['keys'])=={TYPE_KEY,QUALITY_KEY} and plan['plan']

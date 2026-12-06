@@ -86,6 +86,12 @@ def test_zoom_handoffs_and_exact_global_conservation(tmp_path):
     import h5py
     with h5py.File(applied / 'annotated.h5ad', 'r') as h:  # obs and UMAP only (2026-12-05); the merge reads obs
         assert 'X' not in h and not len(h['layers']) and list(h['obsm']) == ['X_umap']
+    # 2026-12-05: the subset holds obs, var and X; compute gathers the counts from the cross-sample file and the
+    # lineage's integrated.h5ad goes without them
+    with h5py.File(tmp_path / 'subset' / 'subset.h5ad', 'r') as h:
+        assert 'X' in h and not len(h['layers']) and not len(h['obsm']) and not len(h['obsp'])
+    with h5py.File(tmp_path / 'compute' / 'integrated.h5ad', 'r') as h:
+        assert 'counts' not in h['layers'] and 'X_umap' in h['obsm']
     merged = folder('merge')
     merge(prepared, plan, [reference(applied / 'final.json')], merged)
     final = verified(reference(merged / 'final.json'))

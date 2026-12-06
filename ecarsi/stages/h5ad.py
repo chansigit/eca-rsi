@@ -1,4 +1,4 @@
-"""Read an h5ad's obs, var and raw counts without loading the matrix: `open_counts`, `read_obs`."""
+"""Read an h5ad's obs, var and raw counts without loading the matrix: `open_counts`, `read_obs`, `rows`."""
 from __future__ import annotations
 
 
@@ -61,3 +61,44 @@ def read_obs(h5ad):
 
     with h5py.File(h5ad, "r") as f:
         return read_elem(f["obs"])
+
+
+def rows(h5ad, key, names, chunk=1 << 24):
+    """The rows of cells `names` (obs names, in that order) of the matrix at `key` ('X', 'layers/counts'). A CSR
+    matrix is read in pieces of about `chunk` values, so neither the file's matrix nor its other layers come into
+    memory, as they do in a backed read; anything else is read whole and indexed."""
+    import h5py
+    import numpy as np
+    import pandas as pd
+    import scipy.sparse as sp
+    from anndata.io import read_elem
+
+    with h5py.File(h5ad, 'r') as f:
+        index = pd.Index(read_elem(f['obs'][f['obs'].attrs['_index']]))
+        positions = index.get_indexer(pd.Index(names))
+        if (positions < 0).any():
+            raise ValueError(f'{h5ad}: {int((positions < 0).sum())} cells not in the file')
+        node = f[key]
+        if node.attrs.get('encoding-type') != 'csr_matrix':
+            return read_elem(node)[positions]
+        indptr = node['indptr'][:].astype(np.int64)
+        order = np.argsort(positions, kind='stable')
+        wanted = positions[order]
+        lengths = indptr[wanted + 1] - indptr[wanted]
+        ptr = np.zeros(len(wanted) + 1, np.int64)
+        np.cumsum(lengths, out=ptr[1:])
+        data = np.empty(ptr[-1], node['data'].dtype)
+        indices = np.empty(ptr[-1], node['indices'].dtype)
+        ends = indptr[wanted + 1]
+        i = 0
+        while i < len(wanted):
+            lo = indptr[wanted[i]]
+            j = max(i + 1, int(np.searchsorted(ends, lo + chunk, side='right')))
+            hi = ends[j - 1]
+            piece_data, piece_indices = node['data'][lo:hi], node['indices'][lo:hi]
+            take = np.repeat(indptr[wanted[i:j]] - lo - (ptr[i:j] - ptr[i]), lengths[i:j]) + np.arange(ptr[j] - ptr[i])
+            data[ptr[i]:ptr[j]] = piece_data[take]
+            indices[ptr[i]:ptr[j]] = piece_indices[take]
+            i = j
+        out = sp.csr_matrix((data, indices, ptr), shape=(len(wanted), int(node.attrs['shape'][1])))
+        return out if (order == np.arange(len(order))).all() else out[np.argsort(order)]

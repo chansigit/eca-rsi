@@ -559,8 +559,8 @@ def _figures(ad, batch_col, leiden_keys, figdir):
     )
 
 
-def _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=True):
-    """integration_summary.csv and integrated.h5ad (tmp + rename), then the
+def _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=True, h5ad=True):
+    """integration_summary.csv and, with `h5ad`, integrated.h5ad (tmp + rename), then the
     step is complete. Returns the summary dict."""
     summary = {
         "n_cells": int(ad.n_obs),
@@ -571,12 +571,13 @@ def _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=True):
     }
     pd.Series(summary).to_csv(os.path.join(outdir, "integration_summary.csv"))
 
-    tmp = os.path.join(outdir, "integrated.tmp.h5ad")
-    ad.write_h5ad(tmp)  # never in place: tmp + rename
-    os.replace(tmp, os.path.join(outdir, "integrated.h5ad"))
+    if h5ad:
+        tmp = os.path.join(outdir, "integrated.tmp.h5ad")
+        ad.write_h5ad(tmp)  # never in place: tmp + rename
+        os.replace(tmp, os.path.join(outdir, "integrated.h5ad"))
+        log.info(f"== wrote {os.path.join(outdir, 'integrated.h5ad')}")
     if complete:
         complete_step(outdir, "integrate")
-    log.info(f"== wrote {os.path.join(outdir, 'integrated.h5ad')}")
     return summary
 
 
@@ -596,6 +597,7 @@ def integrate_adata(
     meta_extra=None,
     defer_deg=False,
     library_col=None,
+    write=True,
 ):
     """The integration core on an in-memory AnnData: X is reset from
     layers[counts_layer] unless it already is their log-normalisation (checked bit
@@ -612,7 +614,8 @@ def integrate_adata(
     with the iterations eca-harmony ran and whether it converged.
     meta_extra: extra keys merged into uns["msp"] (zmip records its lineage).
     library_col: the obs column naming each cell's OSP library (its doublet detection run); the doublet checks compare
-    RNA within a cluster and library (#70). None compares within the cluster only."""
+    RNA within a cluster and library (#70). None compares within the cluster only.
+    write: False leaves integrated.h5ad to the caller (zmip writes a lineage's own, without its counts)."""
     ensure()
     _validate_inputs(ad, batch_col, resolutions, n_top_genes, n_pcs, n_neighbors, counts_layer)
     harmony_kwargs = dict(harmony_kwargs or {})
@@ -669,5 +672,5 @@ def integrate_adata(
     log.info("== fractal marker heatmap")
     _fractal_marker_heatmap(ad, res, outdir, figdir)
 
-    summary = _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=not defer_deg)
+    summary = _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=not defer_deg, h5ad=write)
     return ad, summary

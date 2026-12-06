@@ -184,12 +184,17 @@ def compute_lineage(sub, name, labels, markers, outdir, *, batch_col, species,
     expected = sub.obs_names.copy()
     integrate_adata(sub, batch_col, str(outdir), species=species, resolutions=(1., 2.),
         n_top_genes=n_top_genes, n_pcs=n_pcs, n_neighbors=n_neighbors,
-        meta_extra={'zmip_lineage': name, 'zmip_coarse_labels': list(labels)}, defer_deg=True, library_col=library_col)
+        meta_extra={'zmip_lineage': name, 'zmip_coarse_labels': list(labels)}, defer_deg=True, library_col=library_col,
+        write=False)
     if not sub.obs_names.equals(expected):
         raise ValueError('Integration changed lineage membership without an exclusion ledger')
     columns = score_foreign(sub, markers, name, (TYPE_KEY, QUALITY_KEY), str(outdir), str(Path(outdir)/'figures'))
     write_stress(sub, outdir)
     partitions(sub.obs).to_csv(Path(outdir)/'type_quality_intersections.csv')
     sub.obs[[TYPE_KEY, QUALITY_KEY]].rename_axis('cell').to_csv(Path(outdir)/'cell_partitions.csv.gz')
+    # without the counts (owner 2026-12-05): the cross-sample file keeps them, and what reads this file after
+    # compute (the agent's tools, refine, apply) counts detections, which X shows as well
+    counts = sub.layers.pop('counts')
     sub.write_h5ad(Path(outdir)/'integrated.h5ad')
+    sub.layers['counts'] = counts
     return columns

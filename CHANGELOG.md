@@ -8,6 +8,13 @@
   survivors' obs and UMAP: the merge reads its obs (h5py, not a backed read that loaded every layer, 10.6 GB of counts
   on Lymph_Node), the matrices stay in the lineage's integrated.h5ad and the merge takes them from the cross-sample
   input as before (Lymph_Node 21.3 GB). Lineage files of earlier versions, with matrices, still merge.
+  Then the counts of the lineage files ("然后做3"): the zoom-in subset holds the lineage's obs, var and X only, read
+  with h5py (`ecarsi.stages.h5ad.rows`, the CSR arrays in pieces) instead of a backed read that loaded every layer
+  whole; compute gathers the lineage's counts from the cross-sample annotated.h5ad by cell ID, and the lineage's
+  integrated.h5ad is written once (msp's `integrate_adata(write=False)`, then zmip's) without them. Everything that
+  reads it after compute counts detections, which X shows as well. Lymph_Node round 1, before / now: subset of T
+  cells 13.2 / 4.8 s, B cells 6.8 / 4.8 s, myeloid 3.2 / 3.1 s, the counts gathered at compute 2.3-3.6 s; obs, var, X
+  and counts equal. Subsets of earlier versions, with counts, still compute.
 - **Quality proposals list only what is not a plain keep** (owner 2026-12-05, decision 0034): the cross-sample and
   zoom-in quality agents list drops, flags, removals, reassignments and, to have them reviewed, keeps of low
   confidence; an empty list keeps everything, and a zoom-in 2.0 cluster may name only part of its type
