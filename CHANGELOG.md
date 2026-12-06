@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **eca-deg 0.1.3** (2026-12-06, decision 0031): the same tables as 0.1.2 byte for byte, the full table a little faster;
+  its new scanpy-style entry `rank_genes_groups` is not used.
 - **One eca-deg call per DEG stage** (2026-12-06, decision 0031): cross-sample's and zoom-in's DEG passes both
   resolutions' global and local comparisons to eca-deg at once (`cellgraph.wilcoxon_sets`; `compute_deg` takes a list
   of plan items) instead of four calls on the same matrix; TS-clean Fat 1.24-1.34 -> 0.50-0.60 s with 4 threads, every

@@ -7,10 +7,10 @@
 # release v0.1.2 (commit 40daf5d, built for this image's glibc; the CPU results bit for bit as 0.1.0's):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.2
 # eca-leiden is the owner's own Leiden (github.com/chansigit/eca-leiden; decision 0030) and eca-deg the owner's own
-# Wilcoxon DEG (github.com/chansigit/eca-deg; decision 0031), the image wheels of their releases v0.2.0 and v0.1.2
-# (commits f6c2e1e and ad305eb, built for this image's glibc):
+# Wilcoxon DEG (github.com/chansigit/eca-deg; decision 0031), the image wheels of their releases v0.2.0 and v0.1.3
+# (commits f6c2e1e and c36be6b, built for this image's glibc):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.0
-# and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.2
+# and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.3
 # eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), its own block Lanczos in C++ since 0.1.0, the
 # wheel of its release v0.1.1 (main aaada94; cp311-abi3, manylinux_2_34, x86-64-v3):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.1
@@ -43,7 +43,7 @@ cycler==0.12.1 --hash=sha256:85cef7cff222d8644161529808465972e51340599459b8ac3cc
 dask==2025.9.1 --hash=sha256:2a8a7dc933caaea2f47745a65a6ec93d9e616e12aab53b4f03ee161d31939110
 docrep==0.3.2 --hash=sha256:ed8a17e201abd829ef8da78a0b6f4d51fb99a4cbd0554adbed3309297f964314
 donfig==0.8.1.post1 --hash=sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4d1c6194644b8204f9d
-eca-deg==0.1.2+gad305eb --hash=sha256:59df7bddec471e7ebc10f774645560c93a462f36d35caefa3eff7422423b2740
+eca-deg==0.1.3+gc36be6b --hash=sha256:8f7e075a5f425582abbf3a7cd3ad07be085b39730badba6ec956496c7122ed5a
 eca-doublet==0.1.0 --hash=sha256:9d80a8c6146ed17a294c00ababf7d6abbba946e78840ed192ff782c1bbf5464f
 eca-harmony==0.2.4 --hash=sha256:73b0b1c240a42c7ac6f487ad3f82bb132674e1053f3eb7c2c0be873e03768240
 eca-leiden==0.2.0+gf6c2e1e --hash=sha256:7464634551f714c7cd0f8cf9a6c20c6c19e46a61e2d3d17fa1c86374cad0ad22

@@ -60,6 +60,11 @@ Skylake-SP 4 threads 2.49-2.65 -> 2.36-2.46 s, Sapphire Rapids 64 threads 0.19 -
 100,000, +358 MB near 350,000 (0 below 22,000). The DEG requests' reservation is unchanged (`from_deg_buffers`: 2 GiB plus
 four copies of the input, at most the measured ceiling); a request over it is retried at twice the memory. Its buffers ask for huge pages (madvise).
 
+**0.1.3** (2026-12-06, release v0.1.3, commit c36be6b, image wheel `0.1.3+gc36be6b`; per its session): `wilcoxon()` and
+`table()` give 0.1.2's bytes; new is `eca_deg.rank_genes_groups`, an entry with scanpy's arguments that writes scanpy's
+`uns` record (ECA-RSI does not call it), and the result table's output pages are touched in parallel (K562's full table
+on 8 threads 0.36-0.38 -> 0.31-0.34 s, the top 50 unchanged).
+
 **One call per DEG stage** (2026-12-06, suggested by eca-deg's session, owner: how ECA-RSI calls eca-deg is ours to
 build and check). A DEG stage called eca-deg four times on the same matrix: r1.0 and r2.0, each its global and its
 local comparisons. Reading, binning and transposing the matrix is most of a call; counting is a small part. eca-deg

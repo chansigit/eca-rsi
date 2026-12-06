@@ -31,7 +31,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.4 (the owner's release wheel, see the science lock) |
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.2+g40daf5d (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.0+gf6c2e1e (the owner's image wheel, see the science lock) |
-| eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.2+gad305eb (the owner's image wheel, see the science lock) |
+| eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.3+gc36be6b (the owner's image wheel, see the science lock) |
 | eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.1.1 (its own block Lanczos in C++; its release wheel, see the science lock) |
 | eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.2 (C, AVX2; our cp312 wheel, see the science lock) |
 | eca-doublet (compute image; `cellgraph.scrublet`, OSP's Scrublet, decision 0036) | 0.1.0 (its release wheel, see the science lock) |
@@ -346,7 +346,7 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4 \
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.2 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.0 \
-  --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.2 \
+  --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.3 \
   --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.1 \
   --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.2 \
   --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.0
@@ -384,8 +384,8 @@ CPU results are 0.1.0's bit for bit.
 
 eca-leiden ([chansigit/eca-leiden](https://github.com/chansigit/eca-leiden), the owner's own Leiden, decision 0030) and
 eca-deg ([chansigit/eca-deg](https://github.com/chansigit/eca-deg), the owner's own Wilcoxon DEG, decision 0031): their
-releases `v0.2.0` and `v0.1.2` (commits f6c2e1e and ad305eb) carry general wheels and one image wheel each,
-`0.2.0+gf6c2e1e` and `0.1.2+gad305eb`, built for the compute image's glibc (manylinux_2_38 / 2_39; both carry a GPU
+releases `v0.2.0` and `v0.1.3` (commits f6c2e1e and c36be6b) carry general wheels and one image wheel each,
+`0.2.0+gf6c2e1e` and `0.1.3+gc36be6b`, built for the compute image's glibc (manylinux_2_38 / 2_39; both carry a GPU
 engine with the CUDA runtime inside, eca-leiden's loaded only by `eca_leiden.gpu`); the science lock pins the image wheels (their sha256 are the releases'
 asset digests).
 
