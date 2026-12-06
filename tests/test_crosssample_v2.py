@@ -213,13 +213,46 @@ def test_compute_comparisons_and_sql_handoff(tmp_path):
     real_types=immutable(tmp_path/'report-types.json',dict(accepted=True,evidence=evidence,proposal={'clusters':[
         dict(cluster_id=c,coarse_label='Fixture',fine_label='Fixture '+c,merge_target=None,action='keep',confidence='high',
              evidence={k:'fixture evidence' for k in ('distinctness','markers','merge')},rationale='fixture evidence') for c in clusters]}))
-    proposal=dict(clusters=[dict(cluster=c,verdict='real',action='keep',confidence='high',
-        tests={k:'fixture evidence' for k in ('markers','qc','composition','geometry','stability')},rationale='fixture evidence') for c in clusters],cell_actions=[])
+    # decision 0034: the quality agent lists only what it does not simply keep; the code keeps every other cluster
+    assert len(clusters) >= 2
+    state=immutable(tmp_path/'quality-state.json',dict(evidence=evidence,phase='quality',types=real_types,read=['figures/x.png'],
+        lookups=[{'key':BASE}],qc=True,type_read=clusters))
+
+    def submit(name, proposal, at):
+        save(args, {'proposal_json': json.dumps(proposal)})
+        out = tmp_path / name
+        out.mkdir()
+        tool('submit_decision', at, args, out)
+        return read(out / 'result.json')
+
+    def entry(cluster, **fields):
+        return {**dict(cluster=cluster,verdict='real',action='keep',confidence='high',rationale='fixture evidence',
+                       tests={k:'fixture evidence' for k in ('markers','qc','composition','geometry','stability')}),**fields}
+
+    empty = submit('quality-empty', {'clusters': []}, state['path'])
+    assert empty['accepted'] and [e['cluster'] for e in empty['proposal']['clusters']] == clusters
+    assert all(e['by_default'] and (e['action'], e['verdict'], e['confidence']) == ('keep', 'real', 'high') for e in empty['proposal']['clusters'])
+    # a rejected partial proposal, then an amendment that fixes it and lists a cluster the code would have kept
+    low, flagged = clusters[-1], clusters[0]
+    rejected = submit('quality-rejected', {'clusters': [entry(low, confidence='certain')]}, state['path'])
+    assert rejected['is_error'] and '"amend": true' in rejected['content']
+    amendment = {'amend': True, 'clusters': [entry(low, confidence='low', rationale='fixture doubt'),
+                                             entry(flagged, verdict='ambiguous', action='flag', rationale='fixture mix')]}
+    accepted = submit('quality-amended', amendment, rejected['state']['path'])
+    assert accepted['accepted'], accepted
+    proposal = accepted['proposal']
+    assert [e['cluster'] for e in proposal['clusters']] == clusters
+    assert [e['cluster'] for e in proposal['clusters'] if not e.get('by_default')] == [flagged, low]
     real_quality=immutable(tmp_path/'report-quality.json',dict(accepted=True,evidence=evidence,types=real_types,proposal=proposal))
     published = tmp_path / 'published'
     published.mkdir()
     finalize(evidence, real_types, real_quality, published)
     assert (published/'report.html').is_file()
+    # needs_review lists the agent's flag and its low-confidence keep, never a default keep
+    from ecarsi.stages.release import flag_items
+    stored = read(published / 'inspection_proposal.json')
+    items = flag_items(dict(round=1, stage='cross-sample', scope='', source=dict(path=str(published / 'inspection_proposal.json'))), stored)
+    assert [(i.cluster, i.action, i.confidence) for i in items] == [(flagged, 'flag', 'high'), (low, 'keep', 'low')]
     final = verified(reference(published / 'final.json'))
     assert final['n_input'] == 150 and final['n_survived'] + final['n_removed'] == 150
     assert verified(evidence)['type_scope'] == clusters and 'type_entries' not in verified(evidence)

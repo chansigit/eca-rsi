@@ -66,7 +66,8 @@ _PROPOSAL_SCHEMA_DOC = """{
      "rationale": "<one or two sentences tying the tests to the verdict>",
      "verdict": "real|artifact-doublet|artifact-lowquality|artifact-batch|artifact-ambient|ambiguous",
      "action": "keep|flag|drop", "confidence": "high|medium|low"}
-    // must cover EVERY cluster of the current clustering
+    // list only the clusters you flag or drop, and keeps of low confidence you want reviewed: every cluster
+    // you leave out is kept (verdict real, confidence high); "clusters": [] keeps them all
   ],
   "cell_actions": [
     // optional finer-than-cluster records: only cells of that cluster matching metric op value
@@ -91,7 +92,7 @@ def _validate_proposal(proposal, clusters, obs):
     if not isinstance(proposal, dict):
         return [f"proposal must be a JSON object, got {type(proposal).__name__}"]
     entries = proposal.get("clusters")
-    if not isinstance(entries, list) or not entries:
+    if not isinstance(entries, list):
         problems.append('missing "clusters" list')
         entries = []
     seen = set()
@@ -125,10 +126,6 @@ def _validate_proposal(proposal, clusters, obs):
         if cluster in seen:
             problems.append(f"duplicate cluster entry: {cluster!r}")
         seen.add(cluster)
-    covered = {str(e.get("cluster")) for e in entries if isinstance(e, dict)}
-    missed = [c for c in clusters if c not in covered]
-    if missed:
-        problems.append(f"clusters without a verdict: {missed}")
     cell_actions = proposal.get("cell_actions", [])
     if not isinstance(cell_actions, list):
         problems.append('"cell_actions" must be a list when present')
@@ -156,6 +153,21 @@ def _validate_proposal(proposal, clusters, obs):
         if not isinstance(a.get("note"), str) or not a["note"].strip():
             problems.append(f'cell_action "note" must be non-empty text: {a}')
     return problems
+
+
+KEPT_BY_DEFAULT = "not listed: kept by default"
+
+
+def _with_defaults(proposal, clusters):
+    """In place, once _validate_proposal found no problem: the agent lists only the clusters it does not simply keep
+    (decision 0034); every other one of `clusters` gets a keep, verdict real, confidence high, marked by_default.
+    The entries follow the order of `clusters`."""
+    listed = {str(e["cluster"]): e for e in proposal["clusters"]}
+    proposal["clusters"] = [listed.get(c) or {
+        "cluster": c, "verdict": "real", "action": "keep", "confidence": "high", "by_default": True,
+        "tests": dict.fromkeys(("markers", "qc", "composition", "geometry", "stability"), KEPT_BY_DEFAULT),
+        "rationale": KEPT_BY_DEFAULT} for c in clusters]
+    return proposal
 
 
 def _guard_batch_actions(proposal):

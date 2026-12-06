@@ -43,6 +43,7 @@ _NAMES = {
     "INSPECTION_OPS": ("msp.inspect", "_OPS"),
     "INSPECTION_SCHEMA_DOC": ("msp.inspect", "_PROPOSAL_SCHEMA_DOC"),
     "apply_inspection": ("msp.inspect", "_apply_proposal"),
+    "fill_inspection_defaults": ("msp.inspect", "_with_defaults"),  # unlisted clusters are kept (decision 0034)
     "guard_batch_actions": ("msp.inspect", "_guard_batch_actions"),
     "subcluster_once": ("msp.inspect", "_subcluster_once"),
     "validate_inspection": ("msp.inspect", "_validate_proposal"),

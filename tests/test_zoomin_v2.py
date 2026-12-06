@@ -129,6 +129,43 @@ def test_zoom_handoffs_and_exact_global_conservation(tmp_path):
     accepted=verified(confirmed['state'])['quality']
     assert accepted['removal_review']==review and len(accepted['clusters'])==len(removal['clusters'])
 
+    # decision 0034: the agent lists only what it does not simply keep; the code keeps the rest, marked by_default
+    from zmip.scheduled import partitions
+    from ecarsi.stages.release import flag_items
+    table={str(q):[str(t) for t in row.index[row.gt(0)]] for q,row in partitions(ad.obs).iterrows()}
+
+    def submit_quality(name, proposal, at):
+        save(args, {'proposal_json': json.dumps(proposal)})
+        out = folder(name)
+        tool('submit_quality', at, str(args), out)
+        return json.loads((out / 'result.json').read_text())
+
+    def low(types, **fields):
+        return {**dict(type_clusters=types, action='keep', confidence='low', evidence='fixture QC', rationale='fixture doubt'), **fields}
+
+    empty = submit_quality('quality-empty', {'cluster_key': QUALITY_KEY, 'clusters': []}, review_state['path'])
+    assert not empty.get('is_error'), empty
+    filled = verified(empty['state'])['quality']['clusters']
+    assert {g['cluster_id']: g['decisions'][0]['type_clusters'] for g in filled} == table
+    assert all(len(g['decisions']) == 1 and g['decisions'][0]['by_default'] for g in filled)
+    mixed = next(q for q, types in table.items() if len(types) >= 2)
+    other = next(q for q in table if q != mixed)
+    # a rejected partial proposal; the amendment fixes it and lists a cluster the code would have kept
+    bad = submit_quality('quality-bad', {'cluster_key': QUALITY_KEY, 'clusters': [dict(cluster_id=mixed, decisions=[
+        low(table[mixed][:1]), low(table[mixed][1:2], action='reassign', reassign_to='Nowhere', fine_label='x')])]}, review_state['path'])
+    assert bad['is_error'] and 'another planned lineage label' in bad['content']
+    amended = submit_quality('quality-amended', {'amend': True, 'clusters': [dict(cluster_id=mixed, decisions=[low(table[mixed][:1])]),
+                             dict(cluster_id=other, decisions=[low(table[other])])]}, bad['state']['path'])
+    assert not amended.get('is_error'), amended
+    groups = {g['cluster_id']: g['decisions'] for g in verified(amended['state'])['quality']['clusters']}
+    assert set(groups) == set(table) and groups[other] == [low(table[other])]
+    assert groups[mixed][0] == low(table[mixed][:1]) and groups[mixed][1]['type_clusters'] == table[mixed][1:] and groups[mixed][1]['by_default']
+    assert all(d['by_default'] for q, decisions in groups.items() if q not in (mixed, other) for d in decisions)
+    # needs_review: the two low-confidence keeps, no default keep (no intersection table here, so no size floor)
+    items = flag_items(dict(round=1, stage='zoom-in', scope='Epithelial', source=dict(path=str(tmp_path / 'none' / 'annotation_proposal.json'))),
+                       verified(amended['state'])['quality'])
+    assert sorted(i.cluster for i in items) == sorted([mixed, other]) and {i.confidence for i in items} == {'low'}
+
     from ecarsi.stages.zoomin import refine_evidence
     from ecarsi.stages.contract import NO_ARGUMENTS
     refinement_state=dict(evidence=evidence,types=types,types_complete=True,quality=quality,read=[],lookups=[{'key':QUALITY_KEY}],qc=True)

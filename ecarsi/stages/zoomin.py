@@ -578,8 +578,8 @@ def inline_context(bundle, kind):
         types = sorted({t for row in table.values() for t in row}, key=cluster_order)
         lines.append('Pending type clusters for submit_types (cluster_key %s): %s' % (TYPE_KEY, json.dumps(types)))
         lines.append(
-            'Quality clusters (cluster_key %s) with their type intersections and cell counts; submit_quality gives each '
-            'one decision naming all its type clusters, split only where parts need a different action or confidence: %s' % (QUALITY_KEY, json.dumps(table))
+            'Quality clusters (cluster_key %s) with their type intersections and cell counts; submit_quality lists only '
+            'removals, reassignments and keeps of low confidence you want reviewed, everything left out is kept: %s' % (QUALITY_KEY, json.dumps(table))
         )
     stress = stress_table(bundle) if kind != 'plan' else None
     if stress is not None:
@@ -661,7 +661,7 @@ def agent_spec(spec, evidence, kind, parent):
                 ),
                 'submit_quality': (
                     schema({'proposal_json': {'type': 'string'}}),
-                    'Save {"cluster_key":"msp_leiden_r2.0","clusters":[{"cluster_id":"QC id","decisions":[{"type_clusters":["type ids"],"evidence":"specific evidence","rationale":"reason","action":"keep|remove|reassign","confidence":"high|medium|low"}]}]}: write evidence and rationale first, then decide. One decision per QC group naming all its present 1.0 clusters; split it into decisions over disjoint parts of them only where the parts need a different action or confidence. remove needs remove_reason (doublet|low-quality|ambient|stress|dissociation|dying|batch|other); a removal of 10 or more cells stands only when the code check of its reason supports it (see the checklist), else its cells stay, labelled. reassign needs reassign_to and fine_label. Optional "keep_stress":[{"cluster_id":"QC id","evidence":"why its stress cells are this cell type\'s own biology"}] keeps the host\'s stress cells of those clusters. After a budget warning add removal_review explaining evidence and scope. An accepted quality proposal completes the session.',
+                    'Save {"cluster_key":"msp_leiden_r2.0","clusters":[{"cluster_id":"QC id","decisions":[{"type_clusters":["type ids"],"evidence":"specific evidence","rationale":"reason","action":"remove|reassign|keep","confidence":"high|medium|low"}]}]}: list only what you do not simply keep: removals, reassignments, and keeps of low confidence you want reviewed. Every QC group you leave out, and every 1.0 cluster of a listed group that no decision names, is kept (confidence high); "clusters":[] keeps everything. A decision names 1.0 clusters present in its QC group, disjoint from the group\'s other decisions: all of them when the whole group needs the action, else only the part that does. Write evidence and rationale first, then decide. remove needs remove_reason (doublet|low-quality|ambient|stress|dissociation|dying|batch|other); a removal of 10 or more cells stands only when the code check of its reason supports it (see the checklist), else its cells stay, labelled. reassign needs reassign_to and fine_label. Optional "keep_stress":[{"cluster_id":"QC id","evidence":"why its stress cells are this cell type\'s own biology"}] keeps the host\'s stress cells of those clusters. After a budget warning add removal_review explaining evidence and scope. An accepted quality proposal completes the session.',
                     False,
                 ),
             }
@@ -724,9 +724,9 @@ def coverage_hint(obs, state, own, other):
         scope = state.get('type_scope') or sorted(obs[TYPE_KEY].astype(str).unique())
         types = 'submit_types: cluster_key ' + TYPE_KEY + ', exactly these pending clusters: ' + json.dumps(scope) + '.'
     return (
-        'Required coverage. ' + types + ' submit_quality: cluster_key ' + QUALITY_KEY + ', one entry per 2.0 cluster whose '
-        'decisions name each of its type clusters exactly once (one decision naming them all unless parts need a '
-        'different action or confidence); intersections with cell counts: '
+        'Required coverage. ' + types + ' submit_quality: cluster_key ' + QUALITY_KEY + ', only the 2.0 clusters with a '
+        'removal, a reassignment or a keep of low confidence, each with decisions over disjoint type clusters present in '
+        'it (all of them when the whole cluster needs the action); what you leave out is kept; intersections with cell counts: '
         + json.dumps(intersections)
         + '. coarse_label for keep must be one of '
         + json.dumps(own)
@@ -1003,7 +1003,7 @@ def submit_quality(state, args, bundle):
         types=state['types'],
         quality=proposal,
         removal_fraction=fraction,
-        content='Quality coverage accepted; the session is complete.'
+        content='Quality decisions accepted, everything not listed kept; the session is complete.'
         + (' Kept, labelled, by the code checks of removals (decisions 0017, 0025): ' + json.dumps(retained) if retained else ''),
     )
 

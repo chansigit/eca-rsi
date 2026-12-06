@@ -507,7 +507,8 @@ def error_hint(name, content, state, args, bundle):
     if state['phase'] == 'type':
         return 'Assigned type clusters to cover exactly once: ' + json.dumps(bundle.get('type_scope', [])) + '.'
     clusters = sorted(_data(bundle).obs[BASE].astype(str).unique())
-    return 'Quality proposal must decide every cluster of ' + BASE + ': ' + json.dumps(clusters) + '.'
+    return ('Clusters of ' + BASE + ': ' + json.dumps(clusters) + '. List only the clusters you flag or drop, and keeps of '
+            'low confidence you want reviewed; every cluster you leave out is kept.')
 
 
 def tool(name, state_path, args_path, destination):
@@ -643,7 +644,7 @@ def submit(state, args, bundle):
                     )
             proposal['clusters'] = [entries[c] for c in sorted(entries)]
         else:
-            from msp.api import validate_inspection, guard_batch_actions
+            from msp.api import validate_inspection, guard_batch_actions, fill_inspection_defaults
 
             if not state['qc']:
                 raise ValueError('Read QC evidence before quality submission')
@@ -654,6 +655,8 @@ def submit(state, args, bundle):
                 raise ValueError('Read accepted type context for every cluster before assessing quality')
             problems = validate_inspection(proposal, clusters, data.obs)
             if not problems:
+                # decision 0034: the clusters the agent did not list are kept, filled in before every guard below
+                fill_inspection_defaults(proposal, clusters)
                 typed = accepted['proposal']['clusters']
                 sizes = data.obs[BASE].astype(str).value_counts().to_dict()
                 guard_batch_actions(proposal)

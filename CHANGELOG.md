@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Quality proposals list only what is not a plain keep** (owner 2026-12-05, decision 0034): the cross-sample and
+  zoom-in quality agents list drops, flags, removals, reassignments and, to have them reviewed, keeps of low
+  confidence; an empty list keeps everything, and a zoom-in 2.0 cluster may name only part of its type
+  intersections. The code fills every unlisted cluster or intersection with a keep at high confidence (cross-sample:
+  verdict real), marked `by_default`, right after validation, so apply, the guards, the ledger and needs_review see
+  full coverage as before; a default keep never reaches needs_review. Keeps were 95.0 % of the zoom-in quality
+  decisions and 91.2 % of their characters, whole quality proposals 30.7 % of 740 sessions' model time.
 - **Zoom-in reuses the log-normalised X** (owner 2026-12-05): msp's `_reset_state` keeps an input X that already is
   normalize_total(1e4) + log1p of its counts, checked bit for bit on 256 random rows (`_lognorm_reusable`); anything
   else, an X written by another version included (0.4.20: 10.7 % of the values differ by 1-2 ulp), is recomputed.
@@ -9,7 +16,6 @@
   third: identical). Saves the normalisation of every lineage (4.2 s for all 121,633 cells of Lymph_Node). The merge
   still reads only the counts: reading OSP's X takes 3.3 s against 4.3 s of normalising.
 - **No CPU caps for zoom-in compute and markers** (owner 2026-12-05): they get the spec's CPUs (they were capped at 2).
-
 - **Batched HVG in one numba pass** (owner 2026-12-05: faster than brisc's HVG, the batched option kept): msp's
   per-batch seurat HVG takes numpy's expm1 of X's values in chunks of rows and every batch's means and variances in
   one numba pass with fast_array_utils' summation order (rows by index, not copied out), then scanpy's own binning,

@@ -39,3 +39,4 @@ decision that is replaced keeps its page and says so at the top.
 | [0031](0031-eca-deg.md) | The Wilcoxon DEG is our own eca-deg |
 | [0032](0032-literature-search.md) | The annotation agents can search the literature |
 | [0033](0033-eca-pca.md) | The PCA is our own eca-pca |
+| [0034](0034-quality-lists-non-keeps.md) | A quality proposal lists only what the agent does not simply keep |

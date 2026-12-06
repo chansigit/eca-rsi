@@ -10,7 +10,7 @@ Temporal coordinates the operations. Warm pool workers run the MSP kernels and t
 4. DEG: Compute global DEG per resolution. Compute local DEG per target against its pooled PAGA neighbors. Comparisons map shared frozen expression buffers. Each pool request (`deg-batch`) runs eight comparisons up to 50,000 cells and fewer above (one from 400,000); `max_in_flight_deg` is multiplied by the same factor. The timeout of the request is twice the per-comparison budget.
 5. `assemble`: Publish the evidence bundle and a read-only SQLite DEG database.
 6. Type annotation: An agent session labels the clusters.
-7. Quality review: An agent session judges every cluster (keep, flag or drop) and may add cell rules. Removals follow [decision 0025](../decisions/0025-removals-need-a-code-check.md): one of 10 or more cells stands when either phase asks for it and the code check of its reason passes; one of fewer cells only when both phases ask for it.
+7. Quality review: An agent session judges every cluster and lists the ones it flags or drops, and keeps of low confidence it wants reviewed; the code keeps every other cluster (decision 0034). It may add cell rules. Removals follow [decision 0025](../decisions/0025-removals-need-a-code-check.md): one of 10 or more cells stands when either phase asks for it and the code check of its reason passes; one of fewer cells only when both phases ask for it.
 8. `finalize`: Apply the decisions, plot, write the report, and publish.
 
 There is no refinement loop: the quality agent never asked for one (0 of 145 sessions read, 0 splits in 1,251 published stages). A cluster too coarse or mixed is flagged, and zoom-in reclusters each lineage (#73). A spec may still carry `max_refinements`; it is accepted and ignored.

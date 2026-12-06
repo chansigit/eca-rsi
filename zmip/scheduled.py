@@ -43,19 +43,24 @@ def validate_types(proposal, obs, own_labels):
     return entries
 
 
+KEPT_BY_DEFAULT = 'not listed: kept by default'
+
+
 def validate_quality(proposal, obs, other_labels):
-    """Each QC group partitions into disjoint, explicitly named type intersections."""
+    """The agent lists only what it does not simply keep (decision 0034): a listed QC group's decisions name
+    disjoint, present type intersections, not necessarily all of them. Returns every QC group in table order with
+    its listed decisions and, for the intersections no decision names (all of an unlisted group), one keep at high
+    confidence marked by_default. A filled proposal validates to itself."""
     table = partitions(obs)
     if not isinstance(proposal, dict) or proposal.get('cluster_key') != QUALITY_KEY or not isinstance(proposal.get('clusters'), list):
         raise ValueError('Quality proposal must name the 2.0 clustering and contain clusters')
-    normalized, seen = [], set()
+    listed = {}
     for group in proposal['clusters']:
         if not isinstance(group, dict) or not isinstance(group.get('decisions'), list):
             raise ValueError('Each quality group needs a decisions list')
         qid = str(group.get('cluster_id', ''))
-        if qid not in table.index or qid in seen:
+        if qid not in table.index or qid in listed:
             raise ValueError('Unknown or duplicate quality cluster: ' + qid)
-        seen.add(qid)
         expected = set(table.columns[table.loc[qid].gt(0)])
         covered, decisions = set(), []
         for original in group['decisions']:
@@ -82,11 +87,16 @@ def validate_quality(proposal, obs, other_labels):
                 if not isinstance(entry.get('fine_label'), str) or not entry['fine_label'].strip():
                     raise ValueError('Reassignment needs an explicit fine label')
             decisions.append(entry)
-        if covered != expected:
-            raise ValueError('Quality decisions must cover every type intersection exactly once')
+        listed[qid] = decisions
+    normalized = []
+    for qid in table.index:
+        decisions = listed.get(qid, [])
+        named = {c for d in decisions for c in d['type_clusters']}
+        rest = [c for c in table.columns[table.loc[qid].gt(0)] if c not in named]
+        if rest:
+            decisions.append(dict(type_clusters=rest, action='keep', confidence='high', evidence=KEPT_BY_DEFAULT,
+                                  rationale=KEPT_BY_DEFAULT, by_default=True))
         normalized.append({'cluster_id': qid, 'decisions': decisions})
-    if seen != set(table.index):
-        raise ValueError('Quality decisions must cover every 2.0 cluster')
     return normalized
 
 

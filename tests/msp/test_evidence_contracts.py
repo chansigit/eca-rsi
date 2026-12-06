@@ -236,6 +236,24 @@ def test_annotation_rejects_empty_or_malformed_evidence(field, value):
     assert annotate._validate_final({"0": entry}, ["0"])
 
 
+def test_unlisted_clusters_are_kept_by_default():
+    """Decision 0034: the quality agent lists only the clusters it flags or drops, and keeps of low confidence it
+    wants reviewed; an empty list is valid, and every cluster left out becomes a keep, verdict real, marked by_default."""
+    obs = data_with_clusters(("0", "1", "2")).obs
+    assert inspect._validate_proposal({"clusters": []}, ["0", "1", "2"], obs) == []
+    low = inspection_entry("2")
+    low["confidence"] = "low"
+    proposal = {"clusters": [low]}
+    assert not inspect._validate_proposal(proposal, ["0", "1", "2"], obs)
+    assert inspect._with_defaults(proposal, ["0", "1", "2"]) is proposal
+    assert [e["cluster"] for e in proposal["clusters"]] == ["0", "1", "2"] and proposal["clusters"][2] is low
+    for e in proposal["clusters"][:2]:
+        assert (e["verdict"], e["action"], e["confidence"], e["by_default"]) == ("real", "keep", "high", True)
+        assert set(e["tests"].values()) == {inspect.KEPT_BY_DEFAULT} == {e["rationale"]}
+    assert not inspect._validate_proposal(proposal, ["0", "1", "2"], obs)  # the filled proposal is valid as it stands
+    assert "missing" in inspect._validate_proposal({}, ["0"], obs)[0]
+
+
 def test_merge_and_drop_defenses_remain_enforced():
     entries = {c: annotation_entry(c) for c in ("0", "1")}
     assert not annotate._validate_final(entries, ["0", "1"])
