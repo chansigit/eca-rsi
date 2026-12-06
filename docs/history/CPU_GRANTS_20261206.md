@@ -57,3 +57,14 @@ On a worker with 2 GiB per CPU memory decides how many tasks run, and fewer CPUs
 8 GiB per CPU the CPUs decide, and 1 CPU runs 1.4-4 times the tasks of 4. Nothing changed yet: the proposal (one CPU
 unless a task's memory already holds more of a worker's share, memory from a re-measured size rule) waits for the
 owner.
+
+## The DEG batch: imports and writes (done the same day, owner: "同意你的改法")
+
+`msp/integrate/__init__.py` re-exported its submodules' names by importing all of them, so a DEG request, which needs
+only `msp.integrate.deg` (compute_deg, load_deg_input), loaded the integration pipeline, the figures and scanpy too;
+`msp.integrate.deg` imported scanpy at the top for `prepare_deg` alone. The package now resolves its names on first use
+(PEP 562) and `prepare_deg` imports scanpy itself. `stages/common.deg_batch` writes its comparisons' documents side by
+side (a thread each, at most 16): each waits on its fsyncs, not on the CPU. `deg.sh`, the T-cell batch (30
+comparisons) on 1 CPU of a dev node, before (43086bb) and after, alternated, three rounds: 23.2 / 13.0 / 18.9 s
+against 5.6 / 9.1 / 7.1 s; the import of msp's DEG names 7.5-11.0 s against 3.6 s; peak RSS 0.6 against 0.5 GiB;
+the 30 tables identical byte for byte.

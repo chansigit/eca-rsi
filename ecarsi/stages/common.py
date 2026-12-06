@@ -149,13 +149,17 @@ def deg_batch(prepared_ref, indices, destination):
     indices=[int(i) for i in indices]
     if len(set(indices)) != len(indices):
         raise ValueError('A DEG batch lists each comparison once')
+    from concurrent.futures import ThreadPoolExecutor
     bundle, plan, loaded = _deg_buffers(prepared_ref)
     frames = _deg_frames(bundle, plan, loaded, indices)
-    results = []
-    for index in indices:
+    def one(index):
         folder = destination / ('deg-' + str(index))
         folder.mkdir()
-        results.append(_deg_one(prepared_ref,bundle,index,folder,frames))
+        return _deg_one(prepared_ref,bundle,index,folder,frames)
+    # Side by side: each document waits on its fsyncs, not on the CPU; one by one, 30 of them took 17-57 s on
+    # Lustre (2026-12-06), eca-deg itself 0.2-0.5 s.
+    with ThreadPoolExecutor(min(16, len(indices) or 1)) as pool:
+        results = list(pool.map(one, indices))
     immutable(destination/'results.json',dict(prepared=prepared_ref,indices=indices,results=results))
 
 

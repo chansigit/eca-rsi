@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **DEG requests 2-3x faster** (2026-12-06, owner "同意你的改法"): `msp.integrate` resolves its re-exported names on first
+  use, so a DEG request no longer imports the pipeline, the figures and scanpy, and a DEG batch writes its comparisons'
+  documents side by side instead of one fsync after another; the T-cell batch of PBMC68k 13.0-23.2 -> 5.6-9.1 s, the
+  tables identical (docs/history/CPU_GRANTS_20261206.md).
 - **eca-leiden 0.2.1** (2026-12-06, decision 0030): a cluster that is not connected is split into its connected pieces;
   labels change only where that happens (3 of 84 test runs, modularity slightly higher), 1-3 % slower.
 - **eca-pca 0.1.2** (2026-12-06, decision 0033): a GPU task's PCA runs on the GPU (other bits than the CPU's; falls

@@ -9,7 +9,6 @@ import os
 import anndata as an
 import numpy as np
 import pandas as pd
-import scanpy as sc
 import cellgraph
 from genesets import is_mito, is_stress
 
@@ -81,6 +80,8 @@ def load_deg_input(directory):
 
 def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     """Freeze the eligible population, rebuild its graph and define comparisons."""
+    import scanpy as sc  # here, not at the top: a DEG request (compute_deg, load_deg_input) needs no scanpy
+
     neighbors = sc.pp.neighbors
     if gpu:
         import rapids_singlecell as rsc
