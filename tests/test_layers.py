@@ -41,7 +41,7 @@ MAY_IMPORT = {  # the kernels run no agents since #28: eca-rsi's sessions do, so
     "harness_bridge": set(),
     "genesets": set(),  # gene sets the kernels share (decision 0020)
     "violins": set(),  # the violin plots osp and msp draw with matplotlib alone (owner 2026-12-04)
-    "cellgraph": set(),  # the embedding, graph, clusters and doublet scores the kernels compute, partly on brisc (decision 0027)
+    "cellgraph": set(),  # the embedding, graph, clusters and doublet scores the kernels compute, on our eca-* packages (decision 0027)
 }
 
 

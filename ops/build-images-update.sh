@@ -2,10 +2,12 @@
 # Update the two images in place of a full rebuild: start from the current pair, replace /opt/eca-rsi with a fresh
 # snapshot of the repository (ecarsi and, since decision 0018, the kernels and harness_bridge), take out the wheels
 # those packages were installed from, (optionally) swap or add third-party wheels, then pack by hand.
-# usage: FROM=20261001-2 STAMP=20261001-3 WHEELS=<dir of wheels to install> HQ_BIN=<hq binary> build-images-update.sh
+# usage: FROM=20261001-2 STAMP=20261001-3 WHEELS=<dir of wheels to install> DROP=<distributions> HQ_BIN=<hq binary> build-images-update.sh
 #   WHEELS: each wheel replaces its distribution where the image has it; a distribution the image lacks is added when
 #   a lock pins this very wheel (its sha256): the science lock into /opt/rsi-python, the control lock into
 #   /opt/rsi-control (2026-11-30: brisc, polars, polars-runtime-32, decision 0027; 2026-12-03: eca-harmony, 0028)
+#   DROP: distributions (dist-info names, e.g. "brisc polars polars_runtime_32") taken out of both images, for those a
+#   lock no longer pins (2026-12-06: brisc and polars, decision 0027)
 #   HQ_BIN: a HyperQueue binary for /opt/rsi-bin/hq in both images (server and workers must run one version)
 # Settings: ~/.config/ecarsi/deployment.env (the images' directory, DEV_WORKTREE, HOSTPY, BUILD_DIR).
 set -euo pipefail
@@ -14,6 +16,7 @@ set -a; . "$HOME/.config/ecarsi/deployment.env"; set +a
 IMAGES=$(dirname "$IMG")
 : "${FROM:?stamp of the images to start from}" "${STAMP:?stamp of the new images}"
 WHEELS=${WHEELS:-}
+DROP=${DROP:-}
 HQ_BIN=${HQ_BIN:-}
 [ -z "$HQ_BIN" ] || [ -x "$HQ_BIN" ] || { echo "HQ_BIN is not an executable: $HQ_BIN"; exit 2; }
 REPO=$DEV_WORKTREE
@@ -54,8 +57,9 @@ for name in control science; do
   mv "sb-$name/opt/eca-rsi" "replaced/$name-eca-rsi"; mkdir "sb-$name/opt/eca-rsi"
   tar -C "sb-$name/opt/eca-rsi" -xf eca-rsi.tar
   printf '{"eca_rsi_commit": "%s", "built": "%s", "image_stamp": "%s", "from": "%s"}\n' "$COMMIT" "$(date -Iseconds)" "$STAMP" "$FROM" > "sb-$name/opt/eca-rsi/BUILD.json"
-  # decision 0018: the snapshot carries these packages; their old wheels go, so nothing else answers their imports
-  for dist in osp_sc msp_sc zmip standissect_lite agent_harness_bridge; do
+  # decision 0018: the snapshot carries these packages; their old wheels go, so nothing else answers their imports;
+  # and DROP's distributions, which no lock pins any more
+  for dist in osp_sc msp_sc zmip standissect_lite agent_harness_bridge $DROP; do
     for site in "sb-$name/opt/rsi-control" "sb-$name/opt/rsi-python"; do [ -d "$site" ] && take_out "$name" "$site" "$dist" >/dev/null; done
   done
   if [ -n "$WHEELS" ]; then
@@ -137,7 +141,7 @@ if '$name' == 'science':  # every kernel name eca-rsi uses resolves (decision 00
     for k in ('osp', 'msp', 'zmip'):
         api = importlib.import_module(k + '.api'); [getattr(api, n) for n in api.__all__]
     print('science: kernel api modules complete')
-    import brisc; print('science: brisc', brisc.__version__)  # cellgraph's engine (decision 0027)
+    import eca_pca, eca_neighbors, eca_doublet, eca_leiden, eca_deg, eca_umap  # cellgraph's engines (0029-0036)
     import eca_harmony, eca_harmony.gpu; from importlib.metadata import version  # cellgraph's Harmony (decision 0028)
     print('science: eca-harmony', version('eca-harmony'))"
 done

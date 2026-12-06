@@ -1,5 +1,5 @@
 """cellgraph (decision 0027, amended 2026-12-01): eca-pca's clipped PCA (0033), eca-neighbors' exact search (0035),
-brisc's neighbours for Scrublet; scanpy's graph (built by eca-umap); our own eca-leiden through leiden() and leiden_search() (decision
+eca-doublet's Scrublet (0036); scanpy's graph (built by eca-umap); our own eca-leiden through leiden() and leiden_search() (decision
 0030), eca-umap's layout (0029), eca-harmony's Harmony on the CPU and the GPU (0028). Arrays in, arrays out."""
 import shutil
 

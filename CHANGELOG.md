@@ -5,7 +5,9 @@
 - **eca-doublet 0.1.0 runs Scrublet** (2026-12-06, decision 0036): `cellgraph.scrublet` is our own eca-doublet, scanpy's
   Scrublet with eca-pca's PCA and exact neighbours (eca-neighbors' `knn_counts`) instead of brisc's approximate search;
   3.0-8.4x faster with 4 threads, the same result for any number of threads. Thresholds on four libraries equal or
-  within 0.013, calls equal on three, 3 cells differ on the fourth. brisc and polars are no longer imported.
+  within 0.013, calls equal on three, 3 cells differ on the fourth. brisc, polars and polars-runtime-32 are no longer
+  imported and leave the science lock (owner: "好，去掉"); `ops/build-images-update.sh` gets `DROP=` to take them out
+  of the images.
 - **eca-pca 0.1.1 runs every PCA** (2026-12-06, decision 0033; 0.1.1 gives 0.1.0's bits for ECA-RSI's calls): its own block Lanczos in C++ instead of brisc's
   IRLBA, 3-14x faster (Lymph_Node's HVGs, 50 PCs, 4 threads 9.32 -> 1.10 s; PBMC68k 9.13 -> 0.66 s; per-sample calls
   about 3x), closer to the

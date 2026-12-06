@@ -92,5 +92,8 @@ twice the fragments on brisc's, also at lower resolutions).
   median cluster size is within 15 % of 200: 1-5 Leiden runs instead of 7-10. Numbers in
   [PERF_20261204](../history/PERF_20261204.md).
 - Since 0.4.30 eca-umap's `fuzzy_graph` builds scanpy's graph ([0029](0029-eca-umap.md)) on eca-neighbors' exact
-  neighbours ([0035](0035-eca-neighbors.md); Scrublet keeps brisc's search) and
+  neighbours ([0035](0035-eca-neighbors.md)) and
   eca-leiden clusters it ([0030](0030-eca-leiden.md)); the Wilcoxon DEG is eca-deg ([0031](0031-eca-deg.md)).
+- Since 0.4.30 nothing runs on brisc: the PCA is eca-pca ([0033](0033-eca-pca.md)), Scrublet eca-doublet
+  ([0036](0036-doublets-scrublet-only.md)). brisc, polars and polars-runtime-32 left the science lock (owner
+  2026-12-06: "好，去掉"); `build-images-update.sh DROP=` takes them out of the images. ECA-PP's probe keeps our build.

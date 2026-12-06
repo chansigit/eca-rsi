@@ -33,5 +33,5 @@ on eca-pca 0.1.0 (Xeon E5-2640 v4, 4 threads; per its session): cells, HVGs and 
 thresholds of four libraries b3k 0.256538 / 0.256538, ln10k 0.373862 / 0.361093, fat14k 0.507649 / 0.504915, liver20k
 0.622807 / 0.622807; the calls identical on the first three, on liver20k 8 against 7 (3 cells differ), all from the
 neighbours. 3.0-8.4x faster with 4 threads, 1.4-3.9x with one. Its record says `"pca": "eca-pca", "neighbours":
-"eca-neighbors"`. brisc and polars are no longer imported by ECA-RSI (they stay in the science lock until the owner
-drops them). Every experiment with its numbers is in eca-doublet's docs/experiments.md.
+"eca-neighbors"`. brisc and polars are no longer imported by ECA-RSI and left the science lock (owner, the same
+day: "好，去掉"). Every experiment with its numbers is in eca-doublet's docs/experiments.md.

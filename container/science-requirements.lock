@@ -1,9 +1,5 @@
 # CPython 3.12, Linux x86_64: /opt/rsi-python of the compute image (decision 0019, step 5). Wheels from
 # PyPI and https://pypi.nvidia.com (RAPIDS); docrep has no wheel and installs from its sdist.
-# brisc is our own build (owner 2026-12-01), published as a release of our fork github.com/chansigit/brisc: its branch
-# eca (= upstream main at f7b9812, which adds pca(scale=False); decision 0027), built by ops/build-brisc-main.sh.
-# pip -r this lock needs --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812
-# The hash below is that file's: a rebuild of the same commit has the same contents and another archive hash.
 # eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.4
 # (commit 770cb27, built in manylinux_2_28; owner 2026-12-05 "让他用新版本"):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4
@@ -29,7 +25,6 @@ anndata==0.13.4 --hash=sha256:028c4e4f968a68965d3d0fc465c947890fa8e5aa6d25061045
 annotated-types==0.7.0 --hash=sha256:1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53
 array-api-compat==1.15.0 --hash=sha256:7b1b9c53269061403fd5f45a8de349f16e7887653328bfa0c5f2d45299ff0a8e
 attrs==25.4.0 --hash=sha256:adcf7e2a1fb3b36ac48d97835bb6d8ade15b8dcce26aba8bf1d14847b57a3373
-brisc==0.2.7.dev6+gf7b9812 --hash=sha256:d4bf4e1538ab2d1f187a336c1ad0eaad9e8fb4f93ea6514e5f73d4f0756bd42e
 cachetools==7.1.8 --hash=sha256:a81e3844acaa7355b6567f97bd67a94a14ec3a9bc2cbbdae45b9592cc036775b
 certifi==2026.11.20 --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
 click==8.3.0 --hash=sha256:9b9f285302c6e3064f4330c05f05b81945b2a39544279343e6e7c5f27a9baddc
@@ -108,8 +103,6 @@ pandas==2.3.3 --hash=sha256:b3d11d2fda7eb164ef27ffc14b4fcab16a80e1ce67e9f57e19ec
 partd==1.4.2 --hash=sha256:978e4ac767ec4ba5b86c6eaa52e5a2a3bc748a2ca839e8cc798f1cc6ce6efb0f
 patsy==1.0.3 --hash=sha256:d3dbebe8fd5f46e29912d030b63c6268647b59bf788a99e2af28a30234cf357c
 pillow==12.0.0 --hash=sha256:b87843e225e74576437fd5b6a4c2205d422754f84a06942cfaf1dc32243e45a8
-polars==2.2.0 --hash=sha256:892770de126ceb0233e7dee9084c69bd49dd3c8939f90c4a53eb7b5dc735d60f
-polars-runtime-32==2.2.0 --hash=sha256:4e5aea725db862ebbaf7f54511d0b2a89b40c8e8fcf6b4ba8cd61331579c9ba9
 pyarrow==25.0.1 --hash=sha256:5389cdf79447ed1515c9e31620e6e1e2302249564d603f2ad727d4f6d313e4c3
 pydantic==2.12.4 --hash=sha256:92d3d202a745d46f9be6df459ac5a064fdaa3c1c4cd8adcfa332ccf3c05f871e
 pydantic_core==2.41.5 --hash=sha256:eceb81a8d74f9267ef4081e246ffd6d129da5d87e37a77c9bde550cb04870c1c

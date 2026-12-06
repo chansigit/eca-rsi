@@ -28,7 +28,6 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | Package | Version |
 |---|---|
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.4.29 |
-| brisc / polars (compute image; `cellgraph`, decision 0027) | 0.2.7.dev6+gf7b9812 (built from main, see the science lock) / 2.2.0 |
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.4 (the owner's release wheel, see the science lock) |
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.2+g40daf5d (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.0+gf6c2e1e (the owner's image wheel, see the science lock) |
@@ -344,7 +343,6 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 ```bash
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
-  --find-links https://github.com/chansigit/brisc/releases/expanded_assets/wheel-0.2.7.dev6-gf7b9812 \
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4 \
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.2 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.0 \
@@ -354,7 +352,7 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.0
 ```
 
-(3.6 GB of wheels; docrep comes as an sdist; the `--find-links` are for brisc, eca-harmony, eca-umap, eca-leiden, eca-deg, eca-pca, eca-neighbors and eca-doublet, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
+(3.6 GB of wheels; docrep comes as an sdist; the `--find-links` are for eca-harmony, eca-umap, eca-leiden, eca-deg, eca-pca, eca-neighbors and eca-doublet, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2); `DROP=` takes out distributions the lock no longer pins (brisc, polars and polars-runtime-32 after 2026-12-06). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.
 
 ### B.6 Source repositories
 
@@ -363,12 +361,12 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
 [agent-harness-bridge](https://github.com/chansigit/agent-harness-bridge) and
 [standissect-lite](https://github.com/chansigit/standissect-lite) are archived; their histories are part of eca-rsi's.
 
-brisc is the one third-party package we build ourselves (owner 2026-12-01: always our own build). Its source is our
-fork [chansigit/brisc](https://github.com/chansigit/brisc), branch `eca`: upstream
-[briscverse/brisc](https://github.com/briscverse/brisc) at f7b9812 plus our commits. The wheel is published there as
-release [`wheel-0.2.7.dev6-gf7b9812`](https://github.com/chansigit/brisc/releases/tag/wheel-0.2.7.dev6-gf7b9812), and the
-science lock pins its sha256. For a new commit, `OUT=<dir> bash ops/build-brisc-main.sh` builds the wheel from the
-checkout `$CODE_HOME/src/brisc`; publish it as a release of the fork before the lock pins it (the fork's `WHEELS.md`).
+brisc (decision 0027) left the images' lock on 2026-12-06 (owner: "好，去掉"): nothing in ECA-RSI imports it since
+eca-pca, eca-neighbors and eca-doublet took its PCA and searches; polars and polars-runtime-32, which only brisc needed,
+left with it. ECA-PP's probe still uses our build of brisc in its own environment: our fork
+[chansigit/brisc](https://github.com/chansigit/brisc), branch `eca` (upstream at f7b9812 plus our commits), release
+[`wheel-0.2.7.dev6-gf7b9812`](https://github.com/chansigit/brisc/releases/tag/wheel-0.2.7.dev6-gf7b9812);
+`OUT=<dir> bash ops/build-brisc-main.sh` builds a new commit's wheel from `$CODE_HOME/src/brisc`.
 
 eca-harmony ([chansigit/eca-harmony](https://github.com/chansigit/eca-harmony), the owner's own Harmony, decision 0028)
 comes as the owner's release wheel since 0.2.1: release [`v0.2.4`](https://github.com/chansigit/eca-harmony/releases/tag/v0.2.4)
