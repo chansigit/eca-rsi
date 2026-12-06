@@ -507,8 +507,10 @@ def error_hint(name, content, state, args, bundle):
     if state['phase'] == 'type':
         return 'Assigned type clusters to cover exactly once: ' + json.dumps(bundle.get('type_scope', [])) + '.'
     clusters = sorted(_data(bundle).obs[BASE].astype(str).unique())
-    return ('Clusters of ' + BASE + ': ' + json.dumps(clusters) + '. List only the clusters you flag or drop, and keeps of '
-            'low confidence you want reviewed; every cluster you leave out is kept.')
+    return ('Clusters of ' + BASE + ': ' + json.dumps(clusters) + '. List only the clusters you flag or drop, those you '
+            'judge other than real even when you keep them, those a cell rule drops cells from, and keeps of low '
+            'confidence you want reviewed; every cluster you leave out is kept. A cluster of fewer than 10 cells that '
+            'the type phase removes stays, flagged, unless you list it as drop.')
 
 
 def tool(name, state_path, args_path, destination):

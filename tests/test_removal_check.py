@@ -147,3 +147,18 @@ def test_a_removal_under_ten_cells_needs_both_phases():
     assert set(adjusted) == {'1'} and one['action'] == 'flag' and one['requested_action'] == 'keep' and one['review_required']
     assert one['host_adjustment']['policy'] == REMOVAL_CHECK_POLICY and one['host_adjustment']['state'] == 'doublet'
     assert small_type_removals(typed, proposal['clusters'], sizes) == ['1']  # finalize finds the same clusters
+
+
+def test_a_default_keep_the_small_removal_guard_flags_says_why():
+    """Decision 0034: a cluster the agent did not list is kept by default; when the type phase removed it with fewer
+    than 10 cells the guard flags it, and the flag's note (needs_review inspect_flag) is the guard's evidence."""
+    from msp.api import fill_inspection_defaults
+    quality = {'clusters': []}
+    fill_inspection_defaults(quality, ['0', '1'])
+    types = [{'cluster_id': '0', 'action': 'keep'}, {'cluster_id': '1', 'action': 'remove', 'remove_reason': 'doublet'}]
+    assert set(guard_small_type_removals(quality, types, {'0': 40, '1': 6})) == {'1'}
+    flagged = next(e for e in quality['clusters'] if e['cluster'] == '1')
+    assert flagged['action'] == 'flag' and flagged['by_default'] is True
+    assert flagged['rationale'] == flagged['host_adjustment']['evidence'] and '6 cells' in flagged['rationale']
+    kept = next(e for e in quality['clusters'] if e['cluster'] == '0')
+    assert kept['action'] == 'keep' and kept['rationale'] == 'not listed: kept by default'

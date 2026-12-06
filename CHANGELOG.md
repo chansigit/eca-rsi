@@ -7,7 +7,7 @@
   confidence; an empty list keeps everything, and a zoom-in 2.0 cluster may name only part of its type
   intersections. The code fills every unlisted cluster or intersection with a keep at high confidence (cross-sample:
   verdict real), marked `by_default`, right after validation, so apply, the guards, the ledger and needs_review see
-  full coverage as before; a default keep never reaches needs_review. Keeps were 95.0 % of the zoom-in quality
+  full coverage as before; a default keep reaches needs_review only when a guard flags it. An amendment with an empty list amends nothing, and a zoom-in amendment that would drop a cluster's other removals is rejected. Keeps were 95.0 % of the zoom-in quality
   decisions and 91.2 % of their characters, whole quality proposals 30.7 % of 740 sessions' model time.
 - **Zoom-in reuses the log-normalised X** (owner 2026-12-05): msp's `_reset_state` keeps an input X that already is
   normalize_total(1e4) + log1p of its counts, checked bit for bit on 256 random rows (`_lognorm_reusable`); anything

@@ -129,6 +129,10 @@ def amended(args, state, tool):
             raise ValueError('Nothing to amend yet: submit the whole proposal')
         merged = copy.deepcopy(drafts[tool])
         for field, given in value.items():
+            if given == [] and isinstance(merged.get(field), list):
+                # amends no entry ("To drop an entry, resubmit everything"); since decision 0034 an empty quality list
+                # would keep every cluster, and archived sessions sent "clusters": [] beside removal_review (20 times)
+                continue
             keys = [_entry_key(e) for e in given] if isinstance(given, list) else []
             if isinstance(merged.get(field), list) and keys and all(keys):
                 # An amended entry replaces every entry of its key, in the place of the first: a draft rejected for

@@ -66,8 +66,10 @@ _PROPOSAL_SCHEMA_DOC = """{
      "rationale": "<one or two sentences tying the tests to the verdict>",
      "verdict": "real|artifact-doublet|artifact-lowquality|artifact-batch|artifact-ambient|ambiguous",
      "action": "keep|flag|drop", "confidence": "high|medium|low"}
-    // list only the clusters you flag or drop, and keeps of low confidence you want reviewed: every cluster
-    // you leave out is kept (verdict real, confidence high); "clusters": [] keeps them all
+    // list only the clusters you flag or drop, those you judge other than real (ambiguous or an artifact)
+    // even when you keep them, those a cell rule drops cells from, and keeps of low confidence you want
+    // reviewed: every cluster you leave out is kept (verdict real, confidence high); "clusters": [] keeps
+    // them all. A cluster of fewer than 10 cells the type phase removes stays, flagged, unless you drop it
   ],
   "cell_actions": [
     // optional finer-than-cluster records: only cells of that cluster matching metric op value

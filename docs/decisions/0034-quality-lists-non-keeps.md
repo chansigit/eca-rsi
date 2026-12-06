@@ -24,7 +24,15 @@ the keeps themselves.
   `high`, rationale and evidence (cross-sample: the five test texts) `not listed: kept by default`, and
   `"by_default": true`. The accepted proposal is the filled one, so everything after it (the guards of 0017 and
   0025, `small_type_removals`, apply, the ledger, needs_review, release, the reports, hard-case freezing) sees full
-  coverage as before. A default keep has high confidence and never reaches needs_review.
+  coverage as before. A default keep has high confidence and reaches needs_review only when a guard flags it (a
+  type-phase removal of fewer than 10 cells the agent did not drop); its note then gives the guard's evidence.
+- Cross-sample also lists a cluster judged other than real (ambiguous, an artifact) even when kept, and one a cell rule
+  drops cells from: needs_review's inspect_flag and the ledger's removal reasons read their verdict and confidence.
+- Amendments (review of the change, 2026-12-05): an amendment with an empty list amends no entry (archived sessions
+  sent `"clusters": []` beside `removal_review` 20 times; it would now keep every cluster), and a zoom-in amendment of
+  a 2.0 cluster that leaves out a type cluster the last submission removed, reassigned or kept with low confidence is
+  rejected (an amended cluster replaces all its decisions; archived sessions did so 39 times, which full coverage had
+  rejected).
 - An amendment's draft is the proposal as the agent wrote it, without defaults; an amended entry for a cluster the
   code would have kept is added, and the code fills only what is still left out.
 

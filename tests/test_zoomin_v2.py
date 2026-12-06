@@ -154,12 +154,19 @@ def test_zoom_handoffs_and_exact_global_conservation(tmp_path):
     bad = submit_quality('quality-bad', {'cluster_key': QUALITY_KEY, 'clusters': [dict(cluster_id=mixed, decisions=[
         low(table[mixed][:1]), low(table[mixed][1:2], action='reassign', reassign_to='Nowhere', fine_label='x')])]}, review_state['path'])
     assert bad['is_error'] and 'another planned lineage label' in bad['content']
-    amended = submit_quality('quality-amended', {'amend': True, 'clusters': [dict(cluster_id=mixed, decisions=[low(table[mixed][:1])]),
+    # an amended 2.0 cluster replaces all its decisions: leaving out the reassigned type cluster is rejected, an
+    # explicit keep of it passes
+    partial = submit_quality('quality-partial', {'amend': True, 'clusters': [dict(cluster_id=mixed, decisions=[low(table[mixed][:1])]),
                              dict(cluster_id=other, decisions=[low(table[other])])]}, bad['state']['path'])
+    assert partial['is_error'] and f"leaves out type clusters {table[mixed][1:2]}" in partial['content'], partial
+    keep = low(table[mixed][1:2], confidence='high', rationale='fixture keep')
+    amended = submit_quality('quality-amended', {'amend': True, 'clusters': [dict(cluster_id=mixed, decisions=[low(table[mixed][:1]), keep]),
+                             dict(cluster_id=other, decisions=[low(table[other])])]}, partial['state']['path'])
     assert not amended.get('is_error'), amended
     groups = {g['cluster_id']: g['decisions'] for g in verified(amended['state'])['quality']['clusters']}
     assert set(groups) == set(table) and groups[other] == [low(table[other])]
-    assert groups[mixed][0] == low(table[mixed][:1]) and groups[mixed][1]['type_clusters'] == table[mixed][1:] and groups[mixed][1]['by_default']
+    assert groups[mixed][:2] == [low(table[mixed][:1]), keep] and all(d['by_default'] for d in groups[mixed][2:])
+    assert sorted(t for d in groups[mixed] for t in d['type_clusters']) == sorted(table[mixed])
     assert all(d['by_default'] for q, decisions in groups.items() if q not in (mixed, other) for d in decisions)
     # needs_review: the two low-confidence keeps, no default keep (no intersection table here, so no size floor)
     items = flag_items(dict(round=1, stage='zoom-in', scope='Epithelial', source=dict(path=str(tmp_path / 'none' / 'annotation_proposal.json'))),

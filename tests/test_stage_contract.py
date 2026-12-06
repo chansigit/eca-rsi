@@ -96,3 +96,38 @@ def test_an_amendment_replaces_every_entry_of_its_cluster():
     contract.amended({'proposal_json': json.dumps(twice)}, state, 'submit_quality')
     fixed = contract.amended({'proposal_json': {'amend': True, 'clusters': [{'cluster_id': '0', 'label': 'A3'}]}}, state, 'submit_quality')
     assert fixed['clusters'] == [{'cluster_id': '0', 'label': 'A3'}, {'cluster_id': '1', 'label': 'B'}]
+
+
+def test_an_empty_list_in_an_amendment_amends_no_entry():
+    """Decision 0034: "clusters": [] beside removal_review (archived sessions, 20 times) must not drop the draft's
+    removals; an empty list would now keep every cluster. A whole resubmission with [] still keeps all."""
+    from ecarsi.stages import contract
+    state = {}
+    first = {'clusters': [{'cluster_id': '0', 'action': 'remove'}], 'removal_review': ''}
+    contract.amended({'proposal_json': json.dumps(first)}, state, 'submit_quality')
+    merged = contract.amended({'proposal_json': {'amend': True, 'clusters': [], 'removal_review': 'why'}}, state, 'submit_quality')
+    assert merged == {'clusters': [{'cluster_id': '0', 'action': 'remove'}], 'removal_review': 'why'}
+    assert contract.amended({'proposal_json': {'clusters': []}}, state, 'submit_quality') == {'clusters': []}
+
+
+def test_a_zoomin_amendment_may_not_drop_a_clusters_other_removals():
+    """An amended 2.0 cluster replaces all its decisions (decision 0034): leaving out a type cluster the last
+    submission removed, reassigned or kept with low confidence is rejected; an explicit keep of it passes."""
+    from ecarsi.stages.zoomin import amendment_losses
+    draft = {'clusters': [{'cluster_id': '10', 'decisions': [
+        {'type_clusters': ['4', '5'], 'action': 'remove', 'confidence': 'medium'},
+        {'type_clusters': ['7'], 'action': 'reassign', 'confidence': 'high'},
+        {'type_clusters': ['8'], 'action': 'keep', 'confidence': 'high'}]},
+        {'cluster_id': '12', 'decisions': [{'type_clusters': ['1'], 'action': 'keep', 'confidence': 'low'}]}]}
+    partial = {'amend': True, 'clusters': [{'cluster_id': '10', 'decisions': [
+        {'type_clusters': ['7'], 'action': 'remove', 'confidence': 'high'}]}]}
+    lost = amendment_losses({'proposal_json': json.dumps(partial)}, draft)
+    assert len(lost) == 1 and "['4', '5']" in lost[0] and '10' in lost[0]
+    whole = {'amend': True, 'clusters': [{'cluster_id': '10', 'decisions': [
+        {'type_clusters': ['7'], 'action': 'remove', 'confidence': 'high'},
+        {'type_clusters': ['4', '5'], 'action': 'keep', 'confidence': 'high'}]}]}
+    assert amendment_losses({'proposal_json': json.dumps(whole)}, draft) == []  # type 8 was a plain keep
+    low = {'amend': True, 'clusters': [{'cluster_id': '12', 'decisions': []}]}
+    assert amendment_losses({'proposal_json': json.dumps(low)}, draft)
+    assert amendment_losses({'proposal_json': json.dumps({'clusters': []})}, draft) == []  # not an amendment
+    assert amendment_losses({'proposal_json': json.dumps(partial)}, None) == []

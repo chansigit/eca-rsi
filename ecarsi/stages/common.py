@@ -347,6 +347,8 @@ def guard_small_type_removals(proposal, type_clusters, sizes):
                 policy=REMOVAL_CHECK_POLICY, state=removals[cluster]['remove_reason'], n_cells=n,
                 evidence=f'the type phase removes these {n} cells, fewer than the {CHECK_MIN_CELLS} a check needs, and quality does not drop them',
                 reason='A removal of fewer than 10 cells stands only when both phases ask for it; its cells stay, labelled.'))
+            if entry.get('by_default'):  # not listed by the agent (decision 0034): its needs_review flag says why
+                entry['rationale'] = entry['host_adjustment']['evidence']
             adjusted[cluster] = entry['host_adjustment']
     return adjusted
 

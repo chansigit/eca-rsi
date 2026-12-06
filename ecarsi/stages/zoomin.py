@@ -959,6 +959,34 @@ def submit_types(state, args, bundle):
     return dict(content='Type coverage accepted; continue quality review at resolution 2.0.')
 
 
+def amendment_losses(args, draft):
+    """What an amendment of submit_quality would silently lose: an amended 2.0 cluster replaces all its decisions, and
+    since decision 0034 the type clusters it leaves out are kept by default, so a removal, reassignment or
+    low-confidence keep the last submission made there would vanish (archived sessions amended clusters in part:
+    136 times, 39 of them leaving out such a decision). Checked before the draft changes."""
+    value = parse_proposal(args)
+    if not (isinstance(value, dict) and value.get('amend') is True and isinstance(value.get('clusters'), list)
+            and isinstance(draft, dict) and isinstance(draft.get('clusters'), list)):
+        return []
+    before = {str(g.get('cluster_id')): g for g in draft['clusters'] if isinstance(g, dict)}
+
+    def types(decisions, keep_too):
+        return {c for d in decisions if isinstance(d, dict) and (keep_too or d.get('action') != 'keep' or d.get('confidence') == 'low')
+                for c in (d.get('type_clusters') if isinstance(d.get('type_clusters'), list) else []) if isinstance(c, str)}
+
+    lost = []
+    for group in value['clusters']:
+        old = before.get(str(group.get('cluster_id'))) if isinstance(group, dict) else None
+        if old is None or not isinstance(group.get('decisions'), list) or not isinstance(old.get('decisions'), list):
+            continue
+        missing = sorted(types(old['decisions'], False) - types(group['decisions'], True))
+        if missing:
+            lost.append(f'2.0 cluster {group.get("cluster_id")}: an amended cluster replaces all its decisions, and this '
+                        f'one leaves out type clusters {missing} that your last submission removed, reassigned or kept with '
+                        f'low confidence; resend every decision of that cluster, with an explicit keep for a type cluster you now keep.')
+    return lost
+
+
 def submit_quality(state, args, bundle):
     from zmip.api import TYPE_KEY, QUALITY_KEY, REMOVE_BUDGET, validate_quality, apply_decisions
 
@@ -971,6 +999,9 @@ def submit_quality(state, args, bundle):
             ('read_evidence on a lineage PNG figure', any(p.endswith('.png') for p in state['read'])),
         ],
     )
+    lost = amendment_losses(args, state.get('drafts', {}).get('submit_quality'))
+    if lost:
+        raise ValueError('\n'.join(lost))
     data = data_from(bundle)
     own, other = lineage_labels(bundle)
     proposal = amended(args, state, 'submit_quality')
