@@ -39,3 +39,11 @@ bits, so clusters and Scrublet's scores move as with another seed; across CPU mo
 rule, reproducibility on one machine only). It raises if another thread of the process changes OpenBLAS's thread
 count during a call (nothing in ECA-RSI does); `pca_gpu` still runs on the CPU until 0.2.0. ECA-RSI's suite with it:
 1071 passed (no test held 0.0.2's bits).
+
+**0.1.1** (2026-12-06, release v0.1.1, main aaada94; per its session): `pca`, `pca_gpu` and `pcs(scale=True)`, the
+calls ECA-RSI makes, give 0.1.0's bits on one machine (25 cases, Lymph_Node subsamples of 200 to 122,695 cells, 30 and
+50 PCs, 1 and 4 threads). Fixed: `pcs(scale=False)` (not used here) zeroed PCs 9-30 of wide-spectrum input; input too
+large to compute raises instead of returning 0 or NaN; a fork during a call no longer hangs the child's first call.
+Accepted on six CPU types (Sapphire Rapids 6426Y, Zen 2 7502, Zen 3 7543, Zen 4 8224P, Broadwell E5-2640 v4, Skylake
+5118): the same bits for 1-16 threads, its 58-case accuracy gate, Lymph_Node 50 PCs 4 threads 0.53-1.17 s (0.14-0.17x
+of 0.0.2's time), per-sample calls 0.29-0.33x, at most 1.36x the wall time with one CPU of the grant busy.
