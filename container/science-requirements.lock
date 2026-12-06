@@ -8,8 +8,8 @@
 # (commit 770cb27, built in manylinux_2_28; owner 2026-12-05 "让他用新版本"):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4
 # eca-umap is the owner's own UMAP layout (github.com/chansigit/eca-umap; decision 0029), the image wheel of its
-# release v0.1.1 (commit 4a8038d, built for this image's glibc; the CPU results bit for bit as 0.1.0's):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.1
+# release v0.1.2 (commit 40daf5d, built for this image's glibc; the CPU results bit for bit as 0.1.0's):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.2
 # eca-leiden is the owner's own Leiden (github.com/chansigit/eca-leiden; decision 0030) and eca-deg the owner's own
 # Wilcoxon DEG (github.com/chansigit/eca-deg; decision 0031), the image wheels of their releases v0.2.0 and v0.1.1
 # (commits f6c2e1e and 86bd84a, built for this image's glibc):
@@ -50,7 +50,7 @@ eca-harmony==0.2.4 --hash=sha256:73b0b1c240a42c7ac6f487ad3f82bb132674e1053f3eb7c
 eca-leiden==0.2.0+gf6c2e1e --hash=sha256:7464634551f714c7cd0f8cf9a6c20c6c19e46a61e2d3d17fa1c86374cad0ad22
 eca-neighbors==0.0.2 --hash=sha256:7ae5aaeb0f08795e7e2e1c6d1bd12562996625f65e4cfcd7b45719cc811dc36c
 eca-pca==0.0.2 --hash=sha256:fa649209cc57605a1fe58c335b3a36f663737ece2ca7665d9d0abded3fd3ccbb
-eca-umap==0.1.1+g4a8038d --hash=sha256:bab96d7e52e457551e4de00688788eb469a8d3426dc56b0ab253bb7d9b9910a6
+eca-umap==0.1.2+g40daf5d --hash=sha256:886a6290ca371decc018b72fc55306089b7094f92408c050c28727c298afd4f3
 fast-array-utils==1.5 --hash=sha256:08a349dc9cbcfaa59b98bf00e7aa36ef11ddef91128784a65d2eb63c4681b282
 fastrlock==0.8.3 --hash=sha256:5f13ec08f1adb1aa916c384b05ecb7dbebb8df9ea81abd045f60941c6283a670
 fonttools==4.60.1 --hash=sha256:8177ec9676ea6e1793c8a084a90b65a9f778771998eb919d05db6d4b1c0b114c
