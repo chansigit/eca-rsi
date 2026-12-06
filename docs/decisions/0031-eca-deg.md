@@ -51,3 +51,11 @@ give identical tables. Its genes come as a Categorical; `cellgraph.wilcoxon` kee
 `cellgraph.wilcoxon` runs on the GPU engine in a task the pool gave a GPU (`CUDA_VISIBLE_DEVICES` not empty: the
 rapids backend), on the CPU otherwise. On an RTX 2080 Ti the GPU engine gives the CPU's table for Lymph_Node byte for byte,
 the full table in 0.28 s against 0.39 s on 8 CPUs (docs/history/PERF_20261204.md).
+
+**0.1.2** (2026-12-06, release v0.1.2, commit ad305eb, image wheel `0.1.2+gad305eb`; per its session): CPU and GPU
+results 0.1.1's byte for byte (12 CPU and 48 L40S cases called as `cellgraph.wilcoxon` calls it), the same interface
+and types. Faster on the CPU (K562, every cluster against the rest, per call: Milan 4 threads 1.90-1.95 -> 1.54-1.59 s,
+Skylake-SP 4 threads 2.49-2.65 -> 2.36-2.46 s, Sapphire Rapids 64 threads 0.19 -> 0.14 s); the Python layer 3.2-3.4 ->
+2.1 ms per call. On Rome, Milan and Skylake-SP its copy buffer is larger: at most +43 MB at 50,000 rows, +102 MB at
+100,000, +358 MB near 350,000 (0 below 22,000). The DEG requests' reservation is unchanged (`from_deg_buffers`: 2 GiB plus
+four copies of the input, at most the measured ceiling); a request over it is retried at twice the memory. Its buffers ask for huge pages (madvise).

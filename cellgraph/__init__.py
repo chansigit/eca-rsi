@@ -306,7 +306,7 @@ def wilcoxon(X, labels, comparisons=None, *, names, keep=None, top_n=None):
 
     The scores are scanpy's default (the normal approximation without tie correction: every threshold here was set
     on them), on values compared to two decimals. One pass over X computes every comparison, on a thread per CPU of
-    the task, or on its GPU when the pool gave it one (CUDA_VISIBLE_DEVICES; eca-deg 0.1.1's GPU engine gives the
+    the task, or on its GPU when the pool gave it one (CUDA_VISIBLE_DEVICES; eca-deg's GPU engine gives the
     same bytes); the result depends on neither."""
     import eca_deg
     import pandas as pd
@@ -329,7 +329,7 @@ def wilcoxon(X, labels, comparisons=None, *, names, keep=None, top_n=None):
     result = eca_deg.wilcoxon(X, codes, pairs, tie_correct=False, n_threads=threads(), device=device)
     table = result.table(top_n=top_n or 0, full=top_n is None, names=np.asarray(names, dtype=object), n_threads=threads())
     group = np.asarray([g for g, _ in comparisons], dtype=object)[table["comparison"].to_numpy()]
-    return pd.DataFrame({  # names as strings: eca-deg 0.1.1 gives the genes as a Categorical
+    return pd.DataFrame({  # names as strings: eca-deg (0.1.1 on) gives the genes as a Categorical
         "group": group, "names": table["gene"].to_numpy(dtype=object), "scores": table["z"], "logfoldchanges": table["logfc"],
         "pvals": table["pval"], "pvals_adj": table["pval_adj"], "pct_nz_group": table["pct1"],
         "pct_nz_reference": table["pct2"]})
