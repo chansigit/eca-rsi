@@ -213,7 +213,7 @@ def test_pca_is_scanpys_clipped_pca():
 
 
 def test_scrublet_follows_scanpys():
-    """The same scores as sc.pp.scrublet with exact neighbours, up to the approximate search; planted doublets
+    """The scores of sc.pp.scrublet with exact neighbours (eca-doublet's are exact; the PCAs differ); planted doublets
     score above the cells they were made from."""
     counts, _ = populations(n=200, genes=300)
     rng = np.random.default_rng(1)
@@ -229,15 +229,15 @@ def test_scrublet_follows_scanpys():
     assert len(res["uns"]["doublet_scores_sim"]) == 2 * 640 and res["predicted_doublet"].dtype == bool
 
 
-def test_importing_brisc_or_eca_harmony_keeps_the_task_on_its_cpus():
-    """brisc's __init__ (and eca-harmony's before 0.2.2) widens the CPU affinity to the whole job; the pool pins each
-    task to its own CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it. eca-umap pins its threads
+def test_cellgraph_keeps_the_task_on_its_cpus():
+    """eca-harmony's __init__ before 0.2.2 (and brisc's, used until eca-doublet) widened the CPU affinity to the whole
+    job; the pool pins each task to its own CPUs (warm_pool --pin), so cellgraph puts the mask back and counts its threads from it. eca-umap pins its threads
     during a layout and gives the task its mask back afterwards, as eca-leiden does after a clustering."""
     import subprocess
     import sys
 
     code = ("import os; cpus = set(sorted(os.sched_getaffinity(0))[:2]); os.sched_setaffinity(0, cpus); import cellgraph; "
-            "cellgraph._cells(5); a = os.sched_getaffinity(0) == cpus; import numpy as np, scipy.sparse as sp; "
+            "import eca_doublet; a = os.sched_getaffinity(0) == cpus; import numpy as np, scipy.sparse as sp; "
             "x = np.random.default_rng(0).normal(size=(40, 3)); cellgraph.harmony(x, ['a', 'b'] * 20); "
             "b = os.sched_getaffinity(0) == cpus; "
             "ring = sp.csr_matrix(np.roll(np.eye(40), 1, 1) + np.roll(np.eye(40), -1, 1)); "

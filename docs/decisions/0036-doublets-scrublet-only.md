@@ -23,3 +23,15 @@ The PBMC68k release test of 0.4.23 showed what cxds does:
 - **Old outputs still read:** OSP outputs written with cxds (0.4.23-0.4.29) still give cross-sample their recorded
   threshold. MSP's doublet checks are unchanged.
 - **eca-doublet:** our own package builds Scrublet only.
+
+**eca-doublet 0.1.0 runs it** (2026-12-06; release v0.1.0, commit 7ad0fd3, built by its own session after eca-pca
+0.1.0, as the owner ordered). `cellgraph.scrublet` calls `eca_doublet.scrublet(counts, n_prin_comps, seed,
+num_threads)`: scanpy's steps and defaults as before (2 simulated doublets per cell, expected rate 0.05), the PCA by
+eca-pca, each point's simulated doublets among its exact nearest neighbours counted by eca-neighbors' `knn_counts`
+(brisc's approximate search before), the same result for 1, 2 and 4 threads. Against `cellgraph.scrublet` before, both
+on eca-pca 0.1.0 (Xeon E5-2640 v4, 4 threads; per its session): cells, HVGs and normalised matrices identical; the
+thresholds of four libraries b3k 0.256538 / 0.256538, ln10k 0.373862 / 0.361093, fat14k 0.507649 / 0.504915, liver20k
+0.622807 / 0.622807; the calls identical on the first three, on liver20k 8 against 7 (3 cells differ), all from the
+neighbours. 3.0-8.4x faster with 4 threads, 1.4-3.9x with one. Its record says `"pca": "eca-pca", "neighbours":
+"eca-neighbors"`. brisc and polars are no longer imported by ECA-RSI (they stay in the science lock until the owner
+drops them). Every experiment with its numbers is in eca-doublet's docs/experiments.md.

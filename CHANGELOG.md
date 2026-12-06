@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **eca-doublet 0.1.0 runs Scrublet** (2026-12-06, decision 0036): `cellgraph.scrublet` is our own eca-doublet, scanpy's
+  Scrublet with eca-pca's PCA and exact neighbours (eca-neighbors' `knn_counts`) instead of brisc's approximate search;
+  3.0-8.4x faster with 4 threads, the same result for any number of threads. Thresholds on four libraries equal or
+  within 0.013, calls equal on three, 3 cells differ on the fourth. brisc and polars are no longer imported.
 - **eca-pca 0.1.0 runs every PCA** (2026-12-06, decision 0033): its own block Lanczos in C++ instead of brisc's
   IRLBA, 3-14x faster (Lymph_Node's HVGs, 50 PCs, 4 threads 9.32 -> 1.10 s; PBMC68k 9.13 -> 0.66 s; per-sample calls
   about 3x), closer to the

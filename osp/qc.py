@@ -428,8 +428,8 @@ def qc_one_sample(
       4. Not a removal (#70): with run_scrublet=True, doublet detection sets
          obs["doublet_score"] and obs["qc_doublet"] and keeps the cell; MSP decides
          doublets against the library's threshold (decision 0027). The method
-         is Scrublet (decision 0036; cellgraph.scrublet: scanpy's Scrublet with
-         eca-pca's PCA and brisc's neighbour search) within the single sample; no
+         is Scrublet (decision 0036; cellgraph.scrublet: eca-doublet, scanpy's
+         Scrublet with eca-pca's PCA and exact neighbours) within the single sample; no
          batch_key needed. Scrublet's predicted_doublet call rests
          on an automatic threshold that is unreliable when the simulated score
          histogram is not bimodal, so the summary also records the threshold
@@ -609,8 +609,7 @@ def qc_one_sample(
         run_scrublet = False
     if run_scrublet:
         n_prin_comps = min(30, ad.n_obs - 1, ad.n_vars - 1)
-        # scanpy's Scrublet with eca-pca's PCA and brisc's neighbour search (decisions 0027, 0036): the exact
-        # search was 10.5 and the PCA 6.3 of its 26.5 s on a 20,000-cell sample (2 threads)
+        # eca-doublet's Scrublet: scanpy's, with eca-pca's PCA and exact neighbours (decision 0036)
         res = cellgraph.scrublet(ad.X, n_prin_comps=max(1, n_prin_comps))
         ad.obs["doublet_score"], ad.obs["predicted_doublet"] = res["doublet_score"], res["predicted_doublet"]
         ad.uns["scrublet"] = res["uns"]

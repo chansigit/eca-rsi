@@ -1,6 +1,6 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
 0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; its own block Lanczos since 0.1.0), our own
-eca-neighbors the graph's neighbour search (exact; decision 0035), brisc Scrublet's neighbour search; the graph
+eca-neighbors the graph's neighbour search (exact; decision 0035), our own eca-doublet Scrublet (decision 0036); the graph
 is scanpy's UMAP-weighted
 graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision 0030) through leiden() /
 leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP layout our own eca-umap
@@ -14,19 +14,19 @@ unclipped, a gene detected in a few cells pulled them into clusters of their own
 one T-cell lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (what sc.pp.neighbors gives, from
 eca_umap.fuzzy_graph) on the exact neighbours eca-neighbors finds (brisc's approximate search until 0.4.30): brisc's
 shared-nearest-neighbour graph cut the same cells into 16 clusters and twice the standissect fragments. store() writes it in scanpy's layout, so PAGA, a Leiden restricted to
-one cluster, msp's overcluster and zmip's lineage plan read it unchanged. scrublet() is scanpy's Scrublet with its PCA
-and its neighbour search on brisc."""
+one cluster, msp's overcluster and zmip's lineage plan read it unchanged. scrublet() is eca-doublet's Scrublet: scanpy's,
+with eca-pca's PCA and exact neighbours counted by eca-neighbors."""
 import os
 
 import numpy as np
 import scipy.sparse as sp
 
 # Below this many cells callers keep their scanpy path, as they do on a GPU worker (set for brisc in decision 0027: its
-# Leiden at resolution 2 put each of 20 cells in a cluster of its own and stopped).
+# Leiden at resolution 2 put each of 20 cells in a cluster of its own and stopped; brisc is no longer used).
 MIN_CELLS = 100
-# The CPUs this task may use: the pool pins each task to its own (warm_pool --pin). Read before brisc is imported, whose
-# __init__ widens the affinity to every CPU of the job (os.sched_setaffinity(0, range(os.cpu_count()))); _brisc() puts
-# it back, so brisc and everything after it in the process keep to the task's CPUs.
+# The CPUs this task may use: the pool pins each task to its own (warm_pool --pin). Read at import, before a library can
+# widen the affinity to every CPU of the job (eca-harmony's import did before 0.2.2, brisc's did); _keep_affinity() puts
+# it back.
 _AFFINITY = os.sched_getaffinity(0)
 
 
@@ -36,28 +36,9 @@ def threads() -> int:
 
 
 def _keep_affinity():
-    """Put back the task's CPU mask: brisc's and eca-harmony's imports widen it to every CPU of the job."""
+    """Put back the task's CPU mask, should an import have widened it to every CPU of the job."""
     if os.sched_getaffinity(0) != _AFFINITY:
         os.sched_setaffinity(0, _AFFINITY)
-
-
-def _brisc():
-    """brisc's SingleCell, with the task's CPU affinity restored after brisc's import widened it."""
-    from brisc import SingleCell
-
-    _keep_affinity()
-    return SingleCell
-
-
-def _cells(n_obs, X=None, var=None, obs=None, obsm=None):
-    import polars as pl
-
-    SingleCell = _brisc()
-
-    X = sp.csr_array((n_obs, 1), dtype=np.float32) if X is None else sp.csr_array(X, dtype=np.float32)
-    var = pl.DataFrame({"_gene": np.arange(X.shape[1]).astype(str), **(var or {})})
-    obs = pl.DataFrame({"_cell": np.arange(n_obs).astype(str), **(obs or {})})
-    return SingleCell(X=X, obs=obs, var=var, obsm=obsm or {}, num_threads=threads()).skip_qc()
 
 
 def pca(X, hvg, n_comps) -> np.ndarray:
@@ -131,12 +112,6 @@ def umap_layout(rep, connectivities) -> np.ndarray:
     _keep_affinity()
     rep = np.ascontiguousarray(rep, dtype=np.float32)
     return eca_umap.umap(rep, graph=sp.csr_matrix(connectivities), min_dist=0.5, seed=0, num_threads=threads())
-
-
-def _knn(cells, k):
-    """Each cell's k nearest other cells in brisc's IVF search: (indices, Euclidean distances), cells x k."""
-    s = cells.neighbors(QC_column=None, num_neighbors=int(k))
-    return np.asarray(s.obsm["neighbors"], dtype=np.int64), np.sqrt(np.maximum(np.asarray(s.obsm["distances"], dtype=np.float64), 0))
 
 
 def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
@@ -337,69 +312,11 @@ def wilcoxon(X, labels, comparisons=None, *, names, keep=None, top_n=None):
 
 def scrublet(counts, n_prin_comps=30, seed=0) -> dict:
     """sc.pp.scrublet at the defaults osp ran through 0.4.22 (one library, 2 simulated doublets per cell, expected
-    doublet rate 0.05), with its two slow steps on brisc: the PCA (fitted to the observed cells, the simulated doublets
-    projected onto its axes, as Scrublet does) and the neighbour search (approximate, Scrublet's own default; as in
-    scanpy, a point's score counts its k_adj - 1 nearest other points over k_adj). Returns doublet_score (NaN for a cell
-    scanpy's filter drops: under 3 genes), predicted_doublet (all False when no threshold is found) and the
-    uns['scrublet'] record osp and msp read: doublet_scores_sim, parameters, and threshold when one was found."""
-    import anndata as an
-    import scanpy as sc
-    from skimage.filters import threshold_minimum
+    doublet rate 0.05), by our own eca-doublet (decision 0036): scanpy's steps, eca-pca's PCA, each point's simulated
+    doublets among its exact nearest neighbours counted by eca-neighbors; the same for any number of threads. Returns
+    doublet_score (NaN for a cell scanpy's filter drops: under 3 genes), predicted_doublet (all False when no threshold
+    is found) and the uns['scrublet'] record osp and msp read: doublet_scores_sim, parameters, and threshold when one
+    was found."""
+    import eca_doublet
 
-    expected_rate = 0.05
-    n_cells = counts.shape[0]
-    a = an.AnnData(sp.csr_matrix(counts, dtype=np.float32))
-    a.obs_names = np.arange(n_cells).astype(str)
-    sc.pp.filter_genes(a, min_cells=3)
-    sc.pp.filter_cells(a, min_genes=3)
-    kept = a.obs_names.astype(int)
-    # the doublets are simulated from raw counts of the genes left after normalisation and variable-gene selection
-    a.layers["raw"] = a.X.copy()
-    sc.pp.normalize_total(a)
-    a.layers["log1p"] = a.X.copy()
-    sc.pp.log1p(a, layer="log1p")
-    sc.pp.highly_variable_genes(a, layer="log1p")
-    a = a[:, a.var["highly_variable"].to_numpy()].copy()
-    sim = sc.pp.scrublet_simulate_doublets(a, layer="raw", sim_doublet_ratio=2.0, synthetic_doublet_umi_subsampling=1.0, random_seed=seed)
-    sc.pp.normalize_total(a, target_sum=1e6)
-    sc.pp.normalize_total(sim, target_sum=1e6)
-    obs, simx = sp.csr_matrix(a.X, dtype=np.float64), sp.csr_matrix(sim.X, dtype=np.float64)
-    n_obs, n_sim = obs.shape[0], simx.shape[0]
-    # the PCA of the z-scores with the observed cells' gene means and deviations (ddof=1), z = y - mean/sd with
-    # y = X/sd: brisc scales and centres the observed cells itself (fast; any other ddof only scales every PC by one
-    # factor, and the distances with it), and the axes come back from its PCs (pcs = centred(y) @ axes), so the
-    # simulated doublets project onto the same axes
-    mean = np.asarray(obs.mean(axis=0)).ravel()
-    sd = np.sqrt((np.asarray(obs.multiply(obs).mean(axis=0)).ravel() - mean**2) * n_obs / (n_obs - 1))
-    sd[sd == 0] = 1
-    y, y_sim = obs @ sp.diags(1 / sd), simx @ sp.diags(1 / sd)
-    import eca_pca
-
-    pcs = eca_pca.pcs(obs, min(n_prin_comps, n_obs - 1, y.shape[1] - 1), scale=True, num_threads=threads())
-    pcs = pcs.astype(np.float64)
-    axes = (y.T @ pcs) / (pcs**2).sum(axis=0)
-    shift = (mean / sd) @ axes
-    manifold = np.vstack([y @ axes - shift, y_sim @ axes - shift]).astype(np.float32)
-    k = round(0.5 * np.sqrt(n_obs))
-    k_adj = round(k * (1 + n_sim / float(n_obs)))
-    idx, _ = _knn(_cells(n_obs + n_sim, obsm={"pca": manifold}), k_adj - 1)
-    n_sim_neigh = (idx >= n_obs).sum(axis=1)
-    # Scrublet's Bayesian score: the doublet likelihood from the share of simulated doublets among the neighbours
-    rho, r, nn = expected_rate, n_sim / float(n_obs), float(k_adj)
-    q = (n_sim_neigh + 1) / (nn + 2)
-    score = q * rho / r / (1 - rho - q * (1 - rho - rho / r))
-    score_obs, score_sim = score[:n_obs], score[n_obs:]
-    record = {"doublet_scores_sim": score_sim,
-              "parameters": {"expected_doublet_rate": expected_rate, "sim_doublet_ratio": 2.0, "n_neighbors": k,
-                             "random_state": seed, "pca": "eca-pca", "neighbours": "brisc"}}
-    doublet_score = np.full(n_cells, np.nan)
-    doublet_score[kept] = score_obs
-    predicted = np.zeros(n_cells, dtype=bool)
-    try:
-        threshold = float(threshold_minimum(score_sim))
-    except Exception:  # noqa: BLE001 -- scanpy's rule: no threshold, nothing called, the scores stay
-        threshold = None
-    if threshold is not None:
-        record["threshold"] = threshold
-        predicted[kept] = score_obs > threshold
-    return {"doublet_score": doublet_score, "predicted_doublet": predicted, "uns": record}
+    return eca_doublet.scrublet(counts, n_prin_comps=n_prin_comps, seed=seed, num_threads=threads())
