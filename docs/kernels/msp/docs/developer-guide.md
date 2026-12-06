@@ -68,7 +68,7 @@ scaled-HVG PCA, Harmony, neighbors, Leiden, and UMAP. All genes remain in the
 output. A single batch skips Harmony and uses PCA directly.
 
 Since decision 0027 (amended in 0.4.24) a CPU run of 100 cells or more goes
-through the `cellgraph` package: eca-pca's IRLBA PCA of the scaled HVGs
+through the `cellgraph` package: eca-pca's PCA of the scaled HVGs
 clipped at 10 (as `sc.pp.scale(max_value=10)`; decision 0033), eca-harmony's
 Harmony (0028), eca-neighbors' exact neighbour search (`obsp["distances"]`;
 0035), scanpy's UMAP-weighted graph on those neighbours

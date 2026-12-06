@@ -23,5 +23,19 @@ Every GPU task with a PCA failed (OSP per-sample, cross-sample, zoom-in; measure
 - `cellgraph.pca` calls `pca_gpu` in a task the pool gave a GPU (`CUDA_VISIBLE_DEVICES` not empty), `pca` otherwise;
   Scrublet's PCA is `pcs`. OSP's and MSP's GPU branches no longer call rapids-singlecell's PCA; a GPU task keeps RAPIDS
   for its neighbour graph. Below 100 cells the PCA stays scikit-learn's, as before.
-- The science lock pins the wheel `eca_pca-0.0.2-py3-none-any.whl` of release v0.0.2 (commit 849d5a0; pure Python,
-  brisc imported).
+- The science lock pinned the wheel `eca_pca-0.0.2-py3-none-any.whl` of release v0.0.2 (commit 849d5a0; pure Python,
+  brisc imported); since 2026-12-06 it pins 0.1.0 (below).
+
+**0.1.0** (2026-12-06, release v0.1.0, main a24a072, wheel `eca_pca-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl`; per
+its session): its own block Lanczos in C++ replaces brisc's IRLBA; the scaled matrix stays sparse; its own thread pool
+instead of libgomp (a busy CPU of the grant no longer slows it tens of times, PERF_20261204.md); imports numpy (and
+scipy for dense input) only. The same API and contract (float32, the CPU mask restored, scaling inside
+`pcs(scale=True)`, the same bits for any number of threads on one machine, signs as scanpy's svd_flip). On a shared
+Xeon 5118: Lymph_Node's HVGs, 50 PCs, 1 / 4 threads 3.62 / 1.10 s (0.0.2 19.34 / 9.32 s); PBMC68k 50 PCs 4 threads
+0.66 s (9.13 s); 980,000 cells 30 PCs 6.23 s and +4.25 GB (48.2 s, +9.55 GB); per-sample calls 0.34x of 0.0.2's time,
+weighted by calls; 15-40 ms more in a new process (1.5-5 s). Closer to the exact PCs (Procrustes error against
+float64: Lymph_Node 2.4e-7, 0.0.2 2.3e-6; PBMC68k 4.2e-6, 0.0.2 1.6e-4). The PCs differ from 0.0.2's in the last
+bits, so clusters and Scrublet's scores move as with another seed; across CPU models the bits may differ (owner's
+rule, reproducibility on one machine only). It raises if another thread of the process changes OpenBLAS's thread
+count during a call (nothing in ECA-RSI does); `pca_gpu` still runs on the CPU until 0.2.0. ECA-RSI's suite with it:
+1071 passed (no test held 0.0.2's bits).

@@ -15,9 +15,9 @@
 # (commits f6c2e1e and ad305eb, built for this image's glibc):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.0
 # and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.2
-# eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), 0.0.x a pure-Python stand-in on brisc, the
-# wheel of its release v0.0.2 (commit 849d5a0):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.2
+# eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), its own block Lanczos in C++ since 0.1.0, the
+# wheel of its release v0.1.0 (main a24a072; cp311-abi3, manylinux_2_34, x86-64-v3):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.0
 # eca-neighbors is our own exact neighbour search (github.com/chansigit/eca-neighbors; decision 0035), the cp312 wheel
 # of its release v0.0.2 (commit f15ad3d, C and AVX2, built in python:3.12-trixie):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.2
@@ -49,7 +49,7 @@ eca-deg==0.1.2+gad305eb --hash=sha256:59df7bddec471e7ebc10f774645560c93a462f36d3
 eca-harmony==0.2.4 --hash=sha256:73b0b1c240a42c7ac6f487ad3f82bb132674e1053f3eb7c2c0be873e03768240
 eca-leiden==0.2.0+gf6c2e1e --hash=sha256:7464634551f714c7cd0f8cf9a6c20c6c19e46a61e2d3d17fa1c86374cad0ad22
 eca-neighbors==0.0.2 --hash=sha256:7ae5aaeb0f08795e7e2e1c6d1bd12562996625f65e4cfcd7b45719cc811dc36c
-eca-pca==0.0.2 --hash=sha256:fa649209cc57605a1fe58c335b3a36f663737ece2ca7665d9d0abded3fd3ccbb
+eca-pca==0.1.0 --hash=sha256:f66a09436e55cc512756af032bceae17455f41c53fdc884cb3788e06489825ef
 eca-umap==0.1.2+g40daf5d --hash=sha256:886a6290ca371decc018b72fc55306089b7094f92408c050c28727c298afd4f3
 fast-array-utils==1.5 --hash=sha256:08a349dc9cbcfaa59b98bf00e7aa36ef11ddef91128784a65d2eb63c4681b282
 fastrlock==0.8.3 --hash=sha256:5f13ec08f1adb1aa916c384b05ecb7dbebb8df9ea81abd045f60941c6283a670

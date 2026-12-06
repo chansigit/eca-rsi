@@ -1,5 +1,5 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
-0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; 0.0.x on brisc's IRLBA), our own
+0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; its own block Lanczos since 0.1.0), our own
 eca-neighbors the graph's neighbour search (exact; decision 0035), brisc Scrublet's neighbour search; the graph
 is scanpy's UMAP-weighted
 graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision 0030) through leiden() /
@@ -64,7 +64,7 @@ def pca(X, hvg, n_comps) -> np.ndarray:
     """PCs of the highly variable genes `hvg` (boolean per gene) of the log-normalised X (normalize_total and log1p,
     which the caller has already): each gene of `hvg` scaled to zero mean and unit variance and clipped at 10, then
     PCA; float32, cells x n_comps, sc.pp.scale(max_value=10) and PCA on X[:, hvg]. By eca-pca on the task's CPUs
-    (decision 0033), its GPU entry in a task the pool gave a GPU (CUDA_VISIBLE_DEVICES not empty; 0.0.x runs that on
+    (decision 0033), its GPU entry in a task the pool gave a GPU (CUDA_VISIBLE_DEVICES not empty; 0.1.x runs that on
     the CPU too)."""
     import eca_pca
 

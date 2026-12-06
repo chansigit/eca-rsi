@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **eca-pca 0.1.0 runs every PCA** (2026-12-06, decision 0033): its own block Lanczos in C++ instead of brisc's
+  IRLBA, 3-14x faster (Lymph_Node's HVGs, 50 PCs, 4 threads 9.32 -> 1.10 s; PBMC68k 9.13 -> 0.66 s; per-sample calls
+  about 3x), closer to the
+  exact PCs; the PCs differ from 0.4.29's in the last bits, so clusters and doublet scores move as with another seed.
 - **eca-neighbors 0.0.2, eca-umap 0.1.2, eca-leiden 0.2.0 and eca-deg 0.1.2 in the science lock** (2026-12-06). eca-neighbors 0.0.2 is eca-doublet's
   search in C (owner: "要把它的做法搬到 eca-neighbors"): the same neighbours as 0.0.1, distances bit for bit, no
   numba compilation at the first call. 4 threads, CPU s, 0.0.1 / 0.0.2 on a quiet EPYC 8224P: Lymph_Node k 14 3.75 /

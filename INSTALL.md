@@ -33,7 +33,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.2+g40daf5d (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.0+gf6c2e1e (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.2+gad305eb (the owner's image wheel, see the science lock) |
-| eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.0.2 (pure Python, the stand-in on brisc) |
+| eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.1.0 (its own block Lanczos in C++; its release wheel, see the science lock) |
 | eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.2 (C, AVX2; our cp312 wheel, see the science lock) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
@@ -348,7 +348,7 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.2 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.0 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.2 \
-  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.0.2 \
+  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.0 \
   --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.2
 ```
 
@@ -389,9 +389,10 @@ releases `v0.2.0` and `v0.1.2` (commits f6c2e1e and ad305eb) carry general wheel
 engine with the CUDA runtime inside, eca-leiden's loaded only by `eca_leiden.gpu`); the science lock pins the image wheels (their sha256 are the releases'
 asset digests).
 
-eca-pca ([chansigit/eca-pca](https://github.com/chansigit/eca-pca), our own PCA, decision 0033): 0.0.x is pure Python
-on brisc; release `v0.0.2` (commit 849d5a0) carries its wheel `eca_pca-0.0.2-py3-none-any.whl`, which the science lock
-pins (sha256 = the asset digest).
+eca-pca ([chansigit/eca-pca](https://github.com/chansigit/eca-pca), our own PCA, decision 0033): since 0.1.0 its own
+block Lanczos in C++ (0.0.x ran brisc's IRLBA); release `v0.1.0` (main a24a072) carries its wheel
+`eca_pca-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` (x86-64-v3), which the science lock pins (sha256 = the asset
+digest).
 
 eca-neighbors ([chansigit/eca-neighbors](https://github.com/chansigit/eca-neighbors), our own exact neighbour search,
 decision 0035): C with AVX2 and OpenMP (x86-64-v3); release `v0.0.2` (commit f15ad3d) carries its wheel

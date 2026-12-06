@@ -46,7 +46,7 @@ def test_pca_takes_eca_pcas_gpu_entry_in_a_gpu_task(monkeypatch):
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     on_cpu = cellgraph.pca(lognorm(counts), np.ones(counts.shape[1], dtype=bool), 10)
     assert seen == []
-    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")  # the pool gave the task a GPU (eca-pca 0.0.x: the CPU's bytes)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")  # the pool gave the task a GPU (eca-pca 0.1.x: the CPU's bytes)
     assert np.array_equal(cellgraph.pca(lognorm(counts), np.ones(counts.shape[1], dtype=bool), 10), on_cpu) and seen == [2]
 
 
