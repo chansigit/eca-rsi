@@ -184,7 +184,7 @@ def compute_lineage(sub, name, labels, markers, outdir, *, batch_col, species,
     expected = sub.obs_names.copy()
     integrate_adata(sub, batch_col, str(outdir), species=species, resolutions=(1., 2.),
         n_top_genes=n_top_genes, n_pcs=n_pcs, n_neighbors=n_neighbors,
-        meta_extra={'zmip_lineage': name, 'zmip_coarse_labels': list(labels)}, defer_deg=True, library_col=library_col,
+        meta_extra={'zmip_lineage': name, 'zmip_coarse_labels': list(labels)}, library_col=library_col,
         write=False)
     if not sub.obs_names.equals(expected):
         raise ValueError('Integration changed lineage membership without an exclusion ledger')

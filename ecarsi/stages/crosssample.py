@@ -303,7 +303,6 @@ def integrate(data, inspected_ref, inclusion_ref, destination, inputs):
     backend = os.environ.get('RSI_COMPUTE_BACKEND', 'cpu')
     if cfg['compute_backend'] not in {'auto', backend}:
         raise ValueError('Backend does not match the Pool grant')
-    os.environ['MSP_COMPUTE_ENDPOINT'] = 'local'
     os.environ['MSP_COMPUTE_GPU'] = '1' if backend == 'rapids' else '0'
     integrate_adata(
         data,
@@ -314,7 +313,6 @@ def integrate(data, inspected_ref, inclusion_ref, destination, inputs):
         n_top_genes=cfg['n_top_genes'],
         n_pcs=cfg['n_pcs'],
         n_neighbors=cfg['n_neighbors'],
-        defer_deg=True,
         library_col=SAMPLE_KEY,  # the doublet checks compare RNA within a cluster and OSP library (#70)
         inputs=inputs,
         meta_extra={'compute_backend': backend, 'workflow': 'cross-sample-v2'},

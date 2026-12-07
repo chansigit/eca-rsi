@@ -301,10 +301,6 @@ def test_report_renders_inspection_evidence_and_escapes_model_text(tmp_path):
     assert "Cell-level action rules" in text and "mixed markers" in text
     assert "&lt;script&gt;not executable&lt;/script&gt;" in text
     assert "&lt;b&gt;Detailed inspection notes&lt;/b&gt;" in text
-    state = tmp_path / ".msp-state"
-    state.mkdir()
-    (state / "inspect.pending").touch()
-    assert "Five-test evidence" not in Path(generate_report(tmp_path)).read_text()
 
 
 def test_palette_uses_stanhue_in_category_order_and_falls_back_loudly(monkeypatch, caplog):

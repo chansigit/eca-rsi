@@ -8,9 +8,9 @@ import pytest
 import scanpy as sc
 from scipy import sparse
 
-import msp.integrate as integrate
-import msp.resources as resources
 from msp.evidence import DegTables, cluster_order, load_paga_neighbors, load_removal_mask
+
+from .synthetic_data import deg_tables
 
 
 def test_removal_mask_preserves_cell_ids_and_alignment(tmp_path):
@@ -58,18 +58,16 @@ def test_cluster_annotations_preserve_csv_contract(tmp_path, monkeypatch, second
             {"k": pd.Categorical(["0"] * 12 + ["1"] * second_size)},
             index=[f"c{i}" for i in range(12 + second_size)],
         ),
+        obsm={"X_pca_harmony": rng.normal(size=(12 + second_size, 5)).astype(np.float32)},
     )
-    data.raw = data.copy()
 
     def paga(subset, groups):
         edge = 1 if connected else 0
         subset.uns["paga"] = {"connectivities": sparse.csr_matrix([[0, edge], [edge, 0]])}
 
-    # Graph construction is unrelated to the DEG serialization regression.
-    monkeypatch.setattr(sc.pp, "neighbors", lambda *args, **kwargs: None)
+    # The graph is unrelated to the DEG serialization regression: PAGA's is set.
     monkeypatch.setattr(sc.tl, "paga", paga)
-    monkeypatch.setattr(resources, "available_cpus", lambda: 1)
-    integrate._cluster_annotations(data, np.zeros(data.n_obs, dtype=bool), ["k"], [1.0], tmp_path)
+    deg_tables(data, ["k"], tmp_path)
 
     global_df = pd.read_csv(tmp_path / "deg_global_k.csv", dtype={"group": str})
     expected_groups = {"0"} if second_size < 10 else {"0", "1"}

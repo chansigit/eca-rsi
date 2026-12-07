@@ -1,38 +1,28 @@
-"""Split execution preserves legacy evidence and publishes an immutable SQL view."""
-import json
+"""Integration leaves the DEG stage's input; the DEG tables publish an immutable SQL view."""
 import sqlite3
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from .synthetic_data import write_samples
+from .synthetic_data import run_deg, write_samples
 from msp.integrate import integrate_adata, load_and_merge
-from msp.integrate.deg import compute_deg, load_deg_input, write_deg_results
+from msp.integrate.deg import compute_deg, load_deg_input
 from msp.evidence import DegTables
-from msp.steps import step_pending
 
 
 def test_deferred_integration_and_readonly_database(tmp_path):
     inputs = write_samples(tmp_path)
     arguments = dict(batch_col='sample_id', species='human', resolutions=(.3,1.,2.),
                      n_top_genes=30,n_pcs=10,n_neighbors=10)
-    legacy, split = tmp_path/'legacy', tmp_path/'split'
-    for directory, deferred in ((legacy,False),(split,True)):
-        integrate_adata(load_and_merge(inputs,'sample_id'),outdir=str(directory),defer_deg=deferred,**arguments)
-    assert step_pending(split,'integrate') and not step_pending(legacy,'integrate')
+    split = tmp_path/'split'
+    integrate_adata(load_and_merge(inputs,'sample_id'),outdir=str(split),**arguments)
     assert not list(split.glob('deg_global_*.csv'))
     data = load_deg_input(split/'deg_input')
     from scipy import sparse
     assert not (data.X.data if sparse.issparse(data.X) else data.X).flags.writeable
-    plan = json.loads((split/'deg_plan.json').read_text())
-    results=[]
-    for item,frames in zip(plan['plan'],compute_deg(data,plan['plan']),strict=True):
-        for cluster in [None,*item['cats']]:
-            results.append((item['key'],'global' if cluster is None else 'local',cluster,frames[cluster]))
-    write_deg_results({**plan,'results':results},plan['keys'],str(split))
-    for original in legacy.glob('deg_*.csv'):
-        pd.testing.assert_frame_equal(pd.read_csv(original),pd.read_csv(split/original.name))
+    run_deg(split)
+    assert {p.name for p in split.glob('deg_*.csv')} == {f'deg_{view}_msp_leiden_r{r}.csv' for view in ('global','local') for r in ('1.0','2.0')}
     with DegTables(split,'msp_leiden_r2.0') as tables:
         expected=tables.sql('SELECT count(*) AS n FROM deg')
         tables.write_database(tmp_path/'deg.sqlite',provenance={'version':'one'})

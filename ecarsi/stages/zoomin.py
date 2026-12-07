@@ -125,7 +125,6 @@ def compute(subset_ref, marker_ref, destination):
     backend = os.environ.get('RSI_COMPUTE_BACKEND', 'cpu')
     if cfg['compute_backend'] not in {'auto', backend}:
         raise ValueError('Backend differs from the Pool grant')
-    os.environ['MSP_COMPUTE_ENDPOINT'] = 'local'
     os.environ['MSP_COMPUTE_GPU'] = '1' if backend == 'rapids' else '0'
     line = source['lineage']
     data = data_from(source, 'subset.h5ad')

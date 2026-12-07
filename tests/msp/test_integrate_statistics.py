@@ -11,7 +11,6 @@ import pytest
 import scanpy as sc
 from scipy import sparse
 
-import msp.resources as resources
 from msp.integrate import (
     BIG_SIBLING_FRAC,
     BIG_SIBLING_N,
@@ -19,7 +18,6 @@ from msp.integrate import (
     STRESS_HIT_THRESHOLD,
     _build_removal_mask,
     _cell_level_outliers,
-    _cluster_annotations,
     _is_stress_gene,
     _leiden_cluster_qc_violins,
     _minor_sibling_qc,
@@ -27,6 +25,8 @@ from msp.integrate import (
     _stress_hits,
 )
 from msp.integrate.deg import _mito_hits, write_deg_results
+
+from .synthetic_data import deg_tables
 
 # ---------------------------------------------------------------- minor-sibling QC
 
@@ -267,9 +267,7 @@ def two_cluster_graph(monkeypatch):
     def paga(subset, groups):
         subset.uns["paga"] = {"connectivities": sparse.csr_matrix([[0, 1], [1, 0]])}
 
-    monkeypatch.setattr(sc.pp, "neighbors", lambda *args, **kwargs: None)
     monkeypatch.setattr(sc.tl, "paga", paga)
-    monkeypatch.setattr(resources, "available_cpus", lambda: 1)
 
 
 @pytest.mark.parametrize("stress_names", [True, False])
@@ -280,10 +278,10 @@ def test_stress_clusters_flag_either_view_and_merge_the_verdict(tmp_path, monkey
         np.log1p(rng.poisson(2, (24, 8))).astype(float),
         obs=pd.DataFrame({"k": pd.Categorical(["0"] * 12 + ["1"] * 12)}, index=[f"c{i}" for i in range(24)]),
         var=pd.DataFrame(index=genes),
+        obsm={"X_pca_harmony": rng.normal(size=(24, 5)).astype(np.float32)},
     )
-    data.raw = data.copy()
     two_cluster_graph(monkeypatch)
-    _cluster_annotations(data, np.zeros(data.n_obs, dtype=bool), ["k"], [1.0], tmp_path)
+    deg_tables(data, ["k"], tmp_path)
     stress = pd.read_csv(tmp_path / "stress_clusters.csv", dtype={"cluster": str})
     assert set(stress["view"]) == {"global", "local"} and set(stress["cluster"]) == {"0", "1"}
     if stress_names:

@@ -34,7 +34,6 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 
-from .steps import STEPS, step_pending
 
 CSS = """
 body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 2rem auto; max-width: 1400px; color: #1a1a1a; padding: 0 1rem; }
@@ -463,7 +462,7 @@ def _section_fractal_heatmap(outdir: str, fractal_figs: list[str]) -> str:
 
 
 def _load_stress_lookup(outdir: str) -> dict[tuple[str, str, str], dict]:
-    """stress_clusters.csv, written by msp.integrate._cluster_annotations —
+    """stress_clusters.csv, written by msp.integrate.deg.write_deg_results —
     the report only reads/displays it, computation lives with the rest of
     the pipeline. Keyed (key, cluster, view); recommend_removal is already
     merged across global+local for that (key, cluster) there."""
@@ -936,29 +935,17 @@ def generate_report(outdir: str, out_html: str | None = None, title: str | None 
     qc_figs = [p for p in qc_figs if p not in violins]
 
     title = title or compose_title("cross-sample integration · inspection · annotation (msp)", outdir)
-    pending = [step for step in STEPS if step_pending(outdir, step)]
-    sections = []
-    if "integrate" not in pending:
-        sections = [
-            ("sample-summary", _section_sample_summary(outdir)),
-            ("umaps", _section_umaps(umap_figs, standissect_figs, qc_figs)),
-            ("per-cluster-qc", _section_per_cluster(outdir, violins, fractal_figs)),
-            ("leiden-qc", _section_leiden_qc(outdir, leiden_violin_figs)),
-            ("deg", _section_deg(outdir, preannotation_figs=preannotation_figs)),
-        ]
-        if "inspect" not in pending:
-            sections.append(("inspection", _section_inspection(outdir, inspection_figs)))
-        if "annotate" not in pending:
-            sections.append(("annotation", _section_annotation(outdir, annotation_figs)))
-    sections, toc = _number_sections(sections)
+    sections, toc = _number_sections([
+        ("sample-summary", _section_sample_summary(outdir)),
+        ("umaps", _section_umaps(umap_figs, standissect_figs, qc_figs)),
+        ("per-cluster-qc", _section_per_cluster(outdir, violins, fractal_figs)),
+        ("leiden-qc", _section_leiden_qc(outdir, leiden_violin_figs)),
+        ("deg", _section_deg(outdir, preannotation_figs=preannotation_figs)),
+        ("inspection", _section_inspection(outdir, inspection_figs)),
+        ("annotation", _section_annotation(outdir, annotation_figs)),
+    ])
 
     header = f'<h1>{html.escape(title)}</h1><p class="meta">source dir: {html.escape(os.path.abspath(outdir))}</p>'
-    if pending:
-        header += (
-            '<p class="hint">Incomplete steps: '
-            + ", ".join(pending)
-            + ". Only completed upstream results are shown.</p>"
-        )
     body = f'{header}<div class="layout">{toc}<div class="content">{"".join(sections)}</div></div>'
     html_doc = (
         "<!DOCTYPE html><html><head><meta charset='utf-8'>"

@@ -8,9 +8,14 @@ integration runs on in seconds.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import anndata as ad
 import numpy as np
 import pandas as pd
+
+from msp.integrate.deg import compute_deg, load_deg_input, prepare_deg, write_deg_results
 
 N_GENES = 60
 N_POPULATIONS = 3
@@ -56,3 +61,25 @@ def write_samples(root):
         make_sample(name, rng, scale).write_h5ad(path)
         paths.append(path)
     return paths
+
+
+def write_deg(data, plan, outdir):
+    """What the pool's DEG requests and their assembly write (ecarsi.stages.common): every comparison of `plan`
+    (prepare_deg's, with "keys") on `data`, then write_deg_results."""
+    results = []
+    for item, frames in zip(plan["plan"], compute_deg(data, plan["plan"]), strict=True):
+        results += [(item["key"], "global" if c is None else "local", c, frames[c]) for c in [None, *item["cats"]]]
+    write_deg_results({**plan, "results": results}, plan["keys"], str(outdir))
+
+
+def run_deg(outdir):
+    """The DEG stage on what integrate_adata left in outdir (deg_input/, deg_plan.json)."""
+    outdir = Path(outdir)
+    write_deg(load_deg_input(outdir / "deg_input"), json.loads((outdir / "deg_plan.json").read_text()), outdir)
+
+
+def deg_tables(data, keys, outdir):
+    """The DEG tables of `data` (log-normalised X, categorical obs[keys], obsm X_pca_harmony), all cells eligible."""
+    labels = {k: (data.obs[k].cat.codes.to_numpy(), list(data.obs[k].cat.categories)) for k in keys}
+    eligible, plan = prepare_deg(data.X, list(data.var_names), labels, {}, data.obsm["X_pca_harmony"], keys)
+    write_deg(eligible, {**plan, "keys": keys}, outdir)

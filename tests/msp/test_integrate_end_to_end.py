@@ -8,11 +8,10 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
-from .synthetic_data import CELLS_PER_POPULATION, N_POPULATIONS, SAMPLES, write_samples
+from .synthetic_data import CELLS_PER_POPULATION, N_POPULATIONS, SAMPLES, run_deg, write_samples
 
 from msp import generate_report, integrate_adata, load_and_merge
 from msp.evidence import DegTables, load_paga_neighbors, load_removal_mask
-from msp.steps import begin_step, step_pending
 
 N_CELLS = len(SAMPLES) * N_POPULATIONS * CELLS_PER_POPULATION
 
@@ -22,7 +21,6 @@ def integrated(tmp_path_factory):
     root = tmp_path_factory.mktemp("synthetic")
     inputs = write_samples(root)
     out = root / "msp_out"
-    begin_step(out, "annotate")  # an older interrupted annotation is superseded by a fresh upstream run
     records = []
     handler = logging.Handler()
     handler.emit = records.append
@@ -45,6 +43,7 @@ def integrated(tmp_path_factory):
     finally:
         logger.removeHandler(handler)
         logger.setLevel(previous_level)
+    run_deg(out)
     LOG_RECORDS.extend(records)
     return out, data, summary
 
@@ -63,10 +62,11 @@ def test_pipeline_progress_goes_through_the_msp_logger(integrated):
 def test_pipeline_writes_every_integrate_artifact(integrated):
     out, data, summary = integrated
     assert summary["n_cells"] == N_CELLS and summary["n_samples"] == 2
-    assert not any(step_pending(out, step) for step in ("integrate", "inspect", "annotate"))
     for name in (
         "integrated.h5ad",
         "integration_summary.csv",
+        "deg_plan.json",
+        "deg_input/metadata.h5ad",
         "per_sample_qc.csv",
         "cluster_qc_standissect_product.csv",
         "cluster_qc_msp_leiden_r1.0.csv",
@@ -145,4 +145,3 @@ def test_report_renders_every_integrate_section(integrated):
     ):
         assert heading in text, heading
     assert "Integration QC Inspection" not in text and "Cell Type Annotation" not in text
-    assert "Incomplete steps" not in text

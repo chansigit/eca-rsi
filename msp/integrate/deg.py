@@ -11,7 +11,6 @@ import pandas as pd
 import cellgraph
 from genesets import is_mito, is_stress
 
-from ..compute import gpu_requested, resolve_endpoint
 
 log = logging.getLogger(__name__)
 
@@ -172,76 +171,15 @@ def compute_deg(ad_excl, items, top_n=None):
     return out
 
 
-def _compute_de(X, var_names, labels, log1p, rep, keys, gpu=False):
-    """Legacy combined endpoint: the plan and every comparison in one call."""
-    ad_excl, out = prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=gpu)
-    out["results"] = []
-    for item, frames in zip(out["plan"], compute_deg(ad_excl, out["plan"]), strict=True):
-        out["results"].append((item["key"], "global", None, frames[None]))
-        out["results"] += [(item["key"], "local", c, frames[c]) for c in item["cats"]]
-    return out
-
-
-def _cluster_annotations(ad, remove_mask, leiden_keys, resolutions, outdir, top_n_de=50):
-    """Cluster Annotations: for the r1.0 and r2.0 leiden clusterings, two DE
-    views per cluster — global (one-vs-rest, as before) and local (one-vs-
-    its-top-3-PAGA-neighbors, pooled). remove_mask (see
-    _preannotation_removal, the union of minor_sibling_qc fragments and
-    cell-level doublet/ambient outliers) is excluded from BOTH views (and
-    from the PAGA graph itself) — this is a computation-only exclusion, msp
-    never drops cells from ad or the written h5ad.
-
-    Each (key, cluster) is also checked for a dissociation-stress signature
-    (genesets.is_stress) among its top STRESS_CHECK_TOP_N genes, in each view
-    separately, and in its local view, if it is small next to its siblings,
-    for a mitochondrial one (genesets.is_mito) — if EITHER hits the threshold, the
-    whole (key, cluster) is recommend_removal, written to stress_clusters.csv. Same rule as everywhere else in msp:
-    propose, never remove cells directly.
-
-    The Wilcoxon tests run on eca-deg (compute_deg): every comparison of both
-    resolutions in one pass over the matrix, on the CPUs of the task, also
-    on a GPU worker."""
-    keep_mask = ~remove_mask
-    n_excluded = int((~keep_mask).sum())
-    ad_excl = ad[keep_mask].copy()
-    log.info(
-        f"== cluster annotations: excluding {n_excluded} recommend_removal cells ({ad_excl.n_obs}/{ad.n_obs} remain)",
-    )
-
-    res_to_key = dict(zip(resolutions, leiden_keys, strict=True))
-    target = [(r, res_to_key[r]) for r in (1.0, 2.0) if r in res_to_key]
-    if not target:
-        log.warning("== cluster annotations: neither r1.0 nor r2.0 in resolutions — skipping")
-        return
-
-    # phases 1+2 run as one ComputeEndpoint task on arrays only (see
-    # pipeline._run_harmony); categoricals travel as (codes, categories).
-    # ponytail: ships the whole log-normalized X of the survivors through the
-    # endpoint (~1 GB at 60k cells); stage a file path instead if a remote pool
-    # ever makes that transfer the bottleneck.
-    keys = [key for _, key in target]
-    labels = {k: (ad_excl.obs[k].cat.codes.to_numpy(), list(ad_excl.obs[k].cat.categories)) for k in keys}
-    rep = ad_excl.obsm.get("X_pca_harmony", None)
-    gpu = gpu_requested()
-    with resolve_endpoint() as ep:
-        out = ep.submit(
-            _compute_de,
-            ad_excl.X,
-            list(ad_excl.var_names),
-            labels,
-            dict(ad_excl.uns.get("log1p", {})),
-            rep,
-            keys,
-            gpu=gpu,
-            tier="gpu" if gpu else "cpu",
-        ).result()
-    write_deg_results(out, keys, outdir, top_n_de)
-
-
 def write_deg_results(out, keys, outdir, top_n_de=50, stress=True):
-    """Single writer for legacy and scheduled comparison outputs. stress=False (cross-sample, #68) keeps the
-    stress-gene hits in stress_clusters.csv for reading but marks no cluster stress: a stress state is defined
-    against cells of the same type, which a cross-lineage comparison cannot give. The mito rule stays."""
+    """The DEG tables of the pool's DEG requests: paga_neighbors_<key>.csv, deg_global_<key>.csv, deg_local_<key>.csv
+    and stress_clusters.csv. `out` is deg_plan.json's content with results, one (key, "global", None, table) or
+    (key, "local", cluster, table or None) per comparison (compute_deg). Every (key, cluster) is checked for a
+    dissociation-stress signature (genesets.is_stress) among its top STRESS_CHECK_TOP_N genes, in each view
+    separately, and in its local view, if it is small next to its siblings, for a mitochondrial one (genesets.is_mito);
+    either marks it recommend_removal: a proposal, msp never removes cells here. stress=False (cross-sample, #68)
+    keeps the stress-gene hits in stress_clusters.csv for reading but marks no cluster stress: a stress state is
+    defined against cells of the same type, which a cross-lineage comparison cannot give. The mito rule stays."""
     plan, results = out["plan"], out["results"]
     for key in keys:
         # Keep the existing columns even when this graph has no positive edges.

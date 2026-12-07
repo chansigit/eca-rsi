@@ -9,6 +9,7 @@ read the same.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
@@ -23,11 +24,10 @@ from sklearn.decomposition import PCA
 
 import cellgraph
 
-from ..compute import gpu_requested, resolve_endpoint
+from ..compute import gpu_requested
 from ..log import ensure
 from ..plots import save_single_umap, slug
-from ..steps import begin_step, complete_step
-from .deg import _cluster_annotations
+from .deg import prepare_deg, save_deg_input
 from .fragments import _fractal_marker_heatmap, _minor_sibling_qc
 from .outliers import _build_removal_mask, _cell_level_outliers, _leiden_cluster_qc_violins, _preannotation_removal_umap
 from .qc import _qc_outputs
@@ -388,13 +388,9 @@ def _run_cluster_cellgraph(rep: np.ndarray, n_neighbors: int, resolutions: tuple
 
 
 def _run_cluster(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """Array-in/array-out: neighbors + leiden at
-    every resolution + UMAP on a bare AnnData that carries only the
-    embedding, so the whole graph stage can run on any ComputeEndpoint.
-    Leiden partitions travel as ``(codes, categories)`` -- a pandas
-    Categorical does not survive distributed's pickling -- and every uns
-    entry scanpy wrote (neighbors / leiden params / umap params) comes back
-    so the caller's object ends up exactly as if scanpy had run on it."""
+    """Array-in/array-out: neighbors + leiden at every resolution + UMAP on a bare AnnData that carries only the
+    embedding. Leiden partitions come back as ``(codes, categories)`` and every uns entry scanpy wrote (neighbors /
+    leiden params) with them, so the caller's object ends up exactly as if scanpy had run on it."""
     import anndata as an
 
     tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(rep.shape[0]).astype(str)), obsm={"X_pca_harmony": rep})
@@ -442,19 +438,12 @@ def _run_cluster_gpu(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> d
 
 
 def _cluster(ad, resolutions, n_neighbors):
-    """Neighbors on X_pca_harmony, leiden at every resolution, UMAP -- as one
-    ComputeEndpoint task. Returns the leiden keys in resolution order."""
+    """Neighbors on X_pca_harmony, leiden at every resolution, UMAP. Returns the leiden keys in resolution order."""
     leiden_keys = [f"msp_leiden_r{r}" for r in resolutions]
     gpu = gpu_requested()
     log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap)" + (" [gpu]" if gpu else " [cellgraph]" if _cellgraph(ad) else ""))
-    with resolve_endpoint() as ep:
-        out = ep.submit(
-            _run_cluster_gpu if gpu else _run_cluster_cellgraph if _cellgraph(ad) else _run_cluster,
-            ad.obsm["X_pca_harmony"],
-            n_neighbors,
-            tuple(resolutions),
-            tier="gpu" if gpu else "cpu",
-        ).result()
+    run = _run_cluster_gpu if gpu else _run_cluster_cellgraph if _cellgraph(ad) else _run_cluster
+    out = run(ad.obsm["X_pca_harmony"], n_neighbors, tuple(resolutions))
     for k, v in out["obsp"].items():
         ad.obsp[k] = v
     for k, v in out["uns"].items():
@@ -506,9 +495,8 @@ def _osp_label_tables(ad, leiden_keys, resolutions, outdir, library_col=None):
         table.sort_values(["cluster", "n_cells"], ascending=[True, False]).to_csv(os.path.join(outdir, f"osp_labels_{key}.csv"), index=False)
 
 
-def _evidence(ad, res, leiden_keys, resolutions, outdir, figdir, top_n_de, defer_deg=False, library_col=None):
-    """Fragment QC, cell-level outliers, the pre-annotation removal union,
-    then PAGA + global/local DEG on the survivors."""
+def _evidence(ad, res, leiden_keys, resolutions, outdir, figdir, library_col=None):
+    """Fragment QC, cell-level outliers and the pre-annotation removal union; returns the removal mask."""
     log.info("== minor-sibling QC")
     msq_df = _minor_sibling_qc(ad, res, outdir)
 
@@ -525,11 +513,22 @@ def _evidence(ad, res, leiden_keys, resolutions, outdir, figdir, top_n_de, defer
         "recommend_removal (minor-sibling fragments ∪ cell-level outliers ∪ osp _qc_action=drop)",
     )
     _preannotation_removal_umap(ad, remove_mask, figdir)
-
-    log.info("== cluster annotations (PAGA + global/local DEG)")
-    if not defer_deg:
-        _cluster_annotations(ad, remove_mask, leiden_keys, resolutions, outdir, top_n_de=top_n_de)
     return remove_mask
+
+
+def _deg_input(ad, remove_mask, leiden_keys, resolutions, outdir, top_n_de):
+    """The DEG stage's input, for the pool's DEG requests (msp.integrate.deg): deg_input/ (the log-normalised X of the
+    cells remove_mask keeps, their r1.0 / r2.0 labels) and deg_plan.json (PAGA neighbours, the comparisons)."""
+    eligible = ad[~remove_mask]
+    keys = [k for k, r in zip(leiden_keys, resolutions, strict=True) if r in (1.0, 2.0)]
+    labels = {k: (eligible.obs[k].cat.codes.to_numpy(), list(eligible.obs[k].cat.categories)) for k in keys}
+    log.info("== DEG input and plan (PAGA neighbours, global/local comparisons)")
+    deg_data, plan = prepare_deg(eligible.X, list(ad.var_names), labels,
+        dict(ad.uns.get("log1p", {})), eligible.obsm["X_pca_harmony"], keys, gpu=gpu_requested())
+    deg_data.obs_names = eligible.obs_names.copy()
+    save_deg_input(deg_data, os.path.join(outdir, "deg_input"))
+    with open(os.path.join(outdir, "deg_plan.json"), "w") as stream:
+        json.dump({**plan, "keys": keys, "top_n_de": top_n_de}, stream)
 
 
 def _figures(ad, batch_col, leiden_keys, figdir):
@@ -559,9 +558,8 @@ def _figures(ad, batch_col, leiden_keys, figdir):
     )
 
 
-def _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=True, h5ad=True):
-    """integration_summary.csv and, with `h5ad`, integrated.h5ad (tmp + rename), then the
-    step is complete. Returns the summary dict."""
+def _write(ad, batch_col, leiden_keys, n_samples, outdir, h5ad=True):
+    """integration_summary.csv and, with `h5ad`, integrated.h5ad (tmp + rename). Returns the summary dict."""
     summary = {
         "n_cells": int(ad.n_obs),
         "n_genes": int(ad.n_vars),
@@ -576,8 +574,6 @@ def _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=True, h5ad=Tr
         ad.write_h5ad(tmp)  # never in place: tmp + rename
         os.replace(tmp, os.path.join(outdir, "integrated.h5ad"))
         log.info(f"== wrote {os.path.join(outdir, 'integrated.h5ad')}")
-    if complete:
-        complete_step(outdir, "integrate")
     return summary
 
 
@@ -595,17 +591,16 @@ def integrate_adata(
     harmony_kwargs=None,
     inputs=(),
     meta_extra=None,
-    defer_deg=False,
     library_col=None,
     write=True,
 ):
     """The integration core on an in-memory AnnData: X is reset from
     layers[counts_layer] unless it already is their log-normalisation (checked bit
     for bit; any prior embedding on the object is discarded), then normalize → HVG per batch → PCA → harmony → neighbors
-    → leiden at each resolution → UMAP → standissect-lite → QC/DEG artifacts
-    → integrated.h5ad + figures in outdir. Used by run_multi_sample_pipeline
-    on merged osp outputs and by zmip on one lineage subset of annotated.h5ad
-    (same artifacts, same report).
+    → leiden at each resolution → UMAP → standissect-lite → QC artifacts and the DEG stage's input (deg_input/,
+    deg_plan.json: the pool's DEG requests compute the tables) → integrated.h5ad + figures in outdir. Used by
+    eca-rsi's cross-sample stage on merged osp outputs and by zmip on one lineage subset of annotated.h5ad (same
+    artifacts, same report).
 
     harmony_kwargs: passed straight to eca-harmony (decision 0028; eharmonize, or eharmonize_gpu on a GPU task) on
     top of msp's fixed seed=0 and the task's threads, under its own names: theta (diversity penalty, 2), sigma
@@ -620,7 +615,6 @@ def integrate_adata(
     _validate_inputs(ad, batch_col, resolutions, n_top_genes, n_pcs, n_neighbors, counts_layer)
     harmony_kwargs = dict(harmony_kwargs or {})
     os.makedirs(outdir, exist_ok=True)
-    begin_step(outdir, "integrate")
     normalized = _reset_state(ad, counts_layer)
     n_samples = ad.obs[batch_col].astype(str).nunique()
     log.info(f"== integrating: {ad.shape}, {n_samples} samples (batch={batch_col!r})")
@@ -633,19 +627,8 @@ def integrate_adata(
 
     figdir = os.path.join(outdir, "figures")
     os.makedirs(figdir, exist_ok=True)
-    remove_mask = _evidence(ad, res, leiden_keys, resolutions, outdir, figdir, top_n_de, defer_deg, library_col)
-    if defer_deg:
-        from .deg import prepare_deg, save_deg_input
-        import json
-        eligible = ad[~remove_mask]
-        keys = [k for k, r in zip(leiden_keys, resolutions, strict=True) if r in (1.0, 2.0)]
-        labels = {k: (eligible.obs[k].cat.codes.to_numpy(), list(eligible.obs[k].cat.categories)) for k in keys}
-        deg_data, plan = prepare_deg(eligible.X, list(ad.var_names), labels,
-            dict(ad.uns.get("log1p", {})), eligible.obsm["X_pca_harmony"], keys, gpu=gpu_requested())
-        deg_data.obs_names = eligible.obs_names.copy()
-        save_deg_input(deg_data, os.path.join(outdir, "deg_input"))
-        with open(os.path.join(outdir, "deg_plan.json"), "w") as stream:
-            json.dump({**plan, "keys": keys, "top_n_de": top_n_de}, stream)
+    remove_mask = _evidence(ad, res, leiden_keys, resolutions, outdir, figdir, library_col)
+    _deg_input(ad, remove_mask, leiden_keys, resolutions, outdir, top_n_de)
 
     ad.uns["msp"] = {
         "batch_col": batch_col,
@@ -672,5 +655,5 @@ def integrate_adata(
     log.info("== fractal marker heatmap")
     _fractal_marker_heatmap(ad, res, outdir, figdir)
 
-    summary = _write(ad, batch_col, leiden_keys, n_samples, outdir, complete=not defer_deg, h5ad=write)
+    summary = _write(ad, batch_col, leiden_keys, n_samples, outdir, h5ad=write)
     return ad, summary
