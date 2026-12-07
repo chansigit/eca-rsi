@@ -406,7 +406,7 @@ def _invalidate_stale_derived_outputs(outdir, figdir):
 
 def _invalidate_completion_markers(outdir):
     """Remove files that an outer driver may treat as completion markers."""
-    for name in ("report.html", "annotation_proposal.json", "annotation_notes.md"):
+    for name in ("report.html", "annotation_proposal.json"):
         path = os.path.join(outdir, name)
         if os.path.isfile(path):
             os.unlink(path)

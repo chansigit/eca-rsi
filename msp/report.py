@@ -579,7 +579,7 @@ def _section_deg(outdir: str, top_n: int = 10, preannotation_figs: list[str] | N
     return "".join(parts)
 
 
-def _section_inspection(outdir: str, inspection_figs: list[str]) -> str:
+def _section_inspection(outdir: str) -> str:
     """Show the proposed actions together with their evidence and cell rules."""
     path = os.path.join(outdir, "inspection_proposal.json")
     if not os.path.exists(path):
@@ -600,7 +600,6 @@ def _section_inspection(outdir: str, inspection_figs: list[str]) -> str:
     parts = [
         '<p class="hint">Inspection proposes keep, flag, or drop actions; it does not remove cells. '
         "Annotation applies removals and records their sources.</p>",
-        '<div class="trio">' + "".join(_img(p) for p in inspection_figs) + "</div>",
         "<h3>Per-cluster verdicts and actions</h3>",
         table(prop.get("clusters", []), ("cluster", "verdict", "action", "confidence", "rationale")),
     ]
@@ -634,13 +633,6 @@ def _section_inspection(outdir: str, inspection_figs: list[str]) -> str:
         ]
     if prop.get("overall"):
         parts.append(f"<p><b>Overall:</b> {html.escape(str(prop['overall']))}</p>")
-    notes = os.path.join(outdir, "inspection_notes.md")
-    if os.path.exists(notes):
-        with open(notes) as f:
-            parts.append(
-                "<details><summary>Inspection notes</summary>"
-                f'<pre class="notes">{html.escape(f.read())}</pre></details>'
-            )
     return "".join(parts)
 
 
@@ -790,12 +782,6 @@ def _section_annotation(outdir: str, annotation_figs: list[str]) -> str:
             parts.append("<p>No computed foreign signal table for the current clustering.</p>")
     if prop.get("overall"):
         parts.append(f"<p><b>Overall:</b> {html.escape(prop['overall'])}</p>")
-    notes = os.path.join(outdir, "annotation_notes.md")
-    if os.path.exists(notes):
-        with open(notes) as f:
-            parts.append(
-                f'<details><summary>agent notes</summary><pre class="notes">{html.escape(f.read())}</pre></details>'
-            )
     parts.append("</div>")
     return "".join(parts)
 
@@ -876,38 +862,8 @@ def _number_sections(sections):
     return numbered_htmls, (f'<nav class="toc">{toc}</nav>' if toc else "")
 
 
-CONTEXT_FILE = "report_context.txt"
-DESIGN_FILE = "design_context.txt"
-
-
-def _caller_text(outdir: str, name: str) -> str:
-    """A caller-written text file in outdir or its parent (per-lineage sub-runs)."""
-    d = os.path.abspath(outdir)
-    for cand in (d, os.path.dirname(d)):
-        p = os.path.join(cand, name)
-        if os.path.isfile(p):
-            with open(p) as f:
-                return f.read().strip()
-    return ""
-
-
-def report_context(outdir: str) -> str:
-    """Where this run sits (e.g. 'round 2 · fu2022-meniscus'), written by the
-    driver via --report-context into outdir (or its parent, for per-lineage
-    sub-reports); '' when absent. Titles are composed from it so every
-    report page says what it is AND where it belongs."""
-    return _caller_text(outdir, CONTEXT_FILE)
-
-
-def compose_title(what: str, outdir: str, subject: str | None = None) -> str:
-    """'<subject> — <what> · <context>' with the empty parts dropped."""
-    ctx = report_context(outdir)
-    head = f"{subject} — {what}" if subject else what
-    return f"{head} · {ctx}" if ctx else head
-
-
-def generate_report(outdir: str, out_html: str | None = None, title: str | None = None) -> str:
-    out_html = out_html or os.path.join(outdir, "report.html")
+def generate_report(outdir: str, title: str = "cross-sample integration · inspection · annotation (msp)") -> str:
+    out_html = os.path.join(outdir, "report.html")
     figdir = os.path.join(outdir, "figures")
     figs = sorted(glob.glob(os.path.join(figdir, "*.png")))
     qc_figs = [p for p in figs if os.path.basename(p).startswith("qc_")]
@@ -916,12 +872,10 @@ def generate_report(outdir: str, out_html: str | None = None, title: str | None 
     preannotation_figs = [p for p in figs if os.path.basename(p) == "umap_preannotation_removal.png"]
     leiden_violin_figs = [p for p in figs if os.path.basename(p).startswith("leiden_qc_violin_")]
     annotation_figs = [p for p in figs if os.path.basename(p).startswith("annotation_")]
-    inspection_figs = [p for p in figs if os.path.basename(p).startswith("inspect_")]
     umap_figs = [
         p
         for p in figs
         if p not in qc_figs
-        and not os.path.basename(p).startswith("inspect_")
         and p not in standissect_figs
         and p not in fractal_figs
         and p not in preannotation_figs
@@ -932,14 +886,13 @@ def generate_report(outdir: str, out_html: str | None = None, title: str | None 
     violins = [p for p in qc_figs if "violin" in os.path.basename(p)]
     qc_figs = [p for p in qc_figs if p not in violins]
 
-    title = title or compose_title("cross-sample integration · inspection · annotation (msp)", outdir)
     sections, toc = _number_sections([
         ("sample-summary", _section_sample_summary(outdir)),
         ("umaps", _section_umaps(umap_figs, standissect_figs, qc_figs)),
         ("per-cluster-qc", _section_per_cluster(outdir, violins, fractal_figs)),
         ("leiden-qc", _section_leiden_qc(outdir, leiden_violin_figs)),
         ("deg", _section_deg(outdir, preannotation_figs=preannotation_figs)),
-        ("inspection", _section_inspection(outdir, inspection_figs)),
+        ("inspection", _section_inspection(outdir)),
         ("annotation", _section_annotation(outdir, annotation_figs)),
     ])
 
@@ -951,8 +904,7 @@ def generate_report(outdir: str, out_html: str | None = None, title: str | None 
         f"<body>{body}{TOC_PIN_SCRIPT}</body></html>"
     )
     # Write beside the final report and replace it only after the complete HTML
-    # document has been serialized; resume must never mistake a truncated file
-    # for a finished report.
+    # document has been serialized: no reader sees a truncated report.
     tmp_html = out_html + ".tmp"
     with open(tmp_html, "w") as fh:
         fh.write(html_doc)

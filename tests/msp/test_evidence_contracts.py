@@ -291,7 +291,6 @@ def test_report_renders_inspection_evidence_and_escapes_model_text(tmp_path):
         ],
     }
     (tmp_path / "inspection_proposal.json").write_text(json.dumps(proposal))
-    (tmp_path / "inspection_notes.md").write_text("<b>Detailed inspection notes</b>")
     report = generate_report(tmp_path)
     from pathlib import Path
 
@@ -299,7 +298,6 @@ def test_report_renders_inspection_evidence_and_escapes_model_text(tmp_path):
     assert 'href="#inspection"' in text and "Five-test evidence" in text
     assert "Cell-level action rules" in text and "mixed markers" in text
     assert "&lt;script&gt;not executable&lt;/script&gt;" in text
-    assert "&lt;b&gt;Detailed inspection notes&lt;/b&gt;" in text
 
 
 def test_palette_uses_stanhue_in_category_order_and_falls_back_loudly(monkeypatch, caplog):

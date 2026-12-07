@@ -59,7 +59,6 @@ _NAMES = {
     "slug": ("msp.plots", "slug"),
     "UMAP_DPI": ("msp.plots", "UMAP_DPI"),
     "umap_axes": ("msp.plots", "umap_axes"),
-    "compose_title": ("msp.report", "compose_title"),
     "generate_report": ("msp.report", "generate_report"),
     "CSS": ("msp.report", "CSS"),
     "TOC_PIN_SCRIPT": ("msp.report", "TOC_PIN_SCRIPT"),

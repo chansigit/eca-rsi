@@ -466,7 +466,7 @@ def _section_agent_annotation(outdir, proposal=None):
         '<h2 id="agent-annotation">Agent Annotation</h2>',
         (
             '<p class="hint">Proposed by the annotation agent (osp.annotate) — a proposal for '
-            "human review, not an applied annotation. Full reasoning in annotation_notes.md.</p>"
+            "human review, not an applied annotation.</p>"
         ),
     ]
 
@@ -487,8 +487,7 @@ def _section_agent_annotation(outdir, proposal=None):
     if qc_img:
         parts.append("<h3>Proposed QC actions on UMAP</h3>")
         parts.append(
-            '<p class="hint">Dark red = cells proposed to <b>drop</b>, dark yellow = '
-            "<b>flagged</b> for review, light gray = keep.</p>"
+            '<p class="hint">Dark yellow = <b>flagged</b> for review, light gray = keep.</p>'
         )
         parts.append(qc_img)
 
@@ -506,10 +505,7 @@ def _section_agent_annotation(outdir, proposal=None):
         parts.append("<h3>Proposed cluster labels</h3>")
         parts.append(_df_to_table(df, table_id="agent-labels"))
 
-    # standardized machine-appliable action records (v2 schema); fall back to
-    # the legacy free-text clusters_to_flag if an old proposal is present
     actions = proposal.get("qc_actions") or []
-    legacy_qc = proposal.get("qc_recommendations") or {}
     if actions:
         adf = pd.DataFrame(actions)
         cols = [
@@ -517,29 +513,15 @@ def _section_agent_annotation(outdir, proposal=None):
         ]
         parts.append("<h3>Proposed QC actions</h3>")
         parts.append(_df_to_table(adf[cols], table_id="agent-qc-flags"))
-    elif legacy_qc.get("clusters_to_flag"):
-        fdf = pd.DataFrame(legacy_qc["clusters_to_flag"])
-        cols = [c for c in ("cluster", "issue", "action", "rationale") if c in fdf.columns]
-        parts.append("<h3>QC flags</h3>")
-        parts.append(_df_to_table(fdf[cols], table_id="agent-qc-flags"))
 
-    thresholds = proposal.get("threshold_suggestions") or legacy_qc.get("threshold_suggestions") or []
+    thresholds = proposal.get("threshold_suggestions") or []
     if thresholds:
         parts.append("<h3>Threshold suggestions</h3>")
         parts.append("<ul>" + "".join(f"<li>{html.escape(str(t))}</li>" for t in thresholds) + "</ul>")
-    overall = proposal.get("overall") or legacy_qc.get("overall")
+    overall = proposal.get("overall")
     if overall:
         parts.append("<h3>Overall assessment</h3>")
         parts.append(f'<p class="hint">{html.escape(str(overall))}</p>')
-
-    notes_path = os.path.join(outdir, "annotation_notes.md")
-    if os.path.exists(notes_path):
-        with open(notes_path, encoding="utf-8") as fh:
-            notes = fh.read()
-        parts.append(
-            "<details><summary>Agent notes (full reasoning)</summary>"
-            f'<pre class="notes">{html.escape(notes)}</pre></details>'
-        )
 
     return "\n".join(parts)
 

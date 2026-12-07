@@ -296,10 +296,8 @@ def generate_report(outdir):
         sections += [_section_plan(outdir, plan), _section_lineages(outdir, plan)]
     sections += [_section_final(outdir, kept_counts), _section_removed(outdir)]
     sections, toc = _number([s for s in sections if s])
-    from msp.api import compose_title
-
     # Per-lineage reports are MSP reports (see zmip.annotate); this module renders the global one only.
-    title = compose_title("zoom-in by lineage (zmip)", outdir)
+    title = "zoom-in by lineage (zmip)"
     header = f'<h1>{html.escape(title)}</h1><p class="meta">source dir: {html.escape(os.path.abspath(outdir))}</p>'
     body = f'{header}<div class="layout">{toc}<div class="content">{"".join(sections)}</div></div>'
     doc = (

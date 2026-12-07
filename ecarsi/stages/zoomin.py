@@ -459,7 +459,7 @@ def lineage_report(bundle, data, kept, destination):
     not throw away an accepted annotation. Returns the degradations (ecarsi.degraded)."""
     import anndata as an
     from msp.api import plot_annotated
-    from msp.api import compose_title, generate_report
+    from msp.api import generate_report
     from .contract import copy_light
     from ..degraded import note
 
@@ -471,7 +471,7 @@ def lineage_report(bundle, data, kept, destination):
         # Draw from a light copy: annotated.h5ad is written from kept, untouched.
         labels = kept.obs[['msp_ann_coarse', 'msp_ann_fine']].astype('category')
         plot_annotated(data, an.AnnData(obs=labels, obsm={'X_umap': kept.obsm['X_umap']}), str(destination / 'figures'))
-        generate_report(str(destination), title=compose_title('zoom-in lineage (zmip)', str(destination), subject=name))
+        generate_report(str(destination), title=f'{name} — zoom-in lineage (zmip)')
     except Exception as exc:  # noqa: BLE001 - any drawing failure, never fatal
         notes.append(note(f'report of lineage {name}', exc))
     return notes

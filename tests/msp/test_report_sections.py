@@ -22,7 +22,6 @@ def full_run(root: Path) -> None:
         "fractal_marker_heatmap.png",
         "leiden_qc_violin_doublet_score_msp_leiden_r1.0.png",
         "umap_preannotation_removal.png",
-        "inspect_umap_action.png",
         "annotation_umap_coarse.png",
         "annotation_umap_fine.png",
         "annotation_umap_removed.png",
