@@ -561,12 +561,10 @@ def answer(name, state, args, bundle, destination):
         cached = state.setdefault('additional_deg', {}).get(key)
         if cached:
             return dict(verified(cached))
-        from msp.api import DegCache, load_removal_mask
+        from msp.api import check_deg
 
-        data = _data(bundle)
-        folder = artifact(bundle, 'deg.sqlite').parent
-        cache = DegCache(data, folder, load_removal_mask(folder, data))
-        response = dict(content=cache.table(BASE, args['cluster'], args['reference'], 30), source='computed' if cache.n_computed else 'precomputed')
+        content, source = check_deg(_data(bundle), artifact(bundle, 'deg.sqlite').parent, BASE, args['cluster'], args['reference'], 30)
+        response = dict(content=content, source=source)
         state['additional_deg'][key] = immutable(destination / 'additional_deg.json', response)
         return response
     if name == 'submit_decision':

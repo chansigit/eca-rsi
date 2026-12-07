@@ -222,28 +222,12 @@ def deg_frame(ad, cluster_key, cluster, ref_groups, remove_mask):
     return df.drop(columns="group").rename(columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"})
 
 
-def filter_deg(df, min_logfc=None, max_padj=None, min_pct1=None, max_pct2=None):
-    """Row filter shared by every DEG surface; None/0/1 defaults mean no filter."""
-    m = np.ones(len(df), dtype=bool)
-    if min_logfc:
-        m &= df["logfoldchanges"].to_numpy() >= float(min_logfc)
-    if max_padj is not None and 0 < float(max_padj) < 1:
-        m &= df["pvals_adj"].to_numpy() <= float(max_padj)
-    if min_pct1:
-        m &= df["pct1"].to_numpy() >= float(min_pct1)
-    if max_pct2 is not None and 0 < float(max_pct2) < 1:
-        m &= df["pct2"].to_numpy() <= float(max_pct2)
-    return df[m]
-
-
-def format_deg(cluster, ref_desc, df, n_total=None, filters=""):
+def format_deg(cluster, ref_desc, df, n_total=None):
     """One line per gene, terse — gene logFC padj pct1/pct2 — so a 20-gene
-    answer costs ~200 tokens, not 600; the header carries the comparison,
-    the filters applied and how many genes passed."""
-    head = f"DEG cluster {cluster} vs {ref_desc}"
-    if filters:
-        head += f" [{filters}]"
-    head += f": {len(df)} gene(s)" + (f" of {n_total} passing" if n_total is not None and n_total != len(df) else "")
+    answer costs ~200 tokens, not 600; the header carries the comparison
+    and how many genes there are."""
+    head = f"DEG cluster {cluster} vs {ref_desc}: {len(df)} gene(s)"
+    head += f" of {n_total} passing" if n_total is not None and n_total != len(df) else ""
     head += " (gene logFC padj pct1/pct2, by wilcoxon score):"
     body = ", ".join(
         f"{r.names} {r.logfoldchanges:.1f} {r.pvals_adj:.0e} {r.pct1:.2f}/{r.pct2:.2f}"
@@ -284,94 +268,29 @@ def parse_reference(reference, clusters=None):
 from .deg_tables import DEG_SQL_DOC, DEG_TOOL_DOC, DegTables, _sql_name, filter_desc  # noqa: F401 - their home since #59
 
 
-class DegCache:
-    """check_deg for one agent session: every (clustering key, cluster,
-    reference set) is computed at most once, and when the request is exactly
-    what integrate already tabulated it is answered from disk instead of
-    recomputed — one-vs-rest on an original key == deg_global_<key>.csv, and
-    "vs its top-3 PAGA neighbours" == deg_local_<key>.csv, provided this
-    session excludes exactly the cells those tables excluded (inspect always
-    does; annotate/zmip only when inspect proposed no drops). A live
-    one-vs-rest wilcoxon on 59k cells costs ~35 s, so a 40-cluster annotate
-    session used to spend 5-10 min recomputing tables it could have read.
-    Numbers are identical either way (same test, same exclusion, same
-    matrix, same ranking). If too few cached rows pass the requested filters,
-    compute the full table before claiming that fewer genes are available."""
-
-    def __init__(self, ad, outdir, remove_mask, label="check_deg"):
-        self.ad, self.outdir, self.mask, self.label = ad, outdir, np.asarray(remove_mask, dtype=bool), label
-        self._memo = {}  # (key, cluster, ref) -> (df, complete)
-        self._csv = {}  # (key, view) -> DataFrame | None
-        self._paga = {}  # key -> {cluster: [neighbours]}
-        self.tables_usable = bool(np.array_equal(load_removal_mask(outdir, ad), self.mask))
-        self.n_computed = self.n_precomputed = self.n_memo = 0
-
-    def _csv_rows(self, key, view, cluster):
-        k = (key, view)
-        if k not in self._csv:
-            path = os.path.join(self.outdir, f"deg_{view}_{key}.csv")
-            self._csv[k] = pd.read_csv(path, dtype={"group": str}) if os.path.exists(path) else None
-        df = self._csv[k]
-        if df is None or "group" not in df:
-            return None
-        sub = df[df["group"].astype(str) == cluster]
-        return sub.reset_index(drop=True) if len(sub) else None
-
-    def _precomputed(self, key, cluster, ref):
-        if not self.tables_usable:
-            return None
-        if ref == "rest":
-            return self._csv_rows(key, "global", cluster)
-        if key not in self._paga:
-            self._paga[key] = load_paga_neighbors(self.outdir, key)
-        nbs = self._paga[key].get(cluster)
-        if not nbs or set(nbs) != set(ref):
-            return None
-        return self._csv_rows(key, "local", cluster)
-
-    def _compute(self, key, cluster, ref):
-        return deg_frame(self.ad, key, cluster, ref, self.mask)
-
-    def table(self, key, cluster, reference, top_n, min_logfc=None, max_padj=None, min_pct1=None, max_pct2=None):
-        ref = parse_reference(reference, self.ad.obs[key].astype(str).unique())
-        mk = (key, cluster, ref)
-        hit = self._memo.get(mk)
-        if hit is not None and (hit[1] or top_n <= len(hit[0])):
-            df, source = hit[0], "memo"
-            self.n_memo += 1
-        else:
-            df = self._precomputed(key, cluster, ref) if hit is None else None
-            if df is not None and top_n <= len(df):
-                self._memo[mk] = (df, False)
-                source = "precomputed"
-                self.n_precomputed += 1
-            else:
-                df = self._compute(key, cluster, ref)
-                if df is None:
-                    return f"cluster {cluster!r} has no cells left once recommend_removal cells are excluded"
-                self._memo[mk] = (df, True)
-                source = "computed"
-                self.n_computed += 1
-        ref_desc = "rest" if ref == "rest" else ",".join(ref)
-        log.info(f"== [{self.label}] check_deg {cluster} vs {ref_desc}: {source}")
-        kept = filter_deg(df, min_logfc, max_padj, min_pct1, max_pct2)
-        if not self._memo[mk][1] and len(kept) < top_n:
-            df = self._compute(key, cluster, ref)
-            if df is None:
-                return f"cluster {cluster!r} has no cells left once recommend_removal cells are excluded"
-            self._memo[mk] = (df, True)
-            self.n_computed += 1
-            kept = filter_deg(df, min_logfc, max_padj, min_pct1, max_pct2)
-            log.info(f"== [{self.label}] check_deg {cluster} vs {ref_desc}: computed after filtering")
-        complete = self._memo[mk][1]
-        text = format_deg(
-            cluster,
-            ref_desc,
-            kept.head(top_n),
-            len(kept) if complete else None,
-            filter_desc(min_logfc, max_padj, min_pct1, max_pct2),
-        )
-        return text if complete else text + "\n(cached ranked prefix; more genes may pass)"
+def check_deg(ad, outdir, key, cluster, reference, top_n):
+    """check_deg's answer, (text, source): the top_n genes of `cluster` of clustering `key` against `reference`
+    ("rest", or cluster ids pooled; parse_reference), the cells of outdir's preannotation_removal.csv excluded, as
+    the DEG stage's tables exclude them. When the request is one the DEG stage tabulated in outdir (one-vs-rest:
+    deg_global_<key>.csv; the cluster's top-3 PAGA neighbours: deg_local_<key>.csv) and the table holds top_n rows,
+    it is read ("precomputed", a ranked prefix), else a live Wilcoxon computes it ("computed"); the numbers are the
+    same either way (same test, exclusion, matrix and ranking), and a live one-vs-rest on 59k cells costs ~35 s."""
+    ref = parse_reference(reference, ad.obs[key].astype(str).unique())
+    ref_desc = "rest" if ref == "rest" else ",".join(ref)
+    view = "global" if ref == "rest" else "local"
+    path = os.path.join(outdir, f"deg_{view}_{key}.csv")
+    table = None
+    if os.path.exists(path) and (ref == "rest" or set(load_paga_neighbors(outdir, key).get(cluster) or ()) == set(ref)):
+        table = pd.read_csv(path, dtype={"group": str})
+        table = table[table["group"].astype(str) == cluster].reset_index(drop=True) if "group" in table else None
+    if table is not None and len(table) and top_n <= len(table):
+        log.info(f"== check_deg {cluster} vs {ref_desc}: precomputed")
+        return format_deg(cluster, ref_desc, table.head(top_n)) + "\n(cached ranked prefix; more genes may pass)", "precomputed"
+    log.info(f"== check_deg {cluster} vs {ref_desc}: computed")
+    df = deg_frame(ad, key, cluster, ref, load_removal_mask(outdir, ad))
+    if df is None:
+        return f"cluster {cluster!r} has no cells left once recommend_removal cells are excluded", "computed"
+    return format_deg(cluster, ref_desc, df.head(top_n), len(df)), "computed"
 
 
 def palette(ad, col):

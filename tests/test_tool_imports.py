@@ -14,7 +14,7 @@ print(sorted(m for m in ("numpy", "pandas", *{HEAVY!r}) if m in sys.modules))
 from msp.api import DegTables
 from zmip.api import TYPE_KEY, QUALITY_KEY
 print(sorted(m for m in ("numpy", "pandas", "scipy") if m in sys.modules))
-from msp.api import DegCache, load_removal_mask
+from msp.api import check_deg, load_removal_mask
 print(sorted(m for m in {HEAVY!r} if m in sys.modules))
 """
 

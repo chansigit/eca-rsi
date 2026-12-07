@@ -18,7 +18,6 @@ import cellgraph
 
 from .evidence import (
     QC_COLS,
-    DegCache,
     DegTables,
     cluster_order,
 )
@@ -209,6 +208,5 @@ def _apply_proposal(ad, key, proposal):
 
 __all__ = [
     "QC_COLS",
-    "DegCache",
     "DegTables",
 ]

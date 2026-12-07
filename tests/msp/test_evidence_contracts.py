@@ -124,7 +124,7 @@ def test_minor_fragment_qc_uses_only_available_measurements():
     assert _mwu_greater([0.8] * 6, [0.1] * 3 + [np.nan] * 10) is None
 
 
-def test_filtered_deg_cache_falls_back_once_then_reuses_complete_table(tmp_path, monkeypatch):
+def test_check_deg_reads_the_table_when_it_holds_the_answer_else_computes(tmp_path, monkeypatch):
     data = data_with_clusters()
     frame = pd.DataFrame(
         {
@@ -144,14 +144,13 @@ def test_filtered_deg_cache_falls_back_once_then_reuses_complete_table(tmp_path,
         return frame.copy()
 
     monkeypatch.setattr(evidence, "deg_frame", compute)
-    cache = inspect.DegCache(data, tmp_path, np.zeros(2, dtype=bool))
-    cache.table(annotate.BASE_KEY, "0", "rest", 5)
-    assert not calls
-    text = cache.table(annotate.BASE_KEY, "0", "rest", 5, min_logfc=1)
-    assert "G50 " in text and "G54 " in text and "G0 " not in text
-    assert "5 gene(s) of 10 passing" in text
-    assert "G59 " in cache.table(annotate.BASE_KEY, "0", "rest", 15, min_logfc=1)
-    assert len(calls) == 1
+    text, source = evidence.check_deg(data, tmp_path, annotate.BASE_KEY, "0", "rest", 5)
+    assert source == "precomputed" and not calls
+    assert "5 gene(s)" in text and "G4 " in text and "G5 " not in text and "cached ranked prefix" in text
+    text, source = evidence.check_deg(data, tmp_path, annotate.BASE_KEY, "0", "rest", 55)
+    assert source == "computed" and len(calls) == 1
+    assert "55 gene(s) of 60 passing" in text and "G54 " in text and "cached" not in text
+    assert not calls[0][4].any()  # no preannotation_removal.csv: nothing excluded
 
 
 @pytest.mark.parametrize(
