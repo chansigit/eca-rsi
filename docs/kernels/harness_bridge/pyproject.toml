@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agent-harness-bridge"
 dynamic = ["version"]
-description = "A small compatibility layer for OpenAI Agents SDK, Claude Agent SDK, and DeepSeek Harness"
+description = "Model identities, OpenAI-compatible provider clients and logging for durable agent sessions"
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "chansigit", email = "chansigit@gmail.com" }]
@@ -23,21 +23,6 @@ Issues = "https://github.com/chansigit/agent-harness-bridge/issues"
 
 [project.optional-dependencies]
 openai = ["openai-agents==0.22.3"]
-claude = ["claude-agent-sdk>=0.2.163"]
-deepseek = [
-    "mcp>=1.19,<2",
-    "PyYAML>=6",
-    "uvicorn>=0.30",
-    "sse-starlette>=3,<4",
-]
-all = [
-    "openai-agents==0.22.3",
-    "claude-agent-sdk>=0.2.163",
-    "mcp>=1.19,<2",
-    "PyYAML>=6",
-    "uvicorn>=0.30",
-    "sse-starlette>=3,<4",
-]
 test = ["pytest>=8"]
 
 [tool.setuptools]

@@ -20,7 +20,7 @@ class ScriptedModel(Model):
     async def get_response(self, **kwargs):
         self.inputs.append(kwargs["input"])
         if len(self.inputs) == 1:
-            # Chat adapters can omit this field even though SDK restore requires it.
+            # Chat adapters can omit this field; the portable history the next turn starts from does not need it.
             output = [ResponseOutputMessage(type="message", id="preface", role="assistant", status="completed",
                        content=[ResponseOutputText.model_construct(type="output_text", text="I will compute.")]),
                       ResponseFunctionToolCall(type="function_call", name="compute", call_id="call-a",
@@ -62,7 +62,7 @@ def setup(tmp):
     pool.mkdir(mode=0o700)
     (pool / "requests").mkdir()
     save(pool / "config.json", {"runtime": {"command": ["/usr/bin/python3"], "files": {}, "version": "test"}})
-    root = bridge.init(tmp / "bridge", catalog, concurrency=1)
+    root = bridge.init(tmp / "bridge", catalog, concurrency=1, pool_root=pool)
     spec = dict(session_id="test-session", dataset_id="test-data", prompt="Call compute then report its result.",
                 max_turns=5, pool_root=str(pool), bridge_root=str(root), output_root=str(tmp / "session"),
                 tools=[dict(name="compute", description="Compute on a worker",
@@ -74,8 +74,24 @@ def setup(tmp):
 
 
 def execute_turn(root, request_id):
-    save(root / "requests" / request_id / "state.json", {"state": "running", "started_at": 1})
-    bridge.execute(root, request_id)
+    """The live path in this process: the bridge routes the turn to a resident runner with a fresh heartbeat,
+    the runner performs it (dispatch.perform in its turn directory), the bridge settles the runner's result."""
+    import asyncio
+    import time
+    from ecarsi import version
+    from ecarsi.agent import dispatch
+    from ecarsi.model_web import normalized_models
+    config = dict(read(root / "config.json"), service=dict(models="all"))
+    save(root / "config.json", config)
+    (root / "runners").mkdir(exist_ok=True)
+    for model in normalized_models(read(config["catalog"])):
+        save(root / "runners" / (dispatch.runner_key(model, version()) + ".json"), dict(observed_at=time.time()))
+    bridge.serve(root, once=True)
+    attempt = bridge.status(root, request_id)["attempts"][-1]
+    assert attempt["execution"] == "service", attempt
+    asyncio.run(dispatch.perform(dispatch.check("turn-plan", read(attempt["plan"]["path"])),
+                                 root / "turns" / attempt["turn_id"]))
+    bridge.serve(root, once=True)
     result = bridge.status(root, request_id)
     assert result["state"] == "reply_saved", result
     return root / "requests" / request_id / "result.json"
@@ -154,26 +170,7 @@ def completed_tool(spec, item, value=None):
     return {**item, "path": str(output)}
 
 
-def test_local_restore_failure_releases_bridge_capacity(tmp_path):
-    import harness_bridge._harness_openai as adapter
-    from agents import RunState
-    model = ScriptedModel()
-    spec, ref = setup(tmp_path)
-    root = Path(spec["bridge_root"])
-    with patch.object(adapter, "_client", return_value=Client()), patch.object(adapter, "_model", return_value=model):
-        reply = execute_turn(root, session.submit_turn(ref, 0))
-        item = session.tool_request(ref, reply, 0)
-        context = session.continuation(ref, reply, [completed_tool(spec, item)])
-        request = session.submit_turn(ref, 1, context, [item["request_id"]])
-        save(root / "requests" / request / "state.json", {"state": "running"})
-        with patch.object(RunState, "from_json", side_effect=RuntimeError("invalid local state")):
-            bridge.execute(root, request)
-        result = bridge.status(root, request)
-        assert result["state"] == "failed" and result["provider_called"] is False
-        assert len(model.inputs) == 1
-
-
-def test_sdk_checkpoint_worker_handoff_and_resume(tmp_path):
+def test_worker_handoff_and_portable_resume(tmp_path):
     from harness_bridge import _harness_openai as adapter
     spec, ref = setup(tmp_path)
     model = ScriptedModel()
@@ -193,18 +190,14 @@ def test_sdk_checkpoint_worker_handoff_and_resume(tmp_path):
         assert session.continuation(ref, reply, [accepted]) == context
         second = session.submit_turn(ref, 1, context, [item["request_id"]])
         final = execute_turn(root, second)
-        assert read(final.parent / "sdk-restore.json")["empty_annotations_restored"] > 0
         assert read(final)["response"]["kind"] == "final"
         assert read(final)["response"]["usage"] == {"tokens_in": 10, "tokens_out": 4, "cost_usd": None}
-        bridge.execute(root, second)
-        assert len(model.inputs) == 2  # receipt replay never calls the model again
+        bridge.serve(root, once=True)
+        assert len(model.inputs) == 2  # a settled reply is never dispatched again
         assert len(list((Path(spec["pool_root"]) / "requests").iterdir())) == 1
-        # Serialized SDK context, not a live Python process, carried the original call ID/result.
+        # The saved portable history, not a live Python process, carried the original call ID/result.
         assert read(context["path"])["results"][0]["call_id"] == "call-a"
-        # An interruption result survives loss of its Bridge executor before acknowledgement.
-        reply.unlink()
-        bridge.recover_result(reply.parent, "test-crash")
-        assert read(reply)["response"]["sdk_state"] == response["sdk_state"]
+        assert "call-a" in json.dumps(model.inputs[1])
 
 
 def test_invalid_tool_and_modified_or_cancelled_results_cannot_resume(tmp_path):
@@ -282,8 +275,7 @@ def test_completion_tool_and_business_trace(tmp_path):
         agent_step("cached_completion", [ref])
 
 
-@pytest.mark.parametrize("portable", [False, True])
-def test_worker_images_and_state_survive_sdk_continuation(tmp_path, portable):
+def test_worker_images_and_state_survive_sdk_continuation(tmp_path):
     from harness_bridge import _harness_openai as adapter
     class VisionModel(ScriptedModel):
         async def get_response(self, **kwargs):
@@ -295,9 +287,6 @@ def test_worker_images_and_state_survive_sdk_continuation(tmp_path, portable):
                     usage=Usage(requests=1, input_tokens=10, output_tokens=4), response_id="response-2")
             return await super().get_response(**kwargs)
     spec, _ = setup(tmp_path)
-    if portable:
-        config_path = Path(spec["bridge_root"]) / "config.json"
-        save(config_path, {**read(config_path), "pool_root": spec["pool_root"]})
     initial = immutable(tmp_path / "initial.json", {"version": 0})
     later = immutable(tmp_path / "later.json", {"version": 1})
     spec = {**spec, "session_id": "vision", "output_root": str(tmp_path / "vision"), "tool_state": initial,

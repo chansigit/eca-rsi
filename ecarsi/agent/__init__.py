@@ -1,10 +1,9 @@
-"""Durable model-turn inbox with legacy Organize session support.
+"""Durable model-turn inbox.
 
 Requires coherent flock, atomic rename and fsync, like warm_pool.state.
 No model secrets are stored. Unknown executions are never retried implicitly.
 """
 import argparse
-import asyncio
 from contextlib import contextmanager
 import copy
 import os
@@ -15,14 +14,6 @@ import time
 
 from ..files import digest, file_digest, lock, read, save, sync_directory
 from ..warm_pool.state import identifier, validate_trace
-
-PROMPTS = Path(__file__).parents[1] / "prompts"
-
-
-def adapter_path(is_turn):
-    """Host code a request pins by hash: the session adapter for model turns, the plan validator otherwise."""
-    return Path(__file__).with_name("session.py") if is_turn else Path(__file__).parents[1] / "plan.py"
-
 
 class LocalRestoreError(RuntimeError):
     """SDK checkpoint restoration failed before Runner could contact a provider."""
@@ -105,30 +96,15 @@ def init(root, catalog, concurrency=2, *, pool_root=None):
 
 
 def submit(root, spec):
+    """A model turn of a durable session (session.submit_turn); the bridge takes nothing else."""
     root = root_path(root)
-    is_turn = isinstance(spec, dict) and spec.get("operation_id") == "agent.turn"
-    required = ({"request_id", "operation_id", "session", "context", "trace"} if is_turn else
-                {"request_id", "operation_id", "profiles", "cwd"})
-    if not isinstance(spec, dict) or not required <= spec.keys() or spec.keys() - required - {"trace"}:
-        raise ValueError("Expected request_id, operation_id, profiles and cwd")
+    if (not isinstance(spec, dict) or spec.keys() != {"request_id", "operation_id", "session", "context", "trace"}
+            or spec["operation_id"] != "agent.turn"):
+        raise ValueError("Expected an agent.turn request: request_id, operation_id, session, context and trace")
     identifier(spec["request_id"])
-    identifier(spec["operation_id"])
-    if "trace" in spec:
-        validate_trace(spec["trace"])
-    if is_turn:
-        from .session import validate_turn
-        validate_turn(spec)
-    else:
-        profiles = spec["profiles"]
-        if not isinstance(profiles, list) or not profiles or not all(
-            isinstance(p, dict) and isinstance(p.get("name"), str) and
-            isinstance(p.get("h5ad"), str) for p in profiles
-        ):
-            raise ValueError("Expected nonempty Organize profiles with name and h5ad")
-        cwd = Path(spec["cwd"])
-        if not cwd.is_absolute() or not cwd.is_dir():
-            raise ValueError("cwd must be an existing absolute directory")
-        spec = dict(spec, cwd=str(cwd.resolve()))
+    validate_trace(spec["trace"])
+    from .session import validate_turn
+    validate_turn(spec)
     fingerprint = digest(spec)
     folder = root / "requests" / spec["request_id"]
     folder.mkdir(mode=0o700, exist_ok=True)
@@ -145,9 +121,7 @@ def submit(root, spec):
                 "spec": spec, "digest": fingerprint, "submitted_at": time.time(),
                 # decision 0019: the bridge runs this turn on the submitting version's code, never another
                 **({"version": version()} if version() else {}),
-                "brief": "" if is_turn else (PROMPTS / "plan.md").read_text() + "\n\n" +
-                         (PROMPTS / "organize_v2.md").read_text(),
-                "adapter_sha256": file_digest(adapter_path(is_turn)),
+                "adapter_sha256": file_digest(Path(__file__).with_name("session.py")),
             })
     return status(root, spec["request_id"])
 
@@ -167,7 +141,7 @@ def status(root, request_id):
 
 def retry_turn(root, request_id, *, reason):
     """Explicit bounded recovery of a tool-free model turn, retaining failed attempts."""
-    from ..files import immutable, verified, reference
+    from ..files import immutable, reference
     from .dispatch import policy
     from ..warm_pool.state import status as pool_status
     if not isinstance(reason, str) or not reason.strip():
@@ -177,8 +151,7 @@ def retry_turn(root, request_id, *, reason):
     with lock(folder / 'request.lock'):
         request, result, state = read(folder / 'request.json'), read(folder / 'result.json'), read(folder / 'state.json', {})
         spec = request['spec']
-        if (spec['operation_id'] != 'agent.turn' or verified(spec['session']).get('protocol', 1) < 2
-                or not result or result.get('state') != 'failed'
+        if (spec['operation_id'] != 'agent.turn' or not result or result.get('state') != 'failed'
                 or (result.get('reason') not in {'timeout', 'provider_error', 'incomplete_submission',
                                                'worker_failed', 'worker_lost', 'worker_setup_timeout'})):
             raise ValueError('Only failed, tool-free transient model requests can be retried')
@@ -209,8 +182,6 @@ def cancel(root, request_id):
         record = status(root, request_id)
         if record["state"] in {"reply_saved", "failed"}:
             return record
-        if record["state"] != "queued" and record.get("execution") not in {"pool", "service"}:
-            raise ValueError("Legacy external execution requires explicit reconciliation")
         from ..warm_pool.state import cancel as cancel_pool
         for attempt in record.get("attempts", []):
             if attempt.get("execution") == "service":
@@ -222,108 +193,6 @@ def cancel(root, request_id):
             except KeyError:
                 pass  # Dispatch intent was saved, but no Pool task was submitted.
         save(folder / "result.json", dict(state="failed", reason="cancelled", finished_at=time.time()))
-    return status(root, request_id)
-
-
-def run_organize(request, *, folder=None):
-    from ..plan import _propose, _validate, validate_sample_mapping
-    spec = request["spec"]
-    result = asyncio.run(_propose(spec["profiles"], brief=request["brief"],
-                                 cwd=spec["cwd"], full_result=True,
-                                 on_submitted=(lambda plan: save(folder / "proposal.json", plan))
-                                 if folder is not None else None, require_sample_mapping=True))
-    _validate(result.submitted, spec["profiles"])
-    validate_sample_mapping(result.submitted, spec["profiles"])
-    return {"plan": result.submitted, "transcript": result.transcript_text,
-            "model": result.effective_config.as_manifest() if result.effective_config else None,
-            "usage": {"tokens_in": result.tokens_in, "tokens_out": result.tokens_out,
-                      "cost_usd": result.cost_usd}}
-
-
-def recover_result(folder, reason):
-    turn = read(folder / "turn-response.json")
-    if turn is not None:
-        save(folder / "result.json", {"state": "reply_saved", "finished_at": time.time(),
-                                      "recovered_after": reason, "response": turn})
-        return
-    proposal = read(folder / "proposal.json")
-    if proposal is not None:
-        save(folder / "result.json", {
-            "state": "reply_saved", "finished_at": time.time(), "recovered_after": reason,
-            "response": {"plan": proposal, "transcript": None, "model": None,
-                         "usage": {"tokens_in": None, "tokens_out": None, "cost_usd": None}}})
-    else:
-        save(folder / "state.json", {"state": "unknown_external_result",
-                                      "reason": reason, "updated_at": time.time()})
-
-
-def execute(root, request_id):
-    """Run one request in this process. Production turns run on the pool (dispatch.perform); the
-    session tests drive run_turn through this durable record."""
-    folder = root_path(root) / "requests" / identifier(request_id)
-    with lock(folder / "execution.lock", blocking=False):
-        # A replacement service may have reconciled an unstarted launch as unknown.
-        # It must never become a new provider call after that decision.
-        state = read(folder / "state.json", {})
-        if read(folder / "result.json") is not None or state.get("state") != "running":
-            return
-        request = read(folder / "request.json")
-        try:
-            is_turn = request["spec"]["operation_id"] == "agent.turn"
-            if file_digest(adapter_path(is_turn)) != request["adapter_sha256"]:
-                save(folder / "result.json", {"state": "failed", "reason": "adapter_changed",
-                                              "finished_at": time.time()})
-                return
-            if is_turn:
-                from .session import run_turn
-                with sdk_restore_compat(folder):
-                    result = asyncio.run(run_turn(request, folder))
-            else:
-                result = run_organize(request, folder=folder)
-            save(folder / "result.json", {"state": "reply_saved", "finished_at": time.time(),
-                                          "response": result})
-        except Exception as exc:
-            # A timeout/error is not proof that the provider did no work.
-            # Keep details in the private execution log, not the status response.
-            import traceback
-            traceback.print_exc()
-            if isinstance(exc, LocalRestoreError):
-                save(folder / "result.json", {"state": "failed", "reason": "local_state_restore",
-                     "provider_called": False, "finished_at": time.time()})
-            else:
-                recover_result(folder, type(exc).__name__)
-
-
-def reconcile(folder):
-    if read(folder / "result.json") is not None:
-        return
-    try:
-        with lock(folder / "execution.lock", blocking=False):
-            if read(folder / "result.json") is None:
-                recover_result(folder, "executor_lost")
-    except BlockingIOError:
-        pass  # The accepted executor survived the service; let it publish its reply.
-
-
-def confirm_stopped(root, request_id, *, reason):
-    """Operator/provider confirmation, never a timeout-based assumption or retry."""
-    root = root_path(root)
-    folder = root / 'requests' / identifier(request_id)
-    if not isinstance(reason, str) or not reason.strip():
-        raise ValueError('Record how the remote execution was confirmed stopped')
-    with lock(folder / 'execution.lock', blocking=False):
-        previous = status(root, request_id)
-        if previous['state'] != 'unknown_external_result':
-            raise ValueError('Only an unresolved external outcome can be reconciled')
-        # A surviving/restored response always wins over declaring its result unavailable.
-        if read(folder / 'turn-response.json') is not None or read(folder / 'proposal.json') is not None:
-            recover_result(folder, 'confirmed_stopped_with_saved_reply')
-        else:
-            from ..files import immutable
-            audit = immutable(folder / 'resolution.json', dict(request_digest=read(folder / 'request.json')['digest'],
-                previous=previous, remote_stopped=True, reason=reason))
-            save(folder / 'result.json', dict(state='failed', reason='remote_stopped_without_reply',
-                resolution=audit, finished_at=time.time()))
     return status(root, request_id)
 
 
@@ -343,10 +212,6 @@ def main():
     p.add_argument("--catalog", required=True)
     p.add_argument("--concurrency", type=int, default=2)
     p.add_argument("--pool-root", required=True, help="Pool for all model and harness execution")
-    p = commands.add_parser('confirm-stopped', help='reconcile an uncertain call after confirming remote execution has stopped')
-    p.add_argument('root')
-    p.add_argument('request_id')
-    p.add_argument('--reason', required=True)
     p = commands.add_parser('runner', help='resident runner for one catalog model (started by runners)')
     p.add_argument('root')
     p.add_argument('--model', required=True, help='catalog entry as JSON: harness, model, url')
@@ -380,9 +245,6 @@ def main():
             raise SystemExit(f"--version {args.version} does not match this code's version {(version() or {}).get('name')}")
         from .runner import supervise
         sys.exit(supervise(args.root))
-    elif args.command == 'confirm-stopped':
-        import json
-        print(json.dumps(confirm_stopped(args.root, args.request_id, reason=args.reason), ensure_ascii=True))
     elif args.command == 'retry-turn':
         import json
         print(json.dumps(retry_turn(args.root, args.request_id, reason=args.reason), ensure_ascii=True))

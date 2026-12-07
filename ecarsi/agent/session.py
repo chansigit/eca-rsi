@@ -155,7 +155,7 @@ def create_session(spec, *, recover_missing_submission=True):
                 raise ValueError("Session directory already belongs to another specification")
             result = read(root / 'result.json')
             if (recover_missing_submission and old['spec'].get('completion_tool')
-                    and old.get('protocol', 1) >= 2 and result and 'output' not in result
+                    and result and 'output' not in result
                     and result.get('session') == reference(path) and result.get('reply')
                     and verified(result['reply'])['response']['kind'] == 'final'):
                 # One bounded repair with a fresh required-tool adapter. Keep
@@ -170,14 +170,14 @@ def create_session(spec, *, recover_missing_submission=True):
             return reference(path)
         config = read(Path(spec["bridge_root"]) / "config.json")
         models = normalized_models(read(config["catalog"]))
-        if not models or models[0]["harness"] not in {"openai", "openai@vllm", "openai@openrouter"}:
-            raise ValueError("Durable tool handoff currently requires the OpenAI Agents SDK harness")
+        if not models:
+            raise ValueError("No model is configured in the catalog")
         api = os.environ.get("OPENAI_AGENTS_API", "responses")
         if api not in {"responses", "chat_completions"}:
             raise ValueError("Unsupported Agents API mode")
         adapter = archive_adapter(spec["bridge_root"])
         save(path, {"spec": spec, "model": models[0], "api_mode": api,
-                    "protocol": 2 if config.get("pool_root") else 1,
+                    "protocol": 2,  # portable history, the only protocol; older dispatchers and pinned adapters read it
                     "sdk_version": agents.__version__, "adapter_sha256": adapter["sha256"]})
     return reference(path)
 
@@ -267,12 +267,10 @@ def portable_history(items):
 async def run_turn(request, folder, *, model=None, portable_upgrade=False):
     """One model/tool boundary; no registered program can execute in this process."""
     session = verified(request["spec"]["session"])
-    if portable_upgrade and session.get('protocol', 1) != 2:
-        raise ValueError('Only portable sessions support an audited adapter upgrade')
     adapter = None if portable_upgrade else pinned_adapter(session["spec"]["bridge_root"], session["adapter_sha256"])
     if adapter is not None:
         return await adapter.run_turn(request, folder, model=model)
-    from agents import Agent, FunctionTool, ModelSettings, RunConfig, Runner, RunState
+    from agents import Agent, FunctionTool, ModelSettings, RunConfig, Runner
     from openai.types.shared import Reasoning
 
     from ..model_web import REASONING_EFFORT
@@ -308,9 +306,6 @@ async def run_turn(request, folder, *, model=None, portable_upgrade=False):
               params_json_schema=t["parameters"], strict_json_schema=False,
               on_invoke_tool=consume_result, needs_approval=True) for t in policy.values()]
     chosen = model or session["model"]
-    portable = session.get("protocol", 1) >= 2
-    if chosen != session["model"] and not portable:
-        raise ValueError("Legacy SDK sessions cannot switch model identity")
     provider = next(k for k, v in PROVIDERS.items() if v["harness"] == chosen["harness"])
     if chosen["url"]:
         os.environ[PROVIDERS[provider]["base_env"]] = chosen["url"]
@@ -318,7 +313,7 @@ async def run_turn(request, folder, *, model=None, portable_upgrade=False):
     if hasattr(client, '_client'):
         record_calls(client._client, folder)
     try:
-        batchable = [t["name"] for t in policy.values() if t.get("read_only")] if portable else []
+        batchable = [t["name"] for t in policy.values() if t.get("read_only")]
         instructions = session["spec"]["prompt"]
         if batchable:
             instructions += ("\n\nBatch independent evidence requests in the same model turn when their "
@@ -333,7 +328,7 @@ async def run_turn(request, folder, *, model=None, portable_upgrade=False):
                                                    reasoning=Reasoning(effort=REASONING_EFFORT)))
         run_input = "Carry out the task using the registered tools, then report the result."
         before_in = before_out = 0
-        if context and portable:
+        if context:
             from agents import ItemHelpers
             from openai.types.responses import ResponseFunctionToolCall
             reply = verified(context["reply"])["response"]
@@ -345,23 +340,10 @@ async def run_turn(request, folder, *, model=None, portable_upgrade=False):
                     **call, "arguments": json.dumps(call["arguments"])})
                 run_input.append(ItemHelpers.tool_call_output_item(tool_call, output))
             before_in, before_out = context["usage_total"]["tokens_in"], context["usage_total"]["tokens_out"]
-        elif context:
-            run_input = await RunState.from_json(agent, context["sdk_state"])
-            pending = run_input.get_interruptions()
-            if {i.raw_item.call_id for i in pending} != set(results):
-                raise ValueError("Continuation must cover every pending tool exactly once")
-            for item in pending:
-                result = results[item.raw_item.call_id]
-                if result["name"] != item.raw_item.name or result["arguments"] != json.loads(item.raw_item.arguments):
-                    raise ValueError("Continuation does not match original tool call")
-                verified(result["output"])
-                run_input.approve(item)
-            before_in, before_out = context["usage_total"]["tokens_in"], context["usage_total"]["tokens_out"]
         result = await Runner.run(agent, run_input, max_turns=session["spec"]["max_turns"],
                                   run_config=RunConfig(tracing_disabled=True))
         usage = result.context_wrapper.usage
-        total = {"tokens_in": usage.input_tokens + (before_in if portable else 0),
-                 "tokens_out": usage.output_tokens + (before_out if portable else 0)}
+        total = {"tokens_in": usage.input_tokens + before_in, "tokens_out": usage.output_tokens + before_out}
         calls = [{"call_id": i.raw_item.call_id, "name": i.raw_item.name,
                   "arguments": json.loads(i.raw_item.arguments)} for i in result.interruptions]
         response = {"kind": "tools" if calls else "final", "calls": calls,
@@ -369,9 +351,8 @@ async def run_turn(request, folder, *, model=None, portable_upgrade=False):
                     "final_output": result.final_output if not calls else None,
                     "model": chosen, "usage_total": total,
                     "usage": {"tokens_in": total["tokens_in"] - before_in,
-                              "tokens_out": total["tokens_out"] - before_out, "cost_usd": None}}
-        if portable:
-            response["input_history"] = portable_history(result.to_input_list())
+                              "tokens_out": total["tokens_out"] - before_out, "cost_usd": None},
+                    "input_history": portable_history(result.to_input_list())}
         # Save the resumable result before executor teardown and the Bridge acknowledgement.
         save(folder / "turn-response.json", response)
         return response

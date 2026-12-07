@@ -62,7 +62,7 @@ def build(tmp):
     pool.mkdir(mode=0o700)
     (pool / "requests").mkdir()
     save(pool / "config.json", {"runtime": {"command": ["/usr/bin/python3"], "files": {}, "version": "test"}})
-    root = bridge.init(tmp / "bridge", catalog, concurrency=1)
+    root = bridge.init(tmp / "bridge", catalog, concurrency=1, pool_root=pool)
 
     def tool(name, properties, read_only):
         return dict(name=name, description=name, read_only=read_only, cpus=1, memory_mb=64,
@@ -80,15 +80,14 @@ def build(tmp):
 
 def test_batching_an_unbatchable_tool_returns_a_correction_not_a_failure(tmp_path):
     from harness_bridge import _harness_openai as adapter
+    from tests.test_agent_session import execute_turn
     spec, ref = build(tmp_path)
     root = Path(spec["bridge_root"])
     request = session.submit_turn(ref, 0)
-    save(root / "requests" / request / "state.json", {"state": "running", "started_at": 1})
     with patch.object(adapter, "_client", return_value=Client()), \
          patch.object(adapter, "_model", return_value=TwoCalls()):
-        bridge.execute(root, request)
+        reply = execute_turn(root, request)
     assert bridge.status(root, request)["state"] == "reply_saved"
-    reply = root / "requests" / request / "result.json"
 
     # The policy still refuses the batch itself.
     with pytest.raises(session.ToolRejection, match="read-only"):

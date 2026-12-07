@@ -1,24 +1,14 @@
-"""Agent planning call — the only model-facing stage of organize.
+"""The organize plan: PLAN_SCHEMA and the checks of a plan against the unit profiles.
 
-The agent gets the unit profiles and the brief in `prompts/plan.md`, runs
-read-only (it may Read the result.json files for context, nothing else),
-and must call submit_plan with a plan conforming to PLAN_SCHEMA — the tool
-handler validates it (both structurally and, via _validate, against the
-actual profiles) before accepting, so the executor never parses prose. This
-submit-tool shape (rather than a harness-native structured-output mode) is
-what makes this call portable across HARNESS backends — see harness_bridge.
+The planning agent is a durable session (stages/organize.py, planning_spec) whose submit_plan tool
+validates a plan on a worker, structurally and with _validate and validate_sample_mapping, before
+accepting it, so the executor (stages/organize_execute.py) never parses prose.
 """
 
 from __future__ import annotations
 
-import json
-import os
 import re
 from pathlib import Path
-
-from harness_bridge import ToolSpec, run_agent
-
-from .model_web import REASONING_EFFORT
 
 PLAN_SCHEMA = {
     "type": "object",
@@ -82,53 +72,8 @@ PLAN_SCHEMA = {
 }
 
 
-async def _propose(profiles: list[dict], *, brief=None, cwd=None, full_result=False,
-                   on_submitted=None, require_sample_mapping=False):
-    if brief is None:
-        brief = (Path(__file__).parent / "prompts" / "plan.md").read_text()
-    prompt = (
-        brief
-        + "\n\n## Unit profiles\n\n```json\n"
-        + json.dumps(profiles, indent=1)
-        + "\n```\n"
-        + "\nFinish by calling submit_plan with a JSON string matching the schema above."
-    )
-    from . import model
-
-    async def submit_plan(args: dict) -> dict:
-        try:
-            plan = json.loads(args["plan_json"])
-        except json.JSONDecodeError as exc:
-            return {"content": [{"type": "text", "text": f"JSON parse error, fix and resubmit: {exc}"}],
-                    "is_error": True}
-        try:
-            _validate(plan, profiles)
-            if require_sample_mapping:
-                validate_sample_mapping(plan, profiles)
-        except ValueError as exc:
-            return {"content": [{"type": "text", "text": f"invalid, fix and resubmit: {exc}"}],
-                    "is_error": True}
-        if on_submitted is not None:
-            on_submitted(plan)
-        return {"content": [{"type": "text", "text": "plan accepted"}], "is_error": False, "_submitted": plan}
-
-    tool = ToolSpec(
-        name="submit_plan",
-        description="Submit the analysis-unit plan. plan_json is a JSON string with this schema:\n"
-                    + json.dumps(PLAN_SCHEMA, indent=1),
-        input_schema={"plan_json": str},
-        handler=submit_plan,
-    )
-    result = await run_agent(
-        tools=[tool], submit_tool="submit_plan", prompt=prompt,
-        cwd=cwd or os.getcwd(), model=model(), effort=REASONING_EFFORT,
-        max_turns=30, allowed_builtin=("read", "glob", "grep"), label="organize plan",
-    )
-    return result if full_result else result.submitted
-
-
 def validate_sample_mapping(plan: dict, profiles: list[dict]) -> None:
-    """New Organize contract; legacy plans remain readable in the old runner."""
+    """Each source ECA-PP did not decide gets exactly one experiment decision: a sample column or confirmed_single."""
     from .sample_mapping import _validate_sample_column
 
     mapping = plan.get("sample_mapping")

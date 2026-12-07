@@ -3,25 +3,6 @@ import json
 from ecarsi import model_web
 
 
-def test_agent_bridge_activity_snapshot_and_escaped_recent_calls(tmp_path, monkeypatch):
-    from harness_bridge import telemetry
-    monkeypatch.setenv('AGENT_BRIDGE_TELEMETRY_DIR', str(tmp_path / 'telemetry'))
-    telemetry.record('start', 'call1', label='<img src=x onerror=alert(1)>', cwd='/data/sample')
-    telemetry.record('attempt', 'call1', harness='openai', model='model<unsafe>')
-    telemetry.record('model_start', 'call1')
-    catalog = tmp_path / 'models.json'
-    catalog.write_text(json.dumps({'models': []}))
-    data = model_web.snapshot({'ECA_MODEL_CATALOG': str(catalog)})
-    assert len(data['activity']['active']) == 1
-    page = model_web.render(data)
-    assert 'Waiting for model' in page and 'Active turns' in page and 'By model' in page
-    assert '&lt;img' in page and '<img' not in page and 'model&lt;unsafe&gt;' in page
-    telemetry.record('success', 'call1', harness='openai', model='model<unsafe>', tokens_in=42, tokens_out=7)
-    data = model_web.snapshot({'ECA_MODEL_CATALOG': str(catalog)})
-    assert data['activity']['active'] == [] and data['activity']['tokens_in'] == 42
-    assert '42 in / 7 out' in model_web.render(data)
-
-
 def test_model_order_validation_and_public_fields(tmp_path):
     catalog = tmp_path / 'models.json'
     catalog.write_text(json.dumps({'source': '<img src=x onerror=alert(1)>',
@@ -39,8 +20,6 @@ def test_model_order_validation_and_public_fields(tmp_path):
     assert 'Primary' in page and 'Fallback 1' in page
     assert '<script>' not in page and '<img' not in page
     assert 'never-public' not in page + json.dumps(data)
-    override = model_web.snapshot({**env, 'AGENT_MODEL_POOL': 'claude:first,openai:second'})
-    assert [x['model'] for x in override['chain']] == ['primary', 'vendor/fallback:free']
     default = model_web.snapshot({'ECA_MODEL_CATALOG': str(tmp_path / 'missing')})
     assert default['chain'] == [] and default['validated_count'] == 0
     assert 'No models configured.' in model_web.render(default)
@@ -64,6 +43,10 @@ def test_settings_atomic_revision_urls_and_key_presence(tmp_path):
             model_web.normalized_models({'models': [{'harness': 'openai', 'model': 'a', 'url': url}]})
     with pytest.raises(ValueError):
         model_web.normalized_models({'models': [models[0], {**models[1], 'url': 'https://different.test/v1'}]})
+    # only the OpenAI Agents SDK backends run sessions: another one is refused, never silently dropped
+    for harness in ('claude', 'deepseek'):
+        with pytest.raises(ValueError, match='OpenAI Agents SDK'):
+            model_web.normalized_models({'models': [models[0], {'harness': harness, 'model': 'other'}]})
     bashrc = tmp_path / 'bashrc'
     bashrc.write_text("export ARK_API_KEY='secret-never-display'\n")
     result = model_web.key_presence(env, bashrc)
@@ -75,7 +58,6 @@ def test_settings_atomic_revision_urls_and_key_presence(tmp_path):
     assert not marker.exists()
     bashrc.write_text("export ARK_API_KEY='PASTE_REAL_KEY_HERE'\n")
     assert model_web.key_presence(env, bashrc)['keys'][0]['bashrc'] == 'empty_or_placeholder'
-    assert 'DOUBAO_BASE_URL=https://example.test/v1' in model_web.snapshot(env)['exports']
 
 
 def test_settings_http_admin_gate_and_no_secret_echo(tmp_path, monkeypatch):

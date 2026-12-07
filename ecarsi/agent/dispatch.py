@@ -2,7 +2,6 @@
 import argparse
 import asyncio
 from collections import Counter, deque
-from contextlib import nullcontext
 import os
 from pathlib import Path
 import socket
@@ -38,15 +37,9 @@ def runner_key(model, version=None):
     return (version["name"] + "." if version else "") + model_key(model)
 
 
-def routes(config, request):
+def routes(config):
     from ..model_web import normalized_models
-    from ..files import verified
     models = normalized_models(read(config["catalog"]))
-    if request["spec"]["operation_id"] == "agent.turn":
-        session = verified(request["spec"]["session"])
-        if session.get("protocol", 1) < 2:
-            return [session["model"]]
-        models = [m for m in models if m["harness"] in {"openai", "openai@vllm", "openai@openrouter"}]
     if not models:
         raise ValueError("No compatible models configured")
     return models
@@ -126,17 +119,14 @@ def _dispatch(root, folder, config, model):
     plan = read(plan_path) or dict(request=request, model=model, timeout_seconds=settings["response_timeout_seconds"],
                 cpus=settings["worker_cpus"], memory_mb=settings["worker_memory_mb"],
                 adapter_sha256=request["adapter_sha256"] if versioned else archive_adapter(root)["sha256"])
-    portable = False
-    if request['spec']['operation_id'] == 'agent.turn':
-        session = verified(request['spec']['session'])
-        portable = session.get('protocol', 1) >= 2
-        if not plan_path.exists() and portable and not versioned and session['adapter_sha256'] != plan['adapter_sha256']:
-            # Upgrade only the portable transport; original session/tool contracts
-            # remain immutable and are validated by their original adapter.
-            plan['portable_adapter'] = archive_adapter(root)
+    session = verified(request['spec']['session'])
+    if not plan_path.exists() and not versioned and session['adapter_sha256'] != plan['adapter_sha256']:
+        # Upgrade only the portable transport; original session/tool contracts
+        # remain immutable and are validated by their original adapter.
+        plan['portable_adapter'] = archive_adapter(root)
     plan_ref = immutable(plan_path, check("turn-plan", plan))
     key = runner_key(plan["model"], request.get("version"))
-    if portable and runner_ready(root, config, key):
+    if runner_ready(root, config, key):
         attempt = dict(execution="service", turn_id="turn-" + identity, runner=key, model=plan["model"],
                        plan=plan_ref, submitted_at=time.time())
     else:
@@ -158,8 +148,8 @@ def runner_state(root, key):
 
 def runner_ready(root, config, key, now=None):
     """A resident runner (agent/runner.py) takes this model's turns while its heartbeat is fresh
-    and config["service"]["models"] names the model ("all" or a list of model keys); otherwise,
-    and for legacy sessions, the turn is a pool task as before. Online: read every dispatch."""
+    and config["service"]["models"] names the model ("all" or a list of model keys); otherwise
+    the turn is a pool task. Online: read every dispatch."""
     service = config.get("service") or {}
     wanted = service.get("models", [])
     if not (wanted == "all" or key.rpartition(".")[2] in wanted):
@@ -269,7 +259,6 @@ def _reconcile_service(root, folder, config, events, state, attempt):
 
 
 def _settle(root, folder, config, events, state, attempt, outcome, response, elapsed, finished_at):
-    from ..files import verified
     model_failure = outcome in {"timeout", "provider_error", "incomplete_submission"}
     event = record_event(root, folder, attempt, outcome, elapsed=elapsed, model_failure=model_failure,
                          finished_at=finished_at)
@@ -279,11 +268,8 @@ def _settle(root, folder, config, events, state, attempt, outcome, response, ela
         save(folder / "result.json", dict(state="reply_saved", finished_at=time.time(),
              response=response["response"], worker=response["worker"], **origin))
     else:
-        # Legacy harnesses may run arbitrary programs; an uncertain legacy call
-        # is not equivalent to a tool-free model turn and must not be blindly repeated.
-        spec = read(folder / "request.json")["spec"]
-        safe = spec["operation_id"] == "agent.turn" and verified(spec["session"]).get("protocol", 1) >= 2
-        retry = safe and len(state["attempts"]) < state.get('attempt_limit', policy(config)["max_attempts"]) and outcome != "local_error"
+        # A model turn runs no tools, so an uncertain attempt can be repeated within its bound.
+        retry = len(state["attempts"]) < state.get('attempt_limit', policy(config)["max_attempts"]) and outcome != "local_error"
         save(folder / "state.json", dict(state, state="queued" if retry else "failed",
                                          last_outcome=outcome, updated_at=time.time()))
         if not retry:
@@ -312,7 +298,7 @@ def completed_replacement(pool_root, request_id, bridge_root):
         return False
     plan = verified(plan_ref)
     turn = plan['request']['spec']
-    if turn['operation_id'] != 'agent.turn' or verified(turn['session']).get('protocol', 1) < 2:
+    if turn['operation_id'] != 'agent.turn':
         return False
     folder = Path(bridge_root).resolve() / 'requests' / turn['request_id']
     if Path(args[3]).resolve().parent != folder or read(folder / 'request.json') != plan['request']:
@@ -397,7 +383,7 @@ def queue_order(root, queued, wait_seconds, cache, now=None, offset=0, served=No
 
 
 def serve(root, *, once=False, finished=None):
-    from . import root_path, status as request_status, reconcile
+    from . import root_path, status as request_status
     from ..model_web import normalized_models
     root = root_path(root)
 
@@ -428,7 +414,7 @@ def serve(root, *, once=False, finished=None):
             settings = policy(config)
             if type(config["concurrency"]) is not int or config["concurrency"] < 1:
                 raise ValueError("Bridge concurrency must be a positive integer")
-            active, queued, legacy_active, turns = Counter(), [], 0, Counter()
+            active, queued, turns = Counter(), [], Counter()
             error = None
             for entry in sorted(os.scandir(root / "requests"), key=lambda e: e.name):
                 folder, key = Path(entry.path), (entry.name, entry.inode())
@@ -450,9 +436,6 @@ def serve(root, *, once=False, finished=None):
                     except OSError as exc:
                         error = type(exc).__name__
                     state = bridge_status(root, folder.name)
-                elif state["state"] in {"running", "unknown_external_result"}:
-                    reconcile(folder)
-                    state = bridge_status(root, folder.name)
                 if state is None:
                     continue
                 if state["state"] in {"reply_saved", "failed"}:
@@ -465,15 +448,13 @@ def serve(root, *, once=False, finished=None):
                         trace = (read(folder / "request.json", {}).get("spec") or {}).get("trace") or {}
                         dataset_of[key] = trace.get("dataset_id") or "Unattributed"
                     turns[dataset_of[key]] += 1  # runner turns never touch the Pool: the scheduler's table cannot see them
-                else:
-                    legacy_active += 1
             health = {}
             for _, folder in queue_order(root, queued, settings['session_wait_seconds'], ordering,
                                          offset=dispatch_count, served=served):
-                if sum(active.values()) + legacy_active >= config["concurrency"]:
+                if sum(active.values()) >= config["concurrency"]:
                     break
                 try:
-                    models = routes(config, read(folder / "request.json"))
+                    models = routes(config)
                     rows = []
                     for model in models:
                         key = model_key(model)
@@ -502,8 +483,8 @@ def serve(root, *, once=False, finished=None):
                     counts[state["state"]] += 1
             counts["running"] = sum(active.values())
             save(root / "summary.json", dict(updated_at=time.time(), counts=dict(counts), execution="pool",
-                 concurrency=config["concurrency"], running=sum(active.values()), unresolved=legacy_active,
-                 available=max(0, config["concurrency"]-sum(active.values())-legacy_active), dispatch_error=error,
+                 concurrency=config["concurrency"], running=sum(active.values()),
+                 available=max(0, config["concurrency"]-sum(active.values())), dispatch_error=error,
                  dispatch_scan_seconds=time.monotonic()-scanning, datasets=dict(turns),
                  models=model_health(events, normalized_models(read(config["catalog"])), active, settings),
                  routing=settings, service=config.get("service") or {},
@@ -570,7 +551,6 @@ def configure(model, timeout_seconds):
     from ..model_web import PROVIDERS
     load_worker_key(model)
     os.environ["OPENAI_AGENTS_REQUEST_TIMEOUT_S"] = str(timeout_seconds)
-    os.environ["AGENT_MODEL_POOL"] = model["harness"] + ":" + model["model"]
     if model["url"] and model["harness"] in PROVIDERS:
         os.environ[PROVIDERS[model["harness"]][1]] = model["url"]
 
@@ -580,7 +560,6 @@ async def perform(plan, folder, *, setup=None):
     `setup(model, timeout)` runs after the plan is validated: the pool executor configures its
     process here (credentials come from the user's shell, so after validation and inside the
     result's accounting); a runner did it once at start and passes nothing."""
-    from . import run_organize, sdk_restore_compat
     from .session import run_turn, validate_turn, pinned_adapter
     from ..files import verified
     started = time.time()
@@ -590,30 +569,22 @@ async def perform(plan, folder, *, setup=None):
     try:
         spec = plan["request"]["spec"]
         turn, turn_options = run_turn, {}
-        if spec["operation_id"] == "agent.turn":
-            session = verified(spec["session"])
-            # validate_turn loads the session-pinned adapter actually used by
-            # run_turn. The dispatch-time snapshot is provenance, not executable.
-            validate_turn(spec)
-            if plan.get('portable_adapter'):
-                ref = plan['portable_adapter']
-                if session.get('protocol', 1) != 2 or file_digest(ref['path']) != ref['sha256']:
-                    raise ValueError('Invalid portable adapter upgrade')
-                adapter = pinned_adapter(session['spec']['bridge_root'], ref['sha256'])
-                turn = adapter.run_turn if adapter is not None else run_turn
-                turn_options['portable_upgrade'] = True
-        elif file_digest(Path(__file__).with_name("session.py")) != plan["adapter_sha256"]:
-            raise ValueError("Agent adapter changed after dispatch")
+        session = verified(spec["session"])
+        # validate_turn loads the session-pinned adapter actually used by
+        # run_turn. The dispatch-time snapshot is provenance, not executable.
+        validate_turn(spec)
+        if plan.get('portable_adapter'):
+            ref = plan['portable_adapter']
+            if file_digest(ref['path']) != ref['sha256']:
+                raise ValueError('Invalid portable adapter upgrade')
+            adapter = pinned_adapter(session['spec']['bridge_root'], ref['sha256'])
+            turn = adapter.run_turn if adapter is not None else run_turn
+            turn_options['portable_upgrade'] = True
         if setup is not None:
             setup(plan["model"], plan["timeout_seconds"])
         try:
-            if spec["operation_id"] == "agent.turn":
-                legacy = session.get("protocol", 1) < 2
-                with sdk_restore_compat(folder) if legacy else nullcontext():
-                    response = await asyncio.wait_for(turn(plan["request"], folder, model=plan["model"], **turn_options),
-                                                      timeout=plan["timeout_seconds"])
-            else:
-                response = run_organize(plan["request"], folder=folder)
+            response = await asyncio.wait_for(turn(plan["request"], folder, model=plan["model"], **turn_options),
+                                              timeout=plan["timeout_seconds"])
             outcome = "success"
         except Exception as exc:
             # Model turns cannot execute tools. Failed turn outputs remain fenced
@@ -630,8 +601,7 @@ async def perform(plan, folder, *, setup=None):
         outcome, error, detail = 'worker_setup_timeout', type(exc).__name__, str(exc)[:2000]
     except Exception as exc:
         error, detail = type(exc).__name__, str(exc)[:2000]
-    if (outcome == 'success' and spec['operation_id'] == 'agent.turn'
-            and session['spec'].get('completion_tool') and response.get('kind') == 'final'):
+    if outcome == 'success' and session['spec'].get('completion_tool') and response.get('kind') == 'final':
         # This turn cannot execute tools. A free-text conclusion is not a
         # submitted scientific result; bounded model fallback can safely retry.
         outcome, error = 'incomplete_submission', 'Required completion tool was not called'

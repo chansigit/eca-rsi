@@ -6,13 +6,11 @@ import pytest
 # so subprocesses and pool tasks the tests start inherit it; a test of the lenient path deletes it.
 os.environ["ECARSI_STRICT"] = "1"
 
-# Test modules that need packages the control lock lacks (numpy, pandas, anndata, matplotlib, the kernels; PyYAML).
+# Test modules that need packages the control lock lacks (numpy, pandas, anndata, matplotlib, the kernels).
 # GitHub CI (.github/workflows/tests.yml) sets ECA_TESTS=control and leaves them out; the Sherlock suite (ops/runsci.sh)
 # runs everything (#49). A new module that needs these packages goes here, or CI fails at its import.
 SCIENCE_ONLY = [
     "cellgraph/test_cellgraph.py",
-    "harness_bridge/test_deepseek_harness.py",
-    "harness_bridge/test_mcp_server_lifecycle.py",
     "msp/test_annotation_batch_guard.py",
     "msp/test_api.py",
     "msp/test_batch_safeguard.py",
@@ -84,7 +82,7 @@ if os.environ.get("ECA_TESTS") == "control":
 @pytest.fixture(autouse=True)
 def _restore_environment():
     """Model turns run in-process in some tests, and a model turn configures its process environment
-    (agent.dispatch.configure: AGENT_MODEL_POOL, the provider URL). A runner or pool task owns its
+    (agent.dispatch.configure: the request timeout, the provider URL). A runner or pool task owns its
     process, so that is right in production; here it would leak into every later test."""
     saved = dict(os.environ)
     yield

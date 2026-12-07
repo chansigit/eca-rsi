@@ -3,15 +3,6 @@
 from __future__ import annotations
 
 
-def model() -> str:
-    """Model for every agent call in this package: MODEL env, else the
-    HARNESS-appropriate default — a bare model name is never portable
-    across backends. Same rule as osp/msp/zmip's harness.default_model()."""
-    from harness_bridge import default_model
-
-    return default_model()
-
-
 def version() -> dict | None:
     """The published version this code runs from (decision 0019): version.json beside the packages, written by
     ops/publish-version.sh, plus "root", the version's directory. None for a checkout or an image snapshot."""
