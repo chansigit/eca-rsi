@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **eca-harmony 0.2.5** (2026-12-06, decision 0028): the CPU output equals 0.2.4's bit for bit; on the GPU, arrays on a
+  GPU other than the current one are handled on their own device, and host input is pinned in pieces of at most 64 MiB.
 - **eca-umap 0.1.3** (2026-12-06, decision 0029): the same layouts as 0.1.2 bit for bit; 6-16 % faster on the Xeon Gold
   5118 nodes (the generic AVX-512 kernel replaces the Skylake one), the fuzzy graph's transpose on all threads.
 - **Pool programs start and end faster** (2026-12-06, owner "能省的import 你去修复了"; docs/history/IMPORTS_20261206.md):

@@ -49,6 +49,13 @@ owner's eca-harmony session in our image 20261204-3: its CPU and GPU tests pass,
 kidney 440k inputs (2 seeds) the CPU output on 4 threads equals 0.2.3's (and so 0.2.2's) bit for bit, the GPU output
 within 1e-5 to 3e-5, as two runs of one version differ. The science lock pins its cp312 wheel.
 
+**0.2.5** (owner 2026-12-06, release v0.2.5, commit d3347d9; pinned the same day): device arrays on a GPU other than
+the current one run on their own GPU after the caller's stream, and the current device stays as it was; NumPy input
+taken to the GPU is pinned in pieces of at most 64 MiB instead of whole (1.9 GB at 10 million cells and 50 PCs);
+contiguous int32 batch codes 0..B-1 are used without a copy. Per its session: interface and defaults unchanged; on
+the gate, kidney 50k and 440k inputs (2 seeds, half and float32) the CPU output equals 0.2.4's bit for bit, the GPU
+output within 1e-5, as two runs of one version differ.
+
 **Iterations** (owner 2026-12-05, with ECA-PP 0.6.6): eca-harmony's 10 iterations leave some sources unconverged
 (baietal/SCP259's 83 SampleIDs converge at 11, SCP1884 at 14). ECA-PP runs 10 and, without convergence, 100; msp runs
 up to `cellgraph.HARMONY_MAX_ITERATIONS` = 100 at once, which is that rule's result: eca-harmony stops at convergence
