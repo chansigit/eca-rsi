@@ -22,8 +22,8 @@ import scipy.sparse as sp
 
 def threads() -> int:
     """The CPUs this process may use: its affinity mask (the pool pins each task to its own, warm_pool --pin), not the
-    node's core count. No engine import or call widens it (checked 2026-12-06 with eca-pca 0.1.3, eca-neighbors 0.0.2,
-    eca-umap 0.1.3, eca-leiden 0.2.1, eca-harmony 0.2.5, eca-deg 0.1.3, eca-doublet 0.1.0, scanpy); brisc's import and
+    node's core count. No engine import or call widens it (checked 2026-12-07 with eca-pca 0.1.4, eca-neighbors 0.0.2,
+    eca-umap 0.1.3, eca-leiden 0.2.1, eca-harmony 0.2.5, eca-deg 0.1.4, eca-doublet 0.1.0, scanpy); brisc's import and
     eca-harmony's before 0.2.2 did."""
     return max(1, len(os.sched_getaffinity(0)))
 
@@ -287,6 +287,8 @@ def wilcoxon_sets(X, sets, *, names, keep=None, top_n=None):
         X = X.sorted_indices()  # eca-deg reads each row's genes in order
     device = "gpu" if os.environ.get("CUDA_VISIBLE_DEVICES") else "cpu"  # the pool sets it, empty on a CPU task
     results = eca_deg.wilcoxon(X, codes, pairs, tie_correct=False, n_threads=threads(), device=device)
+    if device == "gpu":  # eca-deg (0.1.4 on) keeps a call's device memory for its next call: give it back to the
+        eca_deg.release_gpu_memory()  # PCA, Harmony and UMAP that may follow in this task (the table is built on the CPU)
     names, out = np.asarray(names, dtype=object), []
     for result, (_, comparisons) in zip(results, resolved, strict=True):
         table = result.table(top_n=top_n or 0, full=top_n is None, names=names, n_threads=threads())

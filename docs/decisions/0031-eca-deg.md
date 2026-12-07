@@ -75,3 +75,11 @@ TS-clean Fat (79,933 cells x 42,128 genes, 28 and 45 clusters, top 50 tables, EP
 alternated runs of three): four calls 1.24-1.34 s, one call 0.50-0.60 s; all 75 tables identical
 (`pd.testing.assert_frame_equal`). The other DEG sites call eca-deg once per tool call or stage already (osp's and
 msp's subcluster tools and `deg_frame` serve one agent request each). Run dir `runs/deg-onecall-20261206`.
+
+**0.1.4** (2026-12-07, release v0.1.4, commit 6ce7735, image wheel `0.1.4+g6ce7735`, sha256 775a9887...bcbd; per its
+session; owner: "dev上先接入"): the CPU engine is 0.1.3's; on the GPU the same bytes, faster (L40S, matrix in device
+memory, median per call: K562 every cluster against the rest 0.153 -> 0.098 s, against the control 0.141 -> 0.100 s,
+a TS-clean Fat round 0.105 -> 0.092 s): the statistics run on 32 lanes of a warp instead of lane 0, and device memory
+comes from eca-deg's own pool, kept between calls. `cellgraph.wilcoxon_sets` gives that memory back after every GPU
+call (`eca_deg.release_gpu_memory()`): the PCA, Harmony and UMAP that may follow in the same task need it more than
+the next DEG call does (that call allocates afresh, as every call did before 0.1.4; not measured here).

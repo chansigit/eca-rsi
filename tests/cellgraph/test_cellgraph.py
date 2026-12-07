@@ -269,9 +269,11 @@ def test_wilcoxon_runs_scanpys_test_on_every_cpu_of_the_task(monkeypatch):
     for n in (1, 3):
         monkeypatch.setattr(cellgraph, "threads", lambda n=n: n)
         tables.append(cellgraph.wilcoxon(X, labels, names=names, top_n=10))
+    released = []  # after a GPU call eca-deg's pool gives its device memory back, after a CPU call there is none
+    monkeypatch.setattr(eca_deg, "release_gpu_memory", lambda: released.append(len(seen)))
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")  # the pool gave the task a GPU: eca-deg's GPU engine, the same bytes
     cellgraph.wilcoxon(X, labels, names=names, top_n=10)
-    assert seen == [(1, False, "cpu"), (3, False, "cpu"), (3, False, "gpu")]
+    assert seen == [(1, False, "cpu"), (3, False, "cpu"), (3, False, "gpu")] and released == [3]
     pd.testing.assert_frame_equal(tables[0], tables[1])
     t = tables[0]
     assert t.names.dtype == object

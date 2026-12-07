@@ -74,3 +74,11 @@ handle and returns to the GPU once memory is freed (0.1.2 could leave cuBLAS bro
 from then on, or a RuntimeError on the first call); cuSOLVER's workspace query gets real arrays. eca-doublet 0.1.0 with it (per its session): HVGs, PCs, manifold, Scrublet's
 thresholds and calls equal to 0.1.0's on b3k, ln10k, fat14k and liver20k, 1 and 4 threads, Xeon Gold 5118; eca-doublet
 keeps 0.1.0.
+
+**0.1.4** (2026-12-07, release v0.1.4, commit bd8f6fe, wheel sha256 ec37d229...55b6 = the asset digest; per its
+session; owner: "dev上先接入"): the same interface and routing. `pca`, `pcs` and a `pca_gpu` that stays on the CPU give
+0.1.3's bits (Xeon Gold 5118 and EPYC 7502, 1-8 threads). On the GPU other bits than 0.1.3's, still the same for any
+thread count on one card (45 precision cases on L40S, V100, RTX 2080 Ti and RTX 3090), 1.2-3.7 times as fast end to end
+(4 threads: Lymph_Node HVGs 30 PCs L40S 94 -> 55 ms, RTX 2080 Ti 183 -> 103 ms; pbmc68k 10 PCs L40S 60 -> 22 ms;
+980,000 cells 30 PCs L40S 708 -> 498 ms), at 13-40 % more device memory per call; with too little free it still
+falls back to the CPU. Not on PyPI yet: the lock pins the release asset.
