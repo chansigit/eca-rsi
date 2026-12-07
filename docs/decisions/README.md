@@ -15,7 +15,7 @@ decision that is replaced keeps its page and says so at the top.
 | [0007](0007-model-turn-service.md) | Model turns run in their own service, not in the compute pool |
 | [0008](0008-stateless-coordinators.md) | Four stateless coordinators with two workflow slots each |
 | [0009](0009-two-zones.md) | A run has a work tree and a display zone |
-| [0010](0010-production-code-is-the-image.md) | Production code is the image snapshot |
+| [0010](0010-production-code-is-the-image.md) | Production code is the image snapshot (since 0019: a published version inside the images) |
 | [0011](0011-settings-in-one-directory.md) | Every setting in `~/.config/ecarsi`, machine paths only in `deployment.env` |
 | [0012](0012-one-execution-path.md) | One execution path: the local path was removed |
 | [0013](0013-degraded-results-are-recorded.md) | A step that fails without failing the run leaves a record |

@@ -17,3 +17,5 @@ previous pair stays until it passes (2026-10-02).
 host needs nothing but Apptainer and a Python for the worker launcher. Docs: `container/README.md`, INSTALL.md.
 
 **Amended 2026-10-06 (decision 0018).** The kernels and harness_bridge are packages of this repository; the image snapshot carries them, and `tests/test_layers.py` also says what each of them may import.
+
+**Amended 2026-10-06 (decision 0019).** Production code is no longer the images' snapshot: it is a published version, a read-only copy of a commit in `versions/<commit12>/` that runs inside the images. The images carry the Python environments and the shared components; `CODE=` and the snapshot remain for development and the host-side helpers.

@@ -32,11 +32,11 @@ Bind the service to a private interface. Reach the ports with SSH forwarding. Th
 Start coordinators and submit datasets through the same launcher, or directly:
 
 ```bash
-python -m ecarsi.control --service-root <run dir>/durable-control --task-queue ecarsi-durable-v2 worker
-python -m ecarsi.control --service-root <run dir>/durable-control --task-queue ecarsi-durable-v2 start-dataset dataset.json
+python -m ecarsi.control --service-root <run dir>/durable-control worker
+python -m ecarsi.control --service-root <run dir>/durable-control start-dataset dataset.json
 ```
 
-The submission and the worker must use the same task queue. The service creates the `default` namespace with 30-day completed-history retention. Published scientific artifacts and pool or bridge receipts have their own lifetimes. Temporal history retention does not delete them.
+Both default to the task queue of the code that runs them, `ecarsi-<commit12>` for a published version (decision 0019); in production `ops/runpy.sh` runs the current version (INSTALL.md D). The service creates the `default` namespace with 30-day completed-history retention. Published scientific artifacts and pool or bridge receipts have their own lifetimes. Temporal history retention does not delete them.
 
 ## Coordinator sizing
 

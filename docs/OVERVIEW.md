@@ -56,7 +56,7 @@ Every model turn goes through the agent service. A session's tool calls (reading
 | What | Where |
 |---|---|
 | Settings you edit | `~/.config/ecarsi/` — `deployment.env` (images, directories, ports), `results.json`, `models.json`; INSTALL.md A.4 |
-| Code and images | the source repositories, and two Apptainer images that are the only production code ([decision 0010](decisions/0010-production-code-is-the-image.md)) |
+| Code and images | the source repositories, and two Apptainer images with the Python environments and the shared components ([decision 0010](decisions/0010-production-code-is-the-image.md)), and the published versions in `versions/` that are the production code ([decision 0019](decisions/0019-versions-side-by-side.md)) |
 | Runtime state | `STATE` of `deployment.env`: `control/` (Temporal, logs), `pool/`, `bridge/`, `runs/` |
 | Results | the display zones and archives under `display_root` and `archive_root` of `results.json` |
 

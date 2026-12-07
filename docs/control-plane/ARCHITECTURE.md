@@ -7,7 +7,7 @@ The control plane is the only way ECA-RSI runs: Temporal workflows, a HyperQueue
 ```
 Operations        container/control-plane.sh (launcher, extracted from the control image)
                   container/worker-node.sh (a Slurm job that is itself a pool worker)
-                  ops scripts in the deployment directory (image build, image switch, Periscope start)
+                  ops/ in this repository, linked as $BASE/ops (versions, gate, images, Periscope start)
 ──────────────────────────────────────────────────────────────────────────────────────
 Control           ecarsi.control     Temporal workflow tree: dataset → unit → persample / crosssample / zoomin → agent
 ──────────────────────────────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ Everything runs from two Apptainer images.
 | Control image | `rsi-control-<stamp>.sif` | Temporal, PostgreSQL, HQ, the control Python environment, a snapshot of eca-rsi at `/opt/eca-rsi` | temporal, hq, scheduler, bridge, runners, coordinators, fleet-status, pruner |
 | Compute image | `rsi-science-<stamp>.sif` | the kernels and numerical stack, HQ, the same eca-rsi snapshot | pool workers, Periscope |
 
-Set `CODE=<checkout>` in the launcher to put a checkout first on `PYTHONPATH`. This setting shadows the snapshot for development. Production code changes reach the plane only through a rebuilt image. See [container/README.md](../../container/README.md).
+Set `CODE=<checkout>` in the launcher to put a checkout first on `PYTHONPATH`. This setting shadows the snapshot for development. Production code is a published version (decision 0019): `ops/publish-version.sh`, the gate, `ops/set-current.sh`; only the Python environments and the shared components need a rebuilt image. See [container/README.md](../../container/README.md).
 
 ## Module map
 
@@ -110,8 +110,8 @@ The owner requests the nodes. The system has no autoscaler and no keeper.
 | Continue-as-new | Cross-sample and zoom-in workflows continue as new past 5,000 history events. These workflows carry finished results. | `control/common.py`: `HISTORY_LIMIT`; `control/zoomin.py`, `control/crosssample.py` |
 | Resident runners | One process per catalog model keeps many turns in flight in one event loop. The bridge configuration `service.models` lists the models. An empty list disables runners. | `agent/runner.py`, `agent/dispatch.py`: `runner_ready` |
 | Pruner | The pruner deletes the pool requests of finished dataset runs. A worker executes this deletion as a pool task. | `container/request-pruner.py`; `warm_pool/state.py`: `prune_list` |
-| Pinned-file rule | Deploying a changed stage file fails queued requests and in-flight sessions that pinned the old content. Deploy changes only when zero executions run. | `stages/__init__.py`: `program` |
-| Manual controls | The system reads `<unit>/loop_control.json` at every round boundary: `cap`, `rounds`, `extra_rounds_after_convergence`, `max_removed`, `pause`, `stop_after_round`, `pause_after_stage`. A pause ends the unit workflow with a `PAUSED` non-retryable failure. Resume execution with `resume-dataset`. | `round_policy.py`: `read_control`; `control/dataset.py` |
+| Pinned-file rule | Pool requests pin their version's stage files. A published version never changes (decision 0019), so queued requests and sessions in flight keep their code; new code is a new version on its own queue. | `stages/__init__.py`: `program` |
+| Manual controls | The system reads `<unit>/loop_control.json` at every round boundary: the limits `cap`, `rounds`, `extra_rounds_after_convergence`, `max_removed` and the brakes `brake: round`, `brake: stage`, `brake: step` (the older `pause`, `stop_after_round`, `pause_after_stage` still read). A brake ends the unit workflow with a `PAUSED` non-retryable failure; the command `brake <run_id> --hard` ends a dataset's workflows at once. Resume execution with `resume-dataset` (decision 0022). | `round_policy.py`: `read_control`; `control/dataset.py` |
 
 ## History
 

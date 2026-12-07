@@ -250,11 +250,12 @@ does not wait for running executions: a running dataset moves to the current ver
    To see the move happen once: start a gate on version A, then set-current a later version B while it runs; its
    stage records name both versions and the gate passes.
 
-**A release** (#50) is a version whose commit bumps the patch number: `version` in `pyproject.toml` goes to 0.4.x
-(only x moves) and the changelog's "Unreleased" entries move under `## 0.4.x — <date>`. Ship that commit with steps
-1-4; `version.json` records its `package_version` next to the commit. Once its gate has passed, tag the commit and
-publish the changelog section: `git tag -a v0.4.x <commit> -m 'eca-rsi 0.4.x' && git push origin v0.4.x`, then
-`gh release create v0.4.x --title 'eca-rsi 0.4.x' --notes-file <that section>`. Versions between releases keep the
+**A release** (#50) is a version whose commit bumps the version number: `version` in `pyproject.toml` goes to X.Y.Z
+(the patch number Z; the middle number only on the owner's order) and the changelog's "Unreleased" entries move under
+`## X.Y.Z — <date>`. Ship that commit with steps 1-4; `version.json` records its `package_version` next to the commit.
+Once its gate has passed, tag the commit and publish the changelog section:
+`git tag -a vX.Y.Z <commit> -m 'eca-rsi X.Y.Z' && git push origin vX.Y.Z`, then
+`gh release create vX.Y.Z --title 'eca-rsi X.Y.Z' --notes-file <that section>`. Versions between releases keep the
 last release's number with their commit as the name.
 
 `ops/control-plane.sh start|stop|restart|status` runs the current version's coordinators and runners beside the
@@ -425,11 +426,12 @@ Put the keys in `~/.config/ecarsi/keys.env` (or `~/.bashrc`). **Another endpoint
 The control-plane path admits datasets through the coordinators. A dataset spec names the ECA-PP input, the run directory under `runs/`, the budgets, and the round policy. `examples/dataset-v2.json` provides a complete example. `docs/control-plane/DATASET_V2.md` explains the fields.
 
 ```bash
-cd /tmp
-apptainer exec --cleanenv --bind "$BINDS" --env PYTHONSAFEPATH=1 --env PYTHONPATH=/opt/eca-rsi:/opt/rsi-control \
-  "$IMG" /usr/local/bin/python3 -m ecarsi.control --service-root $E/control/durable-control --task-queue ecarsi-durable-v2 start-dataset dataset.json
+set -a; . ~/.config/ecarsi/deployment.env; set +a
+bash ops/runpy.sh -m ecarsi.control --service-root "$CONTROL" start-dataset /abs/path/dataset.json
 # later: status-dataset RUN_ID, resume-dataset RUN_ID --reason "..."
 ```
+
+`ops/runpy.sh` runs the current version (`versions/current`) in the control image, so the dataset starts on that version's task queue; give the spec as an absolute path inside the bind paths.
 
 `start-dataset` adds a `storage` key from `display_root` and `archive_root` of `~/.config/ecarsi/results.json` (`--results` for another file) when the spec has none. With it, the run keeps its display zone up to date after every stage and archives its work tree when the dataset completes.
 
