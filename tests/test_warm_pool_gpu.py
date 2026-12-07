@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from ecarsi.warm_pool.backend import (GPU_SHARES_PER_DEVICE, GPU_SLOT_LIMIT, gpu_jobfile,
+from ecarsi.warm_pool.backend import (GPU_SHARES_PER_DEVICE, GPU_SLOT_LIMIT, hq_priority, jobfile,
                                       gpu_resources, resource_sample)
 from ecarsi.warm_pool.state import validate
 from ecarsi.warm_pool.worker import assigned_gpu
@@ -20,7 +20,7 @@ def test_gpu_alternatives_preserve_budget_and_never_use_inherited_visibility(tmp
                          gpu={"mode": "preferred", "memory_mb": 8192}))
     request = dict(spec=spec, attempt_id="attempt", runtime_digest="runtime")
     attempt = tmp_path / "requests/a/attempt"
-    data = tomllib.loads(gpu_jobfile(request, attempt, "test", "/python", "/code"))
+    data = tomllib.loads(jobfile(request, attempt, "test", "/python", "/code"))
     task = data["task"][0]
     assert task["pin"] == "taskset" and task["crash_limit"] == "never-restart"
     gpu, cpu = task["request"][0], task["request"][-1]
@@ -46,7 +46,7 @@ def test_gpu_alternatives_preserve_budget_and_never_use_inherited_visibility(tmp
     with pytest.raises(ValueError):
         assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": "1", "HQ_RESOURCE_VALUES_gpus_nvidia": "GPU-test"})
     spec["gpu"]["mode"] = "required"
-    assert len(tomllib.loads(gpu_jobfile(request, attempt, "test", "/python", "/code"))["task"][0]["request"]) == GPU_SLOT_LIMIT
+    assert len(tomllib.loads(jobfile(request, attempt, "test", "/python", "/code"))["task"][0]["request"]) == GPU_SLOT_LIMIT
     with pytest.raises(ValueError):
         assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": "1"})
     for invalid in ({"mode": "preferred", "memory_mb": True}, {"mode": "magic", "memory_mb": 10}):
@@ -114,7 +114,7 @@ def test_native_hq_one_worker_schedules_multiple_gpu_slots(tmp_path):
                        gpu={"mode": mode, "memory_mb": gpu_mb})), attempt_id="attempt", runtime_digest="test")
         attempt = tmp_path / "requests" / name / "attempt"
         attempt.mkdir(parents=True)
-        text = gpu_jobfile(request, attempt, name, sys.executable, str(Path(__file__).resolve().parents[1]))
+        text = jobfile(request, attempt, name, sys.executable, str(Path(__file__).resolve().parents[1]))
         # Keep the production resource request; replace only the scientific payload.
         text = "\n".join("command = " + json.dumps([sys.executable, "-c", code])
                          if line.startswith("command = ") else line for line in text.splitlines())
@@ -131,7 +131,8 @@ def test_native_hq_one_worker_schedules_multiple_gpu_slots(tmp_path):
                        dict(uuid="GPU-b2", memory_mb=49152, compute_mode="Default")]
             actors.append(subprocess.Popen(command + ["worker", "start", "--manager", "none", "--detect-resources", "none",
                 "--cpus", json.dumps(cpus), "--resource", "mem=sum(160)", "--resource", "runtime/test=sum(3)",
-                "--time-limit", "120s", "--work-dir", str(tmp_path / "worker")] + gpu_resources(devices), stdout=log, stderr=log))
+                "--time-limit", "120s", "--work-dir", str(tmp_path / "worker")] + gpu_resources(devices, 160),  # gpuHostMB as join() declares it
+                stdout=log, stderr=log))
             workers = wait(lambda: call("worker", "list"))
             assert len(workers) == 1
             submit_probe("oversized", gpu_mb=50 * 1024)
@@ -161,6 +162,71 @@ def test_native_hq_one_worker_schedules_multiple_gpu_slots(tmp_path):
                 kind="native HQ scheduling with synthetic GPU descriptors", worker_count=1,
                 large=record("large"), small=record("small"), third=record("third"), cpu=record("cpu"),
                 preferred=record("preferred"), shares_per_device=GPU_SHARES_PER_DEVICE), indent=2))
+    finally:
+        for proc in reversed(actors):
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=10)
+
+
+@pytest.mark.skipif(not os.environ.get("HQ_TEST_BINARY"), reason="opt-in native HQ scheduling acceptance")
+def test_native_hq_starts_a_wide_task_on_its_fallback_only_while_its_cores_are_busy(tmp_path):
+    """Real HQ: a 4-CPU task with a 1-CPU fallback (backend.fallback_cpus) takes all four on an idle worker and one
+    while another task holds a core, at its production priority."""
+    cpus = sorted(os.sched_getaffinity(0))[:4]
+    if len(cpus) < 4:
+        pytest.skip("requires four explicitly available CPUs")
+    command = [os.environ["HQ_TEST_BINARY"], "--server-dir", str(tmp_path / "hq"), "--output-mode", "json"]
+    actors = []
+    def call(*args):
+        result = subprocess.run(command + list(args), capture_output=True, text=True, check=True, timeout=10)
+        return json.loads(result.stdout) if result.stdout.strip() else None
+    def wait(check):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            try:
+                if value := check():
+                    return value
+            except (subprocess.SubprocessError, FileNotFoundError, json.JSONDecodeError):
+                pass
+            time.sleep(.1)
+        raise AssertionError(f"native HQ acceptance timed out; inspect {tmp_path}")
+    def record(name):
+        return json.loads((tmp_path / (name + ".json")).read_text())
+    def submit(name, cpus, fallback=None):
+        code = ("import json,os,time; from pathlib import Path; "
+                f"p=Path({str(tmp_path / (name + '.json'))!r}); r=Path({str(tmp_path / (name + '.release'))!r}); "
+                "p.write_text(json.dumps(dict(cpus=len(os.sched_getaffinity(0)),variant=os.environ.get('HQ_RESOURCE_VARIANT'))))\n"
+                "while not r.exists(): time.sleep(.1)\n")
+        spec = dict(request_id=name, operation_id="zoom-in.compute", cpus=cpus, memory_mb=64, time_request_seconds=60)
+        attempt = tmp_path / name
+        attempt.mkdir()
+        text = jobfile(dict(spec=spec, attempt_id="a", runtime_digest="test"), attempt, name, sys.executable, "",
+                       priority=hq_priority(spec, {}), fallback=fallback)
+        (attempt / "job.toml").write_text("\n".join("command = " + json.dumps([sys.executable, "-c", code])
+                                                    if line.startswith("command = ") else line for line in text.splitlines()))
+        call("job", "submit-file", str(attempt / "job.toml"))
+    try:
+        with (tmp_path / "actors.log").open("a") as log:
+            actors.append(subprocess.Popen(command + ["server", "start", "--host", "127.0.0.1"], stdout=log, stderr=log))
+            wait(lambda: call("server", "info"))
+            actors.append(subprocess.Popen(command + ["worker", "start", "--manager", "none", "--detect-resources", "none",
+                "--cpus", json.dumps(cpus), "--resource", "mem=sum(1000)", "--resource", "runtime/test=sum(8)",
+                "--time-limit", "120s", "--work-dir", str(tmp_path / "worker")], stdout=log, stderr=log))
+            wait(lambda: call("worker", "list"))
+            submit("idle", 4, fallback=1)
+            assert wait(lambda: record("idle")) == dict(cpus=4, variant="0")   # an idle worker: the whole grant
+            (tmp_path / "idle.release").touch()
+            submit("holder", 1)
+            wait(lambda: record("holder"))
+            submit("busy", 4, fallback=1)
+            assert wait(lambda: record("busy")) == dict(cpus=1, variant="1")   # one core taken: starts on the fallback
+            for name in ("holder", "busy"):
+                (tmp_path / (name + ".release")).touch()
     finally:
         for proc in reversed(actors):
             if proc.poll() is None:

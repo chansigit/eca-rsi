@@ -57,9 +57,9 @@ reservation against the measured peak + 25 %:
 | cross-sample Lymph_Node | 23 / 46 | 32 / 63 | 342 / 456 | 252 / 252 |
 
 On a worker with 2 GiB per CPU memory decides how many tasks run, and fewer CPUs alone change nothing; on one with
-8 GiB per CPU the CPUs decide, and 1 CPU runs 1.4-4 times the tasks of 4. Nothing changed yet: the proposal (one CPU
-unless a task's memory already holds more of a worker's share, memory from a re-measured size rule) waits for the
-owner.
+8 GiB per CPU the CPUs decide, and 1 CPU runs 1.4-4 times the tasks of 4. A fixed grant by memory share was
+rejected by the owner (a task must not be slower on an idle pool); done instead: memory by size rules (decision 0037,
+MEMORY_20261206.md) and the memory share as a second HQ variant, used only when the whole grant is not free (0038).
 
 ## The DEG batch: imports and writes (done the same day, owner: "同意你的改法")
 

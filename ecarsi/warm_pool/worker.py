@@ -201,7 +201,7 @@ def assigned_gpu(spec, environment):
     if environment.get("ECA_POOL_GPU_LAYOUT") in {"slots-v1", "slots-v2"}:
         from .backend import GPU_SLOT_LIMIT
         slots = {key: value for key, value in environment.items() if key.startswith("HQ_RESOURCE_VALUES_gpuSlot_")}
-        if not slots and spec["gpu"]["mode"] == "preferred" and variant == str(GPU_SLOT_LIMIT):
+        if not slots and spec["gpu"]["mode"] == "preferred" and variant in {str(GPU_SLOT_LIMIT), str(GPU_SLOT_LIMIT + 1)}:  # whole or fallback CPUs
             return None
         if (variant not in {str(i) for i in range(GPU_SLOT_LIMIT)} or
                 len(slots) != 1 or not (values := slots.get("HQ_RESOURCE_VALUES_gpuSlot_" + variant)) or "," in values):
@@ -329,7 +329,7 @@ def run(folder, request, ownership):
         if digest(spec) != request["digest"] or digest(runtime) != request["runtime_digest"]:
             raise ValueError("request or runtime identity changed")
         cpus = sorted(os.sched_getaffinity(0))
-        if len(cpus) != spec["cpus"]:
+        if not 1 <= len(cpus) <= spec["cpus"]:  # fewer when HQ chose the fallback variant (backend.fallback_cpus)
             raise ValueError("HQ CPU binding does not match the requested CPU count")
         gpu_id = assigned_gpu(spec, os.environ)
         # An HQ task wrapper can itself die while descendants still exist. HQ
@@ -368,7 +368,7 @@ def run(folder, request, ownership):
                    RSI_COMPUTE_BACKEND="rapids" if gpu_id else "cpu", PYTHONUNBUFFERED="1",
                    MPLBACKEND="Agg")  # the kernels import pyplot only where they draw, after no matplotlib.use()
         for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
-            env[key] = str(spec["cpus"])
+            env[key] = str(len(cpus))
         from .backend import placement, runtime_environment
         env = runtime_environment(runtime, env)
         if runtime.get("image"):
@@ -429,7 +429,7 @@ def run(folder, request, ownership):
                 if now >= save_due:
                     save(attempt / "usage.json", dict(usage, observed_at=time.time(),
                          cpu_percent=max(0, usage["ticks"] - saved["ticks"]) / os.sysconf("SC_CLK_TCK") / max(.001, now - saved_stamp) * 100,
-                         cpu_count=spec["cpus"], reserved_memory_bytes=spec["memory_mb"] * 2**20,
+                         cpu_count=len(cpus), reserved_memory_bytes=spec["memory_mb"] * 2**20,
                          memory_enforcement="process-group RSS watchdog", peak_rss_bytes=peak,
                          gpu=gpu_usage, peak_gpu_memory_mb=peak_gpu_mb))
                     saved, saved_stamp, save_due = usage, now, now + USAGE_SECONDS

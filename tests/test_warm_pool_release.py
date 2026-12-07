@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from ecarsi.warm_pool.backend import cpu_capable, gpu_jobfile, hq_priority, hq_version, release_plan, unpin_due, worker_capacity
+from ecarsi.warm_pool.backend import GPU_SLOT_LIMIT, cpu_capable, jobfile, hq_priority, hq_version, release_plan, unpin_due, worker_capacity
 
 
 def c(key, klass="work", t=0, gpu=False):
@@ -148,13 +148,13 @@ def test_numba_site_hides_cupy_from_cpu_tasks_only():
     assert hidden.stdout.strip() == "hidden", hidden.stderr
 
 def test_a_task_pinned_to_the_gpu_cannot_use_a_drain(tmp_path):
-    def jobfile(mode):
+    def make(mode):
         request = dict(spec=dict(request_id='r', cpus=2, memory_mb=12288, time_request_seconds=600,
                                  gpu=dict(memory_mb=4096, mode=mode)), attempt_id='a', runtime_digest='d')
-        return gpu_jobfile(request, tmp_path / 'requests' / 'r' / 'a', 'rsi.r', '/usr/bin/python3', '')
+        return jobfile(request, tmp_path / 'requests' / 'r' / 'a', 'rsi.r', '/usr/bin/python3', '')
     pinned, either = tmp_path / 'pinned.toml', tmp_path / 'either.toml'
-    pinned.write_text(jobfile('required'))   # what a gpu_only release writes: GPU variants only
-    either.write_text(jobfile('preferred'))  # GPU variants plus the plain CPU variant
+    pinned.write_text(make('required'))   # what a gpu_only release writes: GPU variants only
+    either.write_text(make('preferred'))  # GPU variants plus the plain CPU variant
     assert not cpu_capable(pinned) and cpu_capable(either)
     assert cpu_capable(tmp_path / 'absent.toml')  # a CPU task has no job file
 
@@ -185,7 +185,7 @@ def test_a_pinned_task_is_resubmitted_with_the_cpu_variant_once_no_card_is_live(
     folder, attempt = tmp_path / "requests" / "r", tmp_path / "requests" / "r" / "a"
     attempt.mkdir(parents=True)
     pinned = dict(request, spec=dict(spec, gpu=dict(spec["gpu"], mode="required")))  # what a gpu_only release wrote
-    (attempt / "job.toml").write_text(gpu_jobfile(pinned, attempt, "rsi.r.a", "/usr/bin/python3", ""))
+    (attempt / "job.toml").write_text(jobfile(pinned, attempt, "rsi.r.a", "/usr/bin/python3", ""))
     assert not cpu_capable(attempt / "job.toml")
     save(folder / "request.json", request)
     observe(folder, request, dict(state="queued", job_id=1, generation="g", observed_at=time.time() - 30))
@@ -217,9 +217,9 @@ def test_hq_priority_is_class_then_cpus_and_can_be_switched_off(tmp_path):
     assert hq_priority(dict(spec, operation_id='agent.call', cpus=1), {}) == 1010             # a model turn outranks everything
     assert hq_priority(spec, {'hq_priority': False}) is None
     request = dict(spec=spec, attempt_id='a', runtime_digest='d')
-    with_priority = gpu_jobfile(request, tmp_path / 'r' / 'a', 'rsi.r', '/usr/bin/python3', '', priority=40)
+    with_priority = jobfile(request, tmp_path / 'r' / 'a', 'rsi.r', '/usr/bin/python3', '', priority=40)
     assert 'priority = 40' in with_priority
-    assert 'priority = ' not in gpu_jobfile(request, tmp_path / 'r' / 'a', 'rsi.r', '/usr/bin/python3', '')
+    assert 'priority = ' not in jobfile(request, tmp_path / 'r' / 'a', 'rsi.r', '/usr/bin/python3', '')
 
 
 def test_hq_version_accepts_the_release_and_source_builds():
@@ -243,17 +243,22 @@ def test_a_request_no_worker_can_hold_is_marked_infeasible_not_queued(tmp_path):
     assert infeasible(dict(cpus=4, memory_mb=12288, time_request_seconds=7230), [ending, small]) is None
     # through _release: the observation names the reason, nothing is submitted, and a fitting worker frees it
     hq = bare()
+    hq.config = dict(executor='/usr/bin/python3')
     folder, attempt = tmp_path / "r", tmp_path / "r" / "a"
     attempt.mkdir(parents=True)
     spec = dict(request_id="r", operation_id="zoom-in.apply", cpus=12, memory_mb=8192, time_request_seconds=60)
-    request = dict(spec=spec, attempt_id="a", submitted_at=1.0)
+    request = dict(spec=spec, attempt_id="a", submitted_at=1.0, runtime_digest='d')
     save(folder / "request.json", request)
     cand = dict(c("r"), folder=folder, attempt=attempt, request=request, name="rsi.r.a", args=("submit",))
-    worker = lambda cpus: {"configuration": {"resources": {"resources": [{"kind": "list", "name": "cpus", "values": list(range(cpus))},
-                                                                          {"kind": "sum", "name": "mem", "size": 24576 * 10000}]}}}
-    assert hq._release([cand], [], lambda: [worker(6)], "g") == []
-    assert hq.release_state["infeasible"] == {"no worker holds 12 cpus / 8192 MB (largest 6 cpus / 24576 MB)": 1}
-    assert observation(folder, read(folder / "request.json"))["infeasible"].startswith("no worker holds 12 cpus")
+    worker = lambda cpus, mb=24576: {"configuration": {"resources": {"resources": [
+        {"kind": "list", "name": "cpus", "values": list(range(cpus))}, {"kind": "sum", "name": "mem", "size": mb * 10000}]}}}
+    big_spec = dict(spec, memory_mb=32768)   # 32 GiB is 8 CPUs' share of 6 CPUs / 24 GiB: the fallback names 8 cpus
+    big = dict(cand, request=dict(request, spec=big_spec))
+    save(folder / "request.json", big["request"])
+    assert hq._release([big], [], lambda: [worker(6)], "g") == []
+    assert hq.release_state["infeasible"] == {"no worker holds 8 cpus / 32768 MB (largest 6 cpus / 24576 MB)": 1}
+    assert observation(folder, read(folder / "request.json"))["infeasible"].startswith("no worker holds 8 cpus")
+    save(folder / "request.json", request)
     assert len(hq._release([cand], [], lambda: [worker(16)], "g")) == 1 and hq.release_state["infeasible"] == {}
 
 
@@ -263,3 +268,38 @@ def test_an_idle_tick_publishes_the_idle_state():
     assert hq._release([], [{"task_stats": {"running": 0, "waiting": 0}}], lambda: [], "g") == []
     assert hq.release_state["hq_waiting"] == 0 and hq.release_state["candidates"] == 0 and hq.release_state["infeasible"] == {}
     assert hq.release_state["gpu_slots"] == 1   # what the idle tick did not look at keeps its last value
+
+
+def test_a_multi_cpu_task_may_start_on_its_memory_share_when_its_cores_are_not_free(tmp_path):
+    import tomllib
+    from ecarsi.warm_pool.backend import fallback_cpus
+    from ecarsi.warm_pool.worker import assigned_gpu
+    pool = [(16, 32768.0, 0, math.inf), (16, 98304.0, 0, math.inf)]   # 4 GiB per CPU over the pool
+    assert fallback_cpus(dict(cpus=4, memory_mb=2048), pool) == 1
+    assert fallback_cpus(dict(cpus=4, memory_mb=12288), pool) == 3
+    assert fallback_cpus(dict(cpus=4, memory_mb=16384), pool) is None   # its memory holds four CPUs' share already
+    assert fallback_cpus(dict(cpus=1, memory_mb=512), pool) is None and fallback_cpus(dict(cpus=4, memory_mb=512), []) is None
+    spec = dict(request_id='r', operation_id='cross-sample.compute', cpus=4, memory_mb=2048, time_request_seconds=600)
+    request = dict(spec=spec, attempt_id='a', runtime_digest='d')
+    variants = lambda r: [v["resources"]["cpus"] for v in tomllib.loads(
+        jobfile(r, tmp_path, 'rsi.r', '/usr/bin/python3', '', fallback=1))["task"][0]["request"]]
+    assert variants(request) == [4, 1]   # HQ takes the first that fits: the whole grant whenever it is free
+    gpu = lambda mode: dict(request, spec=dict(spec, gpu=dict(memory_mb=4096, mode=mode)))
+    assert variants(gpu('preferred'))[-2:] == [4, 1] and len(variants(gpu('preferred'))) == GPU_SLOT_LIMIT + 2
+    assert len(variants(gpu('required'))) == GPU_SLOT_LIMIT
+    for variant in (GPU_SLOT_LIMIT, GPU_SLOT_LIMIT + 1):   # either CPU variant of a GPU-preferred task runs without a card
+        assert assigned_gpu(gpu('preferred')['spec'], {"ECA_POOL_GPU_LAYOUT": "slots-v2", "HQ_RESOURCE_VARIANT": str(variant)}) is None
+    # through _release: the job file carries the fallback, and six cores of 24 GiB hold a 12-CPU task on two
+    from ecarsi.files import save
+    hq = bare()
+    hq.config = dict(executor='/usr/bin/python3')
+    folder, attempt = tmp_path / "r", tmp_path / "r" / "a"
+    attempt.mkdir(parents=True)
+    wide = dict(request_id="r", operation_id="zoom-in.compute", cpus=12, memory_mb=8192, time_request_seconds=60)
+    save(folder / "request.json", dict(spec=wide, attempt_id="a", submitted_at=1.0, runtime_digest='d'))
+    cand = dict(c("r"), folder=folder, attempt=attempt, request=dict(spec=wide, attempt_id="a", submitted_at=1.0, runtime_digest='d'),
+                name="rsi.r.a", args=("submit",))
+    six = {"configuration": {"resources": {"resources": [{"kind": "list", "name": "cpus", "values": list(range(6))},
+                                                          {"kind": "sum", "name": "mem", "size": 24576 * 10000}]}}}
+    assert [s[1] for s in hq._release([cand], [], lambda: [six], "g")] == [("job", "submit-file", str(attempt / "job.toml"))]
+    assert [v["resources"]["cpus"] for v in tomllib.loads((attempt / "job.toml").read_text())["task"][0]["request"]] == [12, 2]

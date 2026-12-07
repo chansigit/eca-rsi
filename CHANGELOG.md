@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Wide tasks start on fewer cores when the pool is full** (2026-12-06, owner "可以呀，可加备选"; decision 0038): a
+  request of more than one CPU also offers HQ its memory's share of the pool's CPUs (at least one), used only when its
+  whole grant is not free; on an idle pool every task gets its whole grant as before. The worker sets the thread
+  variables to the CPUs it was given.
 - **Memory by rules** (2026-12-06, owner "同意你推荐由规则决定内存"; decision 0037, docs/history/MEMORY_20261206.md):
   per-sample, cross-sample and zoom-in compute, DEG, cross-sample finalize and inspect, partition and zoom-in's
   prepare, markers, subset and merge ask for the memory their rule gives from the input's size (cells x median genes,

@@ -43,3 +43,4 @@ decision that is replaced keeps its page and says so at the top.
 | [0035](0035-eca-neighbors.md) | The graph's neighbour search is our own eca-neighbors |
 | [0036](0036-doublets-scrublet-only.md) | Doublet detection is Scrublet only |
 | [0037](0037-memory-rules.md) | Memory rules size the compute steps; the spec's memory is no floor |
+| [0038](0038-cpu-fallback-variant.md) | A multi-CPU task may start on its memory's share of CPUs when its cores are busy |

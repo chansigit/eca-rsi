@@ -145,8 +145,21 @@ def placement(request):
     return request.get("placement", request["runtime_digest"])
 
 
-def gpu_jobfile(request, attempt, name, executor, pythonpath, priority=None):
-    """Native HQ alternatives: GPU first; CPU fallback only when declared."""
+def fallback_cpus(spec, capacity):
+    """The fewer CPUs a multi-CPU task may start on when its whole grant is not free: its memory's share of the live
+    workers' CPUs, at least one; None when that share is its whole grant (owner 2026-12-06). HQ still takes the whole
+    grant whenever it is free, so no task is slower on an idle pool; on a busy one a task starts instead of waiting for
+    its last cores. The engines keep 0.8-1.5 CPUs busy at any grant (docs/history/CPU_GRANTS_20261206.md)."""
+    cpus, memory = sum(c[0] for c in capacity), sum(c[1] for c in capacity)
+    if spec["cpus"] < 2 or not cpus or not memory:
+        return None
+    share = max(1, math.ceil(spec["memory_mb"] * cpus / memory))
+    return share if share < spec["cpus"] else None
+
+
+def jobfile(request, attempt, name, executor, pythonpath, priority=None, fallback=None):
+    """Native HQ alternatives, the first that fits when the task starts wins: a GPU slot (when the request has a GPU),
+    the whole CPU grant (unless the GPU is required), then `fallback` CPUs (fallback_cpus)."""
     spec = request["spec"]
     command = [executor, "-m", "ecarsi.warm_pool.worker", "execute",
                str(attempt.parent.parent.parent), spec["request_id"], request["attempt_id"]]
@@ -158,11 +171,13 @@ def gpu_jobfile(request, attempt, name, executor, pythonpath, priority=None):
     text += "\n".join(k + " = " + json.dumps(v) for k, v in fields.items())
     text += "\nenv = { PYTHONPATH = " + json.dumps(pythonpath) + ', ECA_POOL_GPU_LAYOUT = "slots-v2" }\n'
     resources = {"cpus": spec["cpus"], "mem": spec["memory_mb"], "runtime/" + placement(request): 1}
-    gpu_side = {k: v for k, v in resources.items() if k != "mem"}
-    variants = [{**gpu_side, f"gpuSlot/{slot}": 1, f"gpuMemoryMB/{slot}": spec["gpu"]["memory_mb"],
-                 "gpuHostMB": spec["memory_mb"]} for slot in range(GPU_SLOT_LIMIT)]
-    if spec["gpu"]["mode"] == "preferred":
-        variants.append(resources)
+    variants = []
+    if spec.get("gpu"):
+        gpu_side = {k: v for k, v in resources.items() if k != "mem"}
+        variants = [{**gpu_side, f"gpuSlot/{slot}": 1, f"gpuMemoryMB/{slot}": spec["gpu"]["memory_mb"],
+                     "gpuHostMB": spec["memory_mb"]} for slot in range(GPU_SLOT_LIMIT)]
+    if not spec.get("gpu") or spec["gpu"]["mode"] == "preferred":
+        variants += [resources] + ([dict(resources, cpus=fallback)] if fallback else [])
     for variant in variants:
         text += "\n[[task.request]]\ntime_request = " + json.dumps(str(spec["time_request_seconds"]) + "s")
         text += "\nresources = { " + ", ".join(json.dumps(k) + " = " + json.dumps(v) for k, v in variant.items()) + " }\n"
@@ -523,7 +538,9 @@ class HyperQueue:
                 if reason:
                     skipped[reason] = skipped.get(reason, 0) + 1
                     continue
-                why = infeasible(request["spec"], capacity, request.get("placement", request.get("runtime_digest")))
+                fallback = fallback_cpus(request["spec"], capacity)
+                why = infeasible(dict(request["spec"], cpus=fallback or request["spec"]["cpus"]), capacity,
+                                 request.get("placement", request.get("runtime_digest")))
                 if why:
                     unplaceable[why] = unplaceable.get(why, 0) + 1
                     previous = observation(folder, current)
@@ -534,14 +551,14 @@ class HyperQueue:
                 # even when this tick dies between submit and the result below), and every observation
                 # is an fsync'd rewrite of request.json -- three per request made a 170-submission tick
                 # take 24 s, most of a model turn's tool call (2026-09-24 02:50).
-            if request["spec"].get("gpu"):
+            if request["spec"].get("gpu") or fallback:
                 spec = request["spec"]
                 if gpu_only:
                     request = dict(request, spec=dict(spec, gpu=dict(spec["gpu"], mode="required")))
                 path = attempt / "job.toml"
                 pythonpath = os.pathsep.join(filter(None, (str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", ""))))
-                path.write_text(gpu_jobfile(request, attempt, c["name"], self.config["executor"], pythonpath,
-                                            priority=hq_priority(spec, self.release)))
+                path.write_text(jobfile(request, attempt, c["name"], self.config["executor"], pythonpath,
+                                        priority=hq_priority(spec, self.release), fallback=fallback))
                 submissions.append((folder, ("job", "submit-file", str(path)), request["attempt_id"]))
             else:
                 submissions.append((folder, c["args"], request["attempt_id"]))
