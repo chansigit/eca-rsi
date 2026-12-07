@@ -85,7 +85,7 @@ Every setting you edit lives in `~/.config/ecarsi/`:
 
 | File | What it holds | Written by |
 |---|---|---|
-| `deployment.env` | This machine: the two images, the state directory, the host directories the containers see (`BINDS`), the host Python, ports, Periscope's port | you; `ops/switch-images.sh` rewrites the two image lines |
+| `deployment.env` | This machine: the two images, the state directory, the host directories the containers see (`BINDS`), the host Python, ports, Periscope's port, `INFRA` (the published version the shared components and the worker script come from) | you; `ops/switch-images.sh` rewrites the two image lines |
 | `results.json` | `display_root` and `archive_root` for new runs; `more_display_roots` that Periscope shows as well | you |
 | `models.json` | The model catalog: harness, model, URL and optionally `key_env` (the variable holding that entry's key), in calling order. No keys | you, or Periscope's model page |
 | `keys.env` | Model API keys, `NAME=value` lines (mode 600; refused when others can read it) | you |
