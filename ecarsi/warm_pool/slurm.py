@@ -1,10 +1,9 @@
-"""Host-side Slurm inventory and process fencing. Only reads Slurm; never acquires or releases jobs."""
+"""Host-side Slurm inventory and process identity. Only reads Slurm; never acquires or releases jobs."""
 from __future__ import annotations
 
 import datetime
 import os
 import re
-import signal
 import socket
 import subprocess
 import time
@@ -109,11 +108,6 @@ def process_identity(pid):
         return None
 
 
-def exited(proc):
-    """Observe exit without reaping: the zombie pins its process-group ID."""
-    return os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
-
-
 def group_alive(pid):
     for path in Path("/proc").glob("[0-9]*/stat"):
         try:
@@ -123,27 +117,3 @@ def group_alive(pid):
         except (OSError, ValueError, IndexError):
             continue
     return False
-
-
-def stop_worker(proc):
-    """Fence the group before reaping its leader, preventing PGID reuse races.
-
-    Callers use exited(), never poll()/wait(), until this function returns.
-    """
-    try:
-        os.killpg(proc.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    deadline = time.monotonic() + 15
-    while group_alive(proc.pid) and time.monotonic() < deadline:
-        time.sleep(.1)
-    # Also fence descendants when the launcher itself exited first.
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    # SIGKILL can remain pending during kernel I/O. Keep our CPU locks until
-    # all live members of the old group are gone, rather than overlap attempts.
-    while group_alive(proc.pid):
-        time.sleep(1)
-    proc.wait()
