@@ -7,9 +7,6 @@ the dependency cleanup, the logging switch and the harmonypy 2.0 upgrade
 
 ## Phase 3 leftovers
 
-- [x] Keep `test_step_recovery.py::test_completed_integration_allows_external_annotation_report`
-      as a fast recovery regression; the separate end-to-end integration test
-      exercises the real numerical path. These cover different failure modes.
 - [x] The configured total coverage floor is already 80 percent. Add direct
       `_cluster_context` / `_prior_label_columns` tests and real-graph
       `_subcluster_once` tests, including removed and singleton siblings.

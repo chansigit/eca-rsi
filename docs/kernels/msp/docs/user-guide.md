@@ -120,7 +120,6 @@ are available beside the report.
 | --- | --- |
 | `figures/` | Individual plots used in the report. |
 | `inspection_proposal.json`, `annotation_proposal.json` | Structured cluster decisions and evidence. |
-| `inspection_notes.md`, `annotation_notes.md` | Agent notes when returned by the runtime. |
 | `preannotation_removal.csv` | Integration's removal candidates, including inherited OSP drop proposals. |
 | `annotation_removed.csv` | Every removed cell, with flags identifying its removal sources. |
 

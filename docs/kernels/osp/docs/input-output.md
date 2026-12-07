@@ -63,10 +63,9 @@ Here, `{key}` is the primary clustering column, for example `leiden_r1.0`.
 | `paga_connectivities_{key}.csv` | Primary cluster-by-cluster connectivity matrix |
 | `decontx_top_genes_{key}.csv` | Contaminating-gene rankings when corrected counts are available |
 | `qc_figures/` | Sample QC plots, overview JSON, and optional DecontX tables when plotting is enabled |
-| `figures/` | Cluster, QC, PAGA, and optional contamination, marker, and annotation plots |
+| `figures/` | Cluster, QC, PAGA, and optional contamination and annotation plots |
 | `report.html` | Self-contained report with embedded images; generated separately in Python, automatically by the main CLI |
 | `annotation_proposal.json` | Validated annotation and QC proposals; published after annotation finalization succeeds |
-| `annotation_notes.md` | Best-effort agent narrative, written when the backend returns text |
 
 Direct `cluster_and_deg` calls do not create the full pipeline's QC summary
 or removed-cell ledger. Setting `make_plots=False` skips that stage's plots.
@@ -85,26 +84,24 @@ its image lookup uses `qc_figures/` and `figures/` under the output directory.
 | `obsm["X_pca"]`, `obsm["X_umap"]` | PCA and UMAP coordinates |
 
 OSP keeps the full gene matrix; HVG selection is used for PCA input. QC
-metrics are not part of the PCA input (decision 0027). On the CPU, from
-`cellgraph.MIN_CELLS` (100) cells, the PCA, the neighbour search and the UMAP
-layout run through the `cellgraph` package: IRLBA PCA of the scaled HVGs
-clipped at 10 (eca-pca), eca-neighbors' exact neighbours (`obsp["distances"]`),
-scanpy's UMAP-weighted graph on them (`obsp["connectivities"]`) with
-eca-leiden, and eca-umap's layout. Smaller samples keep scanpy, and a GPU run keeps RAPIDS. A DecontX fit
+metrics are not part of the PCA input (decision 0027). On the CPU, for
+any number of cells, the PCA, the neighbour search and the UMAP layout run
+through the `cellgraph` package: eca-pca of the scaled HVGs clipped at 10,
+eca-neighbors' exact neighbours (`obsp["distances"]`), scanpy's UMAP-weighted
+graph on them (`obsp["connectivities"]`) with eca-leiden, and eca-umap's
+layout; a GPU run finds the neighbours with RAPIDS. A DecontX fit
 marked with `uns["osp_decontx_degenerate"]` retains its values for inspection.
 
 The historical summary value `decontx_z_source="leiden_fallback"` denotes
 OSP's normal explicit coarse-Leiden initialization. It does not mean an
-internal initialization was attempted and failed. Caller-supplied `z`
-labels are recorded as `decontx_z_source="user"`. The same summary carries
+internal initialization was attempted and failed. The same summary carries
 `decontx_degenerate` (`True` / `False`) so that `qc_summary.csv`, the report,
 and the annotation agent all see the degenerate flag without opening the
 H5AD.
 
 Doublet detection (`run_scrublet=True`) is Scrublet (our own eca-doublet:
 scanpy's Scrublet with eca-pca's PCA and exact neighbours, `cellgraph.scrublet`; cxds was
-removed in decision 0036). `uns["doublets"]` records the method (outputs of
-0.4.23-0.4.29 made with cxds also its threshold); MSP compares each
+removed in decision 0036). `uns["doublets"]` records the method; MSP compares each
 `doublet_score` with its library's threshold. The QC summary carries
 `doublet_method`, `scrublet_threshold` (`None` if scanpy found none) and the
 `doublet_score` median, p90 and p99; Scrublet adds
@@ -155,8 +152,8 @@ Use one directory per sample and one active writer per directory. OSP
 reuses fixed filenames and does not provide a directory-wide transaction
 or concurrent-writer lock.
 
-At the start of `run_one_sample_pipeline`, old `report.html`,
-`annotation_proposal.json`, and `annotation_notes.md` are removed. When
+At the start of `run_one_sample_pipeline`, old `report.html` and
+`annotation_proposal.json` are removed. When
 replacement clustering is ready to write, OSP also invalidates derived
 plots and removes obsolete primary-resolution tables. QC plotting removes
 its own generated files for the same sample before replacement. Other

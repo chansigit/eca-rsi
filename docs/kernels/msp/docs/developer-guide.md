@@ -16,12 +16,11 @@ owns backend execution and shared agent controls; import it as
 | [`integrate/outliers.py`](../msp/integrate/outliers.py) | Cell-level doublet / ambient outliers, cutoff violins, the pre-annotation removal union. |
 | [`integrate/deg.py`](../msp/integrate/deg.py) | PAGA neighbours, global / local DEG tables, dissociation-stress signature. |
 | [`integrate/qc.py`](../msp/integrate/qc.py) | QC UMAPs, violins, per-sample and per-cluster QC tables. |
-| [`evidence.py`](../msp/evidence.py) | Read-only evidence over an output directory: precomputed DEG tables (`DegTables`), cached live DEG (`DegCache`), expression / QC / stability views, removal mask, PAGA neighbours. |
+| [`evidence.py`](../msp/evidence.py) | Read-only evidence over an output directory: precomputed DEG tables (`DegTables`), live DEG (`check_deg`), expression / QC / stability views, removal mask, PAGA neighbours. |
 | [`agent_tools.py`](../msp/agent_tools.py) | The `deg_lookup`, `deg_sql`, and `check_genes` tools both agents share. |
 | [`inspect.py`](../msp/inspect.py) | Inspect cluster quality, subcluster, validate and apply proposals. |
 | [`annotate.py`](../msp/annotate.py) | Assign labels, resolve merges, apply removals. |
 | [`log.py`](../msp/log.py) | Route the `msp` and `harness_bridge` logger families to one flushed stdout handler (`configure` for CLIs, `ensure` for library entry points). |
-| [`steps.py`](../msp/steps.py) | Invalidate and archive outputs; track pending stages. |
 | [`report.py`](../msp/report.py) | Build a self-contained HTML report from completed stages. |
 | [`__main__.py`](../msp/__main__.py) | Parse CLI options, check resume conditions, run stages in order. |
 
@@ -97,7 +96,6 @@ clusters agree with those labels at ARI 0.51 vs 0.53. Running 2.0.0 with
 
 | Environment variable | Effect |
 | --- | --- |
-| `MSP_MAX_THREADS` | Cap on the CPUs the DEG thread pool may use (default: the affinity mask). |
 | `HARNESS` | Agent backend when `--harness` is not given; see Agent Harness Bridge. |
 
 | Location | Meaning |
@@ -182,16 +180,6 @@ see all cells. The original integrated dataset remains available.
 | `deg_global_*.csv`, `deg_local_*.csv` | Precomputed global and PAGA-neighbor marker comparisons on preannotation survivors. |
 | `inspection_proposal.json`, `annotation_proposal.json` | Validated submissions; their presence alone does not establish completed application. |
 
-## Stage recovery
-
-`begin_step` marks the stage pending and archives its outputs and downstream
-outputs under `.msp-history/`; inspection also snapshots `integrated.h5ad`.
-H5AD writes use a temporary file followed by replacement. `complete_step`
-clears the pending marker after data, tables, and plots are written, before
-report rendering. Pending ancestors block downstream work, and reports omit
-pending stages. Use one writer per directory; this is not a directory-wide
-transaction or concurrent-writer lock.
-
 ## Resume checks
 
 The CLI checks pending markers, required outputs, and integration metadata:
@@ -255,6 +243,4 @@ cycles; legacy private entry points are retained for 0.3 compatibility.
 
 MSP summarizes only Scanpy's log2 divide-by-zero/invalid-value DEG warnings
 per test call. The underlying non-finite fold changes are retained; summaries
-are numerical evidence, not a claim that every DEG is valid. Harmony defaults
-to quiet iterations while MSP logs the start; set `harmony_kwargs={"verbose":
-True}` for the original iteration detail.
+are numerical evidence, not a claim that every DEG is valid.

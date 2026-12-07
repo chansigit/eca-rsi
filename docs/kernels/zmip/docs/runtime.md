@@ -61,20 +61,6 @@ ZMIP_PARALLEL=2 python -m zmip input.h5ad --outdir zmip_out \
     --n-top-genes 2000 --n-pcs 50 --n-neighbors 15
 ```
 
-## Resume identity
-
-Private `.zmip-*.json` receipts record input and stage file hashes, analysis
-options, Python/dependency versions, and source hashes for ZMIP, MSP, the
-harness, and standissect-lite. Changes to editable sources also invalidate
-reuse. Input, option, runtime changes, or legacy directories without receipts
-require a new output directory or `--force`, which recomputes the plan,
-markers, and all selected lineages. Agent settings (`--model`, `--effort`,
-`--max-turns`, `--language`, the harness and hashed endpoint URLs) are
-recorded in the run receipt for the audit trail but do not invalidate
-finished stages, so a lineage that stopped at its turn limit can be resumed
-with a larger budget. Hash verification adds sequential file reads without
-loading a second expression matrix.
-
 ## Failed and interrupted runs
 
 One failed lineage allows independent lineages to finish, but prevents the
@@ -83,14 +69,3 @@ active process groups to terminate; cleanup escalates to SIGKILL after a
 grace period and waits for children and log readers. Completed, verified
 lineages remain reusable. Only one parent may write to an output directory
 at a time.
-
-## Publishing results
-
-Global CSVs, figures, H5AD, and report are built in staging, and the H5AD is
-reopened before publication. A journal guards file replacement, with the
-completion receipt written last. Failure, or the next run after a hard
-interruption, restores the previous set from backups. Report rebuilding
-rejects incomplete, modified, or stale data. External readers should hold
-`zmip.cache.lock_run(outdir)` and check `zmip.publication.complete(outdir)`
-while reading; multi-file replacement is not atomic for unlocked readers.
-This recovery covers process interruption, not storage hardware failure.
