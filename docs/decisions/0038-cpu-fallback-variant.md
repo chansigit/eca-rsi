@@ -14,8 +14,10 @@ A fixed smaller grant makes every task slower even when cores are idle.
   of the live workers' CPUs (memory x CPUs / memory, summed over the workers), at least one. A task whose memory
   already holds its whole grant's share gets no fallback. GPU tasks keep their GPU variants first; the fallback
   follows their CPU variant when the GPU is only preferred.
-- The worker accepts any binding of 1 to the requested CPUs and sets the thread variables to the CPUs it was given;
-  the engines read their thread count from the affinity mask. A request needs no fallback no worker could hold: the
+- The worker accepts a binding of exactly the requested CPUs or the fallback (its count travels in the job's
+  environment, `ECA_POOL_FALLBACK_CPUS`) and sets the thread variables to the CPUs it was given; the engines read
+  their thread count from the affinity mask. Since 2026-12-06 (owner "这一版就做呗") every pool task, not only these,
+  is submitted as a job file; the `hq submit` argument form is gone. A request needs no fallback no worker could hold: the
   infeasible check uses the fallback's CPUs.
 - The priority stays class base + 10 x the whole grant (0006).
 

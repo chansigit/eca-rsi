@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Every pool task is an HQ job file** (2026-12-06, owner "这一版就做呗"): one submission form for CPU, GPU and model
+  turns (a model turn a 0.125 slice of one core); the worker accepts exactly the requested CPUs or the fallback of
+  0038; the GPU slot protocol of 2026-09-20 is the only one. A DEG request whose input the pool cannot measure keeps
+  the spec's memory, or the rule's when the spec leaves it out. The science image drops harmonypy and leidenalg
+  (nothing imports them since eca-harmony and eca-leiden).
 - **eca-pca 0.1.3** (2026-12-06, decision 0033): the same bits as 0.1.2 on the CPU; on the GPU about twice as fast
   (other bits, still the same for any thread count on one card), and a GPU whose memory the task's own cupy pool has
   taken sends the PCA to the CPU without breaking cuBLAS for the rest of the task.
