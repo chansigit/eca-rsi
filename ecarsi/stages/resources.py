@@ -11,8 +11,8 @@ from ..files import digest, read
 
 # Measured 2026-09-16 over 40,286 succeeded receipts of the 28-tissue Tabula Sapiens batch:
 # ceiling = 2 x max peak RSS + 1 GiB, rounded up to 256 MiB. Only operations without
-# per-request measured sizing are listed (the others use from_compute / from_artifact /
-# from_deg_buffers). Fixed stage budgets reserved 7x what ran (1,395 vs 199 GiB-hours) and
+# per-request sizing are listed (the others use MEMORY_RULES through by_rule, from_artifact and
+# from_deg_buffers, or from_compute). Fixed stage budgets reserved 7x what ran (1,395 vs 199 GiB-hours) and
 # three 24 GiB tool calls filled two nodes. An attempt that still exceeds its ceiling is
 # retried at 2x by check_pool, so a larger dataset costs one short failed attempt.
 # Re-measured 2026-09-24 over the 09-23/24 journals (peak RSS, MiB): zoom-in.deg n=56k p99 1296 /
@@ -37,9 +37,9 @@ MEASURED_CEILING_MB = {
 }
 
 
-# No operation's CPU count is capped (owner 2026-12-05, "我觉得要放开"): until then zoom-in compute and markers
-# got at most 2 (0.9-1.4 cores busy at any grant, 2026-09-16 and 2026-12-04); eca-umap, eca-leiden, eca-deg and
-# eca-pca run a thread per CPU of the grant, so a request gets the spec's CPUs.
+# CPUs: a request asks for its spec's CPUs, uncapped (owner 2026-12-05, "我觉得要放开"; until then zoom-in compute
+# and markers got at most 2), and the engines run a thread per CPU of the grant. When the whole grant is not free a
+# task may start on its memory's share (warm_pool.backend.fallback_cpus, decision 0038).
 
 
 # Memory rules (owner 2026-12-06, "由规则决定内存"; docs/history/MEMORY_20261206.md): the peak RSS of every replayed
@@ -146,6 +146,15 @@ def from_artifact(request, ref, policy_path, pool_root):
     return optimized
 
 
+def _kept(request, prepared):
+    """The spec's memory for a DEG input the rule below does not trust; a budget that leaves its memory to the rules
+    (decision 0037, RULED_BUDGETS) gets the rule on the bundle's DEG files instead."""
+    if 'memory_mb' in request:
+        return request
+    files = [ref for name, ref in verified(prepared).get('files', {}).items() if name.startswith('deg_input/')]
+    return by_rule(request, mib=sum(Path(ref['path']).stat().st_size for ref in files) / 2**20)
+
+
 def from_deg_buffers(request, prepared, policy_path, pool_root):
     """Budget the mapped DEG workspace, not the dataset's counts and graph layers."""
     planned = replayed(request, policy_path, pool_root, 'DEG resource')
@@ -155,16 +164,16 @@ def from_deg_buffers(request, prepared, policy_path, pool_root):
     try:
         source.relative_to(Path(pool_root).resolve() / 'requests')
     except ValueError:
-        return request
+        return _kept(request, prepared)
     receipt_path = source.parent.parent / 'receipt.json'
     receipt = read(receipt_path, {})
     if (receipt.get('state') != 'succeeded' or request.get('gpu') or
             prepared not in [{k: o[k] for k in ('path', 'sha256')} for o in receipt.get('outputs', [])]):
-        return request
+        return _kept(request, prepared)
     bundle = verified(prepared)
     files = {k.removeprefix('deg_input/'): v for k, v in bundle.get('files', {}).items() if k.startswith('deg_input/')}
     if set(files) not in ({'metadata.h5ad', 'matrix.npy'}, {'metadata.h5ad', 'data.npy', 'indices.npy', 'indptr.npy'}):
-        return request  # Unknown input layouts keep their original reservation.
+        return _kept(request, prepared)  # unknown input layouts
     sizes = {name: Path(ref['path']).stat().st_size for name, ref in files.items()}
     # eca-deg maps the buffers and owns one comparison's workspace at a time (MEMORY_RULES)
     optimized = by_rule(request, mib=sum(sizes.values()) / 2**20)

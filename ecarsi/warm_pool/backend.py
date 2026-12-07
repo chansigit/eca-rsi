@@ -133,8 +133,8 @@ def hq_priority(spec, release):
     them one by one (five 4-CPU computes waited 17 h behind them on 2026-09-23). Replayed on the
     2026-09-24 journals (352k tasks, 13 workers) this order cuts the p90 agent/tool wait from 95 s to
     2 s; the scheduler-side hold/drain layer it replaced changed no dataset's completion time. None while
-    `release.hq_priority` is off: HQ 0.26.2 panics in its gap computation with priorities (#1135); the
-    pool runs a build with the fix (#1136 + #1137)."""
+    the operator turns `release.hq_priority` off (HQ 0.26.2 panicked in its gap computation with
+    priorities, #1135; fixed in v0.27.0, which the pool runs)."""
     if not release.get("hq_priority", True):
         return None
     return PRIORITY_BASE[request_class(spec)] + 10 * spec["cpus"]
@@ -157,9 +157,11 @@ def fallback_cpus(spec, capacity):
     return share if share < spec["cpus"] else None
 
 
-def jobfile(request, attempt, name, executor, pythonpath, priority=None, fallback=None):
-    """Native HQ alternatives, the first that fits when the task starts wins: a GPU slot (when the request has a GPU),
-    the whole CPU grant (unless the GPU is required), then `fallback` CPUs (fallback_cpus)."""
+def jobfile(request, attempt, name, executor, pythonpath, priority=None, fallback=None, modelcall=False):
+    """The HQ job file of one attempt; every task is submitted as one. Its resource variants, the first that fits
+    when the task starts wins: a GPU slot (when the request has a GPU), the whole CPU grant (unless the GPU is
+    required), then `fallback` CPUs (fallback_cpus, decision 0038), which the worker is told so it can check its
+    binding."""
     spec = request["spec"]
     command = [executor, "-m", "ecarsi.warm_pool.worker", "execute",
                str(attempt.parent.parent.parent), spec["request_id"], request["attempt_id"]]
@@ -169,8 +171,9 @@ def jobfile(request, attempt, name, executor, pythonpath, priority=None, fallbac
         fields["priority"] = priority
     text = "name = " + json.dumps(name) + "\n[[task]]\n"
     text += "\n".join(k + " = " + json.dumps(v) for k, v in fields.items())
-    text += "\nenv = { PYTHONPATH = " + json.dumps(pythonpath) + ', ECA_POOL_GPU_LAYOUT = "slots-v2" }\n'
-    resources = {"cpus": spec["cpus"], "mem": spec["memory_mb"], "runtime/" + placement(request): 1}
+    env = {"PYTHONPATH": pythonpath, **({"ECA_POOL_FALLBACK_CPUS": str(fallback)} if fallback else {})}
+    text += "\nenv = { " + ", ".join(k + " = " + json.dumps(v) for k, v in env.items()) + " }\n"
+    resources = hq_resources(spec, request, modelcall)
     variants = []
     if spec.get("gpu"):
         gpu_side = {k: v for k, v in resources.items() if k != "mem"}
@@ -250,18 +253,17 @@ def resource_sample(cpu_ids, previous=None, gpu_ids=()):
                 **dict(zip(("job_memory_used_bytes", "job_memory_limit_bytes"), job_memory()))), counters
 
 
-AGENT_CALL_SHARE = "0.125"  # ponytail: a model turn only waits on HTTP; eight share one core
+AGENT_CALL_SHARE = 0.125  # ponytail: a model turn only waits on HTTP; eight share one core
 
 
-def hq_shares(spec):
-    """(--cpus, runtime marker) HQ asks for a request: whole cores for compute, a slice for a model turn.
-
-    A full core per waiting model call starved compute of slots (2026-09-16: 38 of 64 bigmem
-    CPUs parked in agent.call while DEG tasks queued). The wrapper still sees one bound core,
-    which is what spec["cpus"] == 1 promises."""
-    if spec["operation_id"] == "agent.call":
-        return AGENT_CALL_SHARE, AGENT_CALL_SHARE
-    return str(spec["cpus"]), "1"
+def hq_resources(spec, request, modelcall=False):
+    """What a task asks HQ for: its cores, its memory and its image runtime (placement). A model turn takes a slice
+    of a core: a full core per waiting model call starved compute of slots (2026-09-16: 38 of 64 bigmem CPUs parked
+    in agent.call while DEG tasks queued); the wrapper still sees one bound core, which is what spec["cpus"] == 1
+    promises. `modelcall` adds one of the per-node slots every worker declares (model_call_slots)."""
+    share = AGENT_CALL_SHARE if spec["operation_id"] == "agent.call" else None
+    resources = {"cpus": share or spec["cpus"], "mem": spec["memory_mb"], "runtime/" + placement(request): share or 1}
+    return dict(resources, modelcall=1) if modelcall else resources
 
 
 def allocation_ended(root, accepted, live_hosts, now=None, grace=300):
@@ -312,18 +314,6 @@ def model_call_capable(workers):
                               for w in live)
 
 
-def hq_resources(spec, request, release, capable=True):
-    """What a submission asks HQ for. `modelcall` is the per-node cap every worker declares
-    (model_call_slots), requested only while all of them do (model_call_capable);
-    `release.model_call_resource` is the online kill switch."""
-    cpu_share, runtime_share = hq_shares(spec)
-    args = ["--cpus", cpu_share, "--resource", "mem=" + str(spec["memory_mb"]),
-            "--resource", "runtime/" + placement(request) + "=" + runtime_share]
-    if spec["operation_id"] == "agent.call" and release["model_call_resource"] and capable:
-        args += ["--resource", "modelcall=1"]
-    return args
-
-
 def observe(folder, request, record):
     """The scheduler's observation lives inside request.json (the caller holds request.lock and
     read `request` under it). A legacy backend.json is superseded and dropped: one inode less."""
@@ -338,8 +328,8 @@ def observe(folder, request, record):
 # (pool/measured.json, `warm_pool measure`, refreshed every MEASURE_INTERVAL seconds) and uses the
 # measurement unless the knob is set in pool/config.json, which is an operator's decision and wins.
 RELEASE_DEFAULTS = dict(
-    model_call_resource=True, # agent.call asks HQ for one `modelcall` slot (see hq_resources)
-    hq_priority=True,         # tasks carry priority = class base + 10 x cpus (hq_priority); needs an HQ with #1135 fixed
+    model_call_resource=True, # agent.call asks HQ for one `modelcall` slot while every worker declares it (model_call_capable)
+    hq_priority=True,         # tasks carry priority = class base + 10 x cpus (hq_priority); needs HQ >= 0.27.0 (#1135)
     pin_wait_seconds=600,     # a task pinned to the card and still queued this long is unpinned; measured: p90 wait of its operation
     gpu_host_fraction=0.5,    # share of a GPU worker's RAM only GPU tasks may use (shared by its cards)
     gpu_task_seconds=120,     # GPU / CPU run of a GPU-preferred task; measured per operation (zoom-in.compute 44 / 81 s,
@@ -551,17 +541,14 @@ class HyperQueue:
                 # even when this tick dies between submit and the result below), and every observation
                 # is an fsync'd rewrite of request.json -- three per request made a 170-submission tick
                 # take 24 s, most of a model turn's tool call (2026-09-24 02:50).
-            if request["spec"].get("gpu") or fallback:
-                spec = request["spec"]
-                if gpu_only:
-                    request = dict(request, spec=dict(spec, gpu=dict(spec["gpu"], mode="required")))
-                path = attempt / "job.toml"
-                pythonpath = os.pathsep.join(filter(None, (str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", ""))))
-                path.write_text(jobfile(request, attempt, c["name"], self.config["executor"], pythonpath,
-                                        priority=hq_priority(spec, self.release), fallback=fallback))
-                submissions.append((folder, ("job", "submit-file", str(path)), request["attempt_id"]))
-            else:
-                submissions.append((folder, c["args"], request["attempt_id"]))
+            spec = request["spec"]
+            if gpu_only:
+                request = dict(request, spec=dict(spec, gpu=dict(spec["gpu"], mode="required")))
+            path = attempt / "job.toml"
+            pythonpath = os.pathsep.join(filter(None, (str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", ""))))
+            path.write_text(jobfile(request, attempt, c["name"], self.config["executor"], pythonpath,
+                                    priority=hq_priority(spec, self.release), fallback=fallback, modelcall=c.get("modelcall", False)))
+            submissions.append((folder, ("job", "submit-file", str(path)), request["attempt_id"]))
         self.release_state = dict(released=len(submissions), skipped=skipped, infeasible=unplaceable, candidates=len(candidates),
                                   hq_waiting=hq_waiting, gpu_slots=gpu_slots, gpu_waiting=gpu_waiting, gpu_busy=gpu_busy,
                                   gpu_queue_seconds=round(gpu_queue_seconds), measured_at=self.measured.get("generated_at"))
@@ -693,22 +680,14 @@ class HyperQueue:
                 if read(folder / "cancel.json"):
                     continue
                 spec = request["spec"]
-                priority = hq_priority(spec, self.release)
-                args = ["submit", "--name", name] + (["--priority", str(priority)] if priority is not None else []) + hq_resources(spec, request, self.release,
-                        spec["operation_id"] != "agent.call" or model_calls_capped()) + [
-                        "--time-request", str(spec["time_request_seconds"]) + "s",
-                        "--pin", "taskset", "--crash-limit", "never-restart", "--directives", "off",
-                        "--cwd", str(attempt), "--stdout", "none", "--stderr", "none",
-                        "--env", "PYTHONPATH=" + os.pathsep.join(filter(None, (
-                            str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")))),
-                        self.config["executor"], "-m", "ecarsi.warm_pool.worker", "execute",
-                        str(self.root), spec["request_id"], request["attempt_id"]]
                 candidates.append(dict(key=folder.name, klass=request_class(spec), submitted_at=request["submitted_at"],
                                        gpu_preferred=(spec.get("gpu") or {}).get("mode") == "preferred",
                                        gpu_seconds=self.run_seconds(spec["operation_id"], True),
                                        cpu_seconds=self.run_seconds(spec["operation_id"], False),
                                        unpinned=bool(spec.get("gpu")) and not cpu_capable(attempt / "job.toml"),
-                                       folder=folder, attempt=attempt, request=request, name=name, args=tuple(args)))
+                                       folder=folder, attempt=attempt, request=request, name=name,
+                                       modelcall=(spec["operation_id"] == "agent.call" and self.release["model_call_resource"]
+                                                  and model_calls_capped())))
         if len(present) < self._present:  # folders were pruned: forget them, or settled.json only grows
             self.settled = {key for key in self.settled if key[0] in present}
             self._saved = -1

@@ -23,8 +23,7 @@ dependencies = [
     "matplotlib",
     "seaborn",
     "adjustText",
-    "igraph",
-    "python-igraph",  # scanpy's PAGA; Leiden is eca-leiden (decision 0030), in the science lock with the other eca-*
+    "igraph",  # scanpy's PAGA; Leiden is eca-leiden (decision 0030), in the science lock with the other eca-*
     "stanhue>=1.1.0",
     "rich>=13",
 ]

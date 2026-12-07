@@ -193,30 +193,19 @@ def reconcile_local(root, cpu_ids, gpu_ids=(), shared=False):
 
 
 def assigned_gpu(spec, environment):
-    """Only an HQ grant can expose a GPU to a compute subprocess."""
-    values = environment.get("HQ_RESOURCE_VALUES_gpus_nvidia", "")
+    """Only an HQ grant can expose a GPU to a compute subprocess. Variant i below GPU_SLOT_LIMIT is the card of
+    gpuSlot/i (backend.jobfile); the next two are a GPU-preferred task's whole and fallback CPU grants."""
     if not spec.get("gpu"):
         return None
+    from .backend import GPU_SLOT_LIMIT
     variant = environment.get("HQ_RESOURCE_VARIANT")
-    if environment.get("ECA_POOL_GPU_LAYOUT") in {"slots-v1", "slots-v2"}:
-        from .backend import GPU_SLOT_LIMIT
-        slots = {key: value for key, value in environment.items() if key.startswith("HQ_RESOURCE_VALUES_gpuSlot_")}
-        if not slots and spec["gpu"]["mode"] == "preferred" and variant in {str(GPU_SLOT_LIMIT), str(GPU_SLOT_LIMIT + 1)}:  # whole or fallback CPUs
-            return None
-        if (variant not in {str(i) for i in range(GPU_SLOT_LIMIT)} or
-                len(slots) != 1 or not (values := slots.get("HQ_RESOURCE_VALUES_gpuSlot_" + variant)) or "," in values):
-            raise ValueError("GPU grant disagrees with the selected HQ resource alternative")
-        # slots-v2 hands out one share of the device: "<uuid>#<share>" names the card.
-        values = values.split("#", 1)[0]
-    else:
-        # Already-submitted jobfiles from the original single-GPU protocol.
-        required = spec["gpu"]["mode"] == "required" or variant == "0"
-        if not values:
-            if required or variant != "1":
-                raise ValueError("HQ did not provide the requested GPU or a valid CPU alternative")
-            return None
-        if (variant not in ({None, "0"} if spec["gpu"]["mode"] == "required" else {"0"}) or "," in values):
-            raise ValueError("GPU grant disagrees with the selected HQ resource alternative")
+    slots = {key: value for key, value in environment.items() if key.startswith("HQ_RESOURCE_VALUES_gpuSlot_")}
+    if not slots and spec["gpu"]["mode"] == "preferred" and variant in {str(GPU_SLOT_LIMIT), str(GPU_SLOT_LIMIT + 1)}:
+        return None
+    if (variant not in {str(i) for i in range(GPU_SLOT_LIMIT)} or
+            len(slots) != 1 or not (values := slots.get("HQ_RESOURCE_VALUES_gpuSlot_" + variant)) or "," in values):
+        raise ValueError("GPU grant disagrees with the selected HQ resource alternative")
+    values = values.split("#", 1)[0]  # one share of the device: "<uuid>#<share>" names the card
     from .allocation import gpu_device
     gpu = gpu_device(values)
     if spec["gpu"]["memory_mb"] > int(gpu["memory_mb"] * .9):
@@ -329,8 +318,8 @@ def run(folder, request, ownership):
         if digest(spec) != request["digest"] or digest(runtime) != request["runtime_digest"]:
             raise ValueError("request or runtime identity changed")
         cpus = sorted(os.sched_getaffinity(0))
-        if not 1 <= len(cpus) <= spec["cpus"]:  # fewer when HQ chose the fallback variant (backend.fallback_cpus)
-            raise ValueError("HQ CPU binding does not match the requested CPU count")
+        if len(cpus) not in {spec["cpus"], int(os.environ.get("ECA_POOL_FALLBACK_CPUS") or spec["cpus"])}:
+            raise ValueError("HQ CPU binding does not match the requested CPU count")  # or its fallback (backend.fallback_cpus)
         gpu_id = assigned_gpu(spec, os.environ)
         # An HQ task wrapper can itself die while descendants still exist. HQ
         # may already have freed its grant; check locally before new compute.
@@ -363,8 +352,8 @@ def run(folder, request, ownership):
                             compute_backend="rapids" if gpu_id else "cpu", started_at=time.time())
             save(attempt / "accepted.json", accepted)
             mark_active(folder.parent.parent, spec["request_id"])
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("ECA_DRIVER_", "ECA_POOL_"))}
-        env.update(MSP_COMPUTE_ENDPOINT="local", OSP_COMPUTE_ENDPOINT="local", CUDA_VISIBLE_DEVICES=gpu_id or "",
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ECA_POOL_")}
+        env.update(CUDA_VISIBLE_DEVICES=gpu_id or "",
                    RSI_COMPUTE_BACKEND="rapids" if gpu_id else "cpu", PYTHONUNBUFFERED="1",
                    MPLBACKEND="Agg")  # the kernels import pyplot only where they draw, after no matplotlib.use()
         for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):

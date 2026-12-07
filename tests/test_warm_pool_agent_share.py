@@ -4,33 +4,29 @@ import os
 import socket
 import time
 
-from ecarsi.warm_pool.backend import AGENT_CALL_SHARE, hq_shares
+from ecarsi.warm_pool.backend import AGENT_CALL_SHARE, hq_resources
 from ecarsi.files import save
 from ecarsi.warm_pool.worker import identity, reconcile_local
 
 
 def test_model_turns_ask_for_a_slice_and_compute_for_whole_cores():
-    assert hq_shares({"operation_id": "agent.call", "cpus": 1}) == (AGENT_CALL_SHARE, AGENT_CALL_SHARE)
-    assert hq_shares({"operation_id": "zoom-in.deg", "cpus": 2}) == ("2", "1")
-    assert 0 < float(AGENT_CALL_SHARE) < 1
+    request = {"runtime_digest": "r"}
+    call = hq_resources({"operation_id": "agent.call", "cpus": 1, "memory_mb": 384}, request)
+    assert call == {"cpus": AGENT_CALL_SHARE, "mem": 384, "runtime/r": AGENT_CALL_SHARE} and 0 < AGENT_CALL_SHARE < 1
+    assert hq_resources({"operation_id": "zoom-in.deg", "cpus": 2, "memory_mb": 4096}, request) == {"cpus": 2, "mem": 4096, "runtime/r": 1}
 
 
 def test_model_turns_spend_a_per_node_slot_that_every_worker_declares():
-    from ecarsi.warm_pool.backend import RELEASE_DEFAULTS, hq_resources, model_call_slots
+    from ecarsi.warm_pool.backend import model_call_slots
     call = {"operation_id": "agent.call", "cpus": 1, "memory_mb": 384}
-    deg = {"operation_id": "zoom-in.deg", "cpus": 2, "memory_mb": 4096}
-    request = {"runtime_digest": "r"}
-    assert hq_resources(call, request, RELEASE_DEFAULTS)[-2:] == ["--resource", "modelcall=1"]
-    assert "modelcall=1" not in hq_resources(deg, request, RELEASE_DEFAULTS)
-    assert "modelcall=1" not in hq_resources(call, request, {**RELEASE_DEFAULTS, "model_call_resource": False})
-    assert "modelcall=1" not in hq_resources(call, request, RELEASE_DEFAULTS, capable=False)
+    assert hq_resources(call, {"runtime_digest": "r"}, modelcall=True)["modelcall"] == 1
+    assert "modelcall" not in hq_resources(call, {"runtime_digest": "r"})
     from ecarsi.warm_pool.backend import model_call_capable
     def worker(*names, ended=None):
         return {"ended": ended, "configuration": {"resources": {"resources": [{"name": n} for n in names]}}}
     assert model_call_capable([worker("cpus", "modelcall"), worker("cpus", ended="gone")])
     assert not model_call_capable([worker("cpus", "modelcall"), worker("cpus")])
     assert not model_call_capable([])
-    assert hq_resources(deg, request, RELEASE_DEFAULTS)[:2] == ["--cpus", "2"]
     assert model_call_slots(list(range(8)), {}) == 16
     assert model_call_slots(list(range(8)), {"worker": {"model_calls_per_cpu": 0.5}}) == 4
     assert model_call_slots([0], {"worker": {"model_calls_per_cpu": 0.1}}) == 1

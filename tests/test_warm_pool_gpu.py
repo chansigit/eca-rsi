@@ -32,19 +32,14 @@ def test_gpu_alternatives_preserve_budget_and_never_use_inherited_visibility(tmp
     assert gpu["time_request"] == cpu["time_request"] == "90s"
     assert str(tmp_path) in task["command"]
     monkeypatch.setattr("ecarsi.warm_pool.allocation.gpu_device", lambda _: {"memory_mb": 24576})
-    slot = {"ECA_POOL_GPU_LAYOUT": "slots-v2", "HQ_RESOURCE_VARIANT": "1", "HQ_RESOURCE_VALUES_gpuSlot_1": "GPU-test#3"}
+    slot = {"HQ_RESOURCE_VARIANT": "1", "HQ_RESOURCE_VALUES_gpuSlot_1": "GPU-test#3"}
     assert assigned_gpu(spec, slot) == "GPU-test"
-    assert assigned_gpu(spec, {"ECA_POOL_GPU_LAYOUT": "slots-v2", "HQ_RESOURCE_VARIANT": str(GPU_SLOT_LIMIT)}) is None
+    # the CPU variant ignores a device the worker's own environment would expose
+    assert assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": str(GPU_SLOT_LIMIT), "CUDA_VISIBLE_DEVICES": "GPU-worker"}) is None
     for wrong in ({**slot, "HQ_RESOURCE_VARIANT": "0"}, {**slot, "HQ_RESOURCE_VALUES_gpuSlot_0": "GPU-other"},
-                  {"ECA_POOL_GPU_LAYOUT": "slots-v2", "HQ_RESOURCE_VARIANT": "1"}):
+                  {"HQ_RESOURCE_VARIANT": "1"}, {"HQ_RESOURCE_VARIANT": "1", "CUDA_VISIBLE_DEVICES": "GPU-worker"}):
         with pytest.raises(ValueError):
             assigned_gpu(spec, wrong)
-    assert assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": "1", "CUDA_VISIBLE_DEVICES": "GPU-worker"}) is None
-    assert assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": "0", "HQ_RESOURCE_VALUES_gpus_nvidia": "GPU-test"}) == "GPU-test"
-    with pytest.raises(ValueError):
-        assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": "0"})
-    with pytest.raises(ValueError):
-        assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": "1", "HQ_RESOURCE_VALUES_gpus_nvidia": "GPU-test"})
     spec["gpu"]["mode"] = "required"
     assert len(tomllib.loads(jobfile(request, attempt, "test", "/python", "/code"))["task"][0]["request"]) == GPU_SLOT_LIMIT
     with pytest.raises(ValueError):
@@ -176,7 +171,8 @@ def test_native_hq_one_worker_schedules_multiple_gpu_slots(tmp_path):
 @pytest.mark.skipif(not os.environ.get("HQ_TEST_BINARY"), reason="opt-in native HQ scheduling acceptance")
 def test_native_hq_starts_a_wide_task_on_its_fallback_only_while_its_cores_are_busy(tmp_path):
     """Real HQ: a 4-CPU task with a 1-CPU fallback (backend.fallback_cpus) takes all four on an idle worker and one
-    while another task holds a core, at its production priority."""
+    while another task holds a core, at its production priority; a model turn's job file asks for a slice of a core
+    and a modelcall slot."""
     cpus = sorted(os.sched_getaffinity(0))[:4]
     if len(cpus) < 4:
         pytest.skip("requires four explicitly available CPUs")
@@ -197,16 +193,16 @@ def test_native_hq_starts_a_wide_task_on_its_fallback_only_while_its_cores_are_b
         raise AssertionError(f"native HQ acceptance timed out; inspect {tmp_path}")
     def record(name):
         return json.loads((tmp_path / (name + ".json")).read_text())
-    def submit(name, cpus, fallback=None):
+    def submit(name, cpus, fallback=None, operation="zoom-in.compute"):
         code = ("import json,os,time; from pathlib import Path; "
                 f"p=Path({str(tmp_path / (name + '.json'))!r}); r=Path({str(tmp_path / (name + '.release'))!r}); "
                 "p.write_text(json.dumps(dict(cpus=len(os.sched_getaffinity(0)),variant=os.environ.get('HQ_RESOURCE_VARIANT'))))\n"
                 "while not r.exists(): time.sleep(.1)\n")
-        spec = dict(request_id=name, operation_id="zoom-in.compute", cpus=cpus, memory_mb=64, time_request_seconds=60)
+        spec = dict(request_id=name, operation_id=operation, cpus=cpus, memory_mb=64, time_request_seconds=60)
         attempt = tmp_path / name
         attempt.mkdir()
         text = jobfile(dict(spec=spec, attempt_id="a", runtime_digest="test"), attempt, name, sys.executable, "",
-                       priority=hq_priority(spec, {}), fallback=fallback)
+                       priority=hq_priority(spec, {}), fallback=fallback, modelcall=operation == "agent.call")
         (attempt / "job.toml").write_text("\n".join("command = " + json.dumps([sys.executable, "-c", code])
                                                     if line.startswith("command = ") else line for line in text.splitlines()))
         call("job", "submit-file", str(attempt / "job.toml"))
@@ -216,7 +212,7 @@ def test_native_hq_starts_a_wide_task_on_its_fallback_only_while_its_cores_are_b
             wait(lambda: call("server", "info"))
             actors.append(subprocess.Popen(command + ["worker", "start", "--manager", "none", "--detect-resources", "none",
                 "--cpus", json.dumps(cpus), "--resource", "mem=sum(1000)", "--resource", "runtime/test=sum(8)",
-                "--time-limit", "120s", "--work-dir", str(tmp_path / "worker")], stdout=log, stderr=log))
+                "--resource", "modelcall=sum(2)", "--time-limit", "120s", "--work-dir", str(tmp_path / "worker")], stdout=log, stderr=log))
             wait(lambda: call("worker", "list"))
             submit("idle", 4, fallback=1)
             assert wait(lambda: record("idle")) == dict(cpus=4, variant="0")   # an idle worker: the whole grant
@@ -225,7 +221,9 @@ def test_native_hq_starts_a_wide_task_on_its_fallback_only_while_its_cores_are_b
             wait(lambda: record("holder"))
             submit("busy", 4, fallback=1)
             assert wait(lambda: record("busy")) == dict(cpus=1, variant="1")   # one core taken: starts on the fallback
-            for name in ("holder", "busy"):
+            submit("turn", 1, operation="agent.call")   # two cores left: the model turn takes a slice of one
+            assert wait(lambda: record("turn"))["cpus"] == 1
+            for name in ("holder", "busy", "turn"):
                 (tmp_path / (name + ".release")).touch()
     finally:
         for proc in reversed(actors):
@@ -253,7 +251,7 @@ def test_a_card_serves_several_attempts_and_each_pays_only_for_its_own_processes
     monkeypatch.setattr("ecarsi.warm_pool.allocation.gpu_device",
                         lambda gpu_id: dict(uuid=gpu_id, name="H100", memory_mb=81920, used_mb=0, utilization_percent=0))
     for share in range(GPU_SHARES_PER_DEVICE):  # every share resolves to the same card
-        assert assigned_gpu(spec, {"ECA_POOL_GPU_LAYOUT": "slots-v2", "HQ_RESOURCE_VARIANT": "0",
+        assert assigned_gpu(spec, {"HQ_RESOURCE_VARIANT": "0",
                                    "HQ_RESOURCE_VALUES_gpuSlot_0": f"GPU-a1#{share}"}) == "GPU-a1"
 
     mine, other = os.getpid(), 1

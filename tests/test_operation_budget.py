@@ -64,6 +64,10 @@ def test_deg_buffer_budget_requires_accepted_known_inputs_and_is_pinned(tmp_path
     unknown = reference(output)
     save(receipt_path, dict(state='succeeded', outputs=[unknown]))
     assert from_deg_buffers(request, unknown, tmp_path/'unknown.json', pool) == request
+    # a budget without memory (decision 0037) gets the rule on the bundle's DEG files where the spec's would be kept
+    ruled = {k: v for k, v in request.items() if k != 'memory_mb'}
+    assert from_deg_buffers(ruled, unknown, tmp_path/'unknown-ruled.json', pool)['memory_mb'] == 768
+    assert from_deg_buffers(dict(ruled, gpu={'mode': 'preferred'}), unknown, tmp_path/'gpu-ruled.json', pool)['memory_mb'] == 2048
 
 
 # The tightest measured peaks (MiB) of each memory rule and the input sizes they had (docs/history/MEMORY_20261206.md),

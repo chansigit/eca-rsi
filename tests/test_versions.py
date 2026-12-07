@@ -65,7 +65,7 @@ def test_a_version_runs_its_own_code_on_the_workers_of_its_image(tmp_path):
     assert "placement" not in plain and "version" not in plain and plain["runtime"] == image_runtime
     # HQ places both on the workers that declare the image runtime
     for r in (versioned, plain):
-        assert "runtime/" + digest(image_runtime) + "=1" in backend.hq_resources(r["spec"], r, dict(model_call_resource=False))
+        assert backend.hq_resources(r["spec"], r)["runtime/" + digest(image_runtime)] == 1
 
     # a stage file pinned from another version would run that version's code
     other = tmp_path / "versions" / "v0" / "stage.py"

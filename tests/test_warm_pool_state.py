@@ -9,6 +9,12 @@ from ecarsi.files import file_digest, read, save
 from ecarsi.warm_pool.state import cancel, status, submit, validate_trace
 
 
+def submitted_name(args):
+    """The job name of a `hq job submit-file` call: every task is submitted as a job file (backend.jobfile)."""
+    import tomllib
+    from pathlib import Path
+    return tomllib.loads(Path(args[2]).read_text())["name"]
+
 def test_recovery_cache_skips_terminal_history_but_rechecks_retry_and_live_owner(tmp_path, monkeypatch):
     import os
     from ecarsi.warm_pool import worker
@@ -144,7 +150,7 @@ def test_dispatch_cache_revisits_retries_cancellation_and_replayed_jobs(tmp_path
     retry(tmp_path, 'r', reason='confirmed local failure')
     calls.clear()
     backend.dispatch(info)
-    assert any(args[0] == 'submit' for args in calls)
+    assert any(args[:2] == ('job', 'submit-file') for args in calls)
     finish(read(folder / 'request.json'))
     backend.dispatch(info)
     cancel(tmp_path, 'r')
@@ -336,8 +342,8 @@ def test_dispatch_submits_concurrently_and_resubmits_a_failed_submission(tmp_pat
             return [dict(name=name, id=7, task_stats=stats(name)) for name in known]
         if args[:2] == ('worker', 'list'):
             return [LIVE_WORKER]
-        if args[0] == 'submit':
-            name = args[args.index('--name') + 1]
+        if args[:2] == ('job', 'submit-file'):
+            name = submitted_name(args)
             if name.split('.')[1] in broken:
                 raise RuntimeError('hq client lost the server')
             known.append(name)
@@ -353,7 +359,7 @@ def test_dispatch_submits_concurrently_and_resubmits_a_failed_submission(tmp_pat
     broken.clear()
     calls.clear()
     backend.dispatch(info)
-    assert sum(args[0] == 'submit' for args in calls) == 1  # only the failed one is submitted again
+    assert sum(args[:2] == ('job', 'submit-file') for args in calls) == 1  # only the failed one is submitted again
     assert read(tmp_path / 'requests/a/request.json')['backend']['state'] == 'queued'
     # An unchanged live job is not rewritten every tick (each save is an fsync on shared storage).
     before = (tmp_path / 'requests/b/request.json').stat().st_mtime_ns
@@ -489,18 +495,18 @@ def test_a_submission_stranded_by_an_earlier_server_generation_is_submitted_agai
             return [dict(name=name, id=9, task_stats=dict(waiting=1, running=0, finished=0)) for name in known]
         if args[:2] == ('worker', 'list'):
             return [LIVE_WORKER]
-        if args[0] == 'submit':
-            known.append(args[args.index('--name') + 1])
+        if args[:2] == ('job', 'submit-file'):
+            known.append(submitted_name(args))
             return {'id': 9}
     monkeypatch.setattr(backend, 'call', call)
     backend.dispatch(dict(server_uid='new', pid=1, start_date='now'))
-    assert sum(a[0] == 'submit' for a in calls) == 1
+    assert sum(a[:2] == ('job', 'submit-file') for a in calls) == 1
     assert read(folder / 'request.json')['backend']['state'] == 'queued'
     # Next tick HQ lists the job by name: nothing to submit, nothing rewritten while it runs.
     calls.clear()
     mtime = (folder / 'request.json').stat().st_mtime_ns
     backend.dispatch(dict(server_uid='new', pid=1, start_date='now'))
-    assert not any(a[0] == 'submit' for a in calls) and (folder / 'request.json').stat().st_mtime_ns == mtime
+    assert not any(a[:2] == ('job', 'submit-file') for a in calls) and (folder / 'request.json').stat().st_mtime_ns == mtime
 
 
 def test_memory_ceilings_come_from_the_table_and_the_pool_config(tmp_path):

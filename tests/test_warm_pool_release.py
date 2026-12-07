@@ -149,7 +149,7 @@ def test_numba_site_hides_cupy_from_cpu_tasks_only():
 
 def test_a_task_pinned_to_the_gpu_cannot_use_a_drain(tmp_path):
     def make(mode):
-        request = dict(spec=dict(request_id='r', cpus=2, memory_mb=12288, time_request_seconds=600,
+        request = dict(spec=dict(request_id='r', operation_id='zoom-in.compute', cpus=2, memory_mb=12288, time_request_seconds=600,
                                  gpu=dict(memory_mb=4096, mode=mode)), attempt_id='a', runtime_digest='d')
         return jobfile(request, tmp_path / 'requests' / 'r' / 'a', 'rsi.r', '/usr/bin/python3', '')
     pinned, either = tmp_path / 'pinned.toml', tmp_path / 'either.toml'
@@ -288,7 +288,7 @@ def test_a_multi_cpu_task_may_start_on_its_memory_share_when_its_cores_are_not_f
     assert variants(gpu('preferred'))[-2:] == [4, 1] and len(variants(gpu('preferred'))) == GPU_SLOT_LIMIT + 2
     assert len(variants(gpu('required'))) == GPU_SLOT_LIMIT
     for variant in (GPU_SLOT_LIMIT, GPU_SLOT_LIMIT + 1):   # either CPU variant of a GPU-preferred task runs without a card
-        assert assigned_gpu(gpu('preferred')['spec'], {"ECA_POOL_GPU_LAYOUT": "slots-v2", "HQ_RESOURCE_VARIANT": str(variant)}) is None
+        assert assigned_gpu(gpu('preferred')['spec'], {"HQ_RESOURCE_VARIANT": str(variant)}) is None
     # through _release: the job file carries the fallback, and six cores of 24 GiB hold a 12-CPU task on two
     from ecarsi.files import save
     hq = bare()
