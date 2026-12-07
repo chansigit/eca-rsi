@@ -45,13 +45,10 @@ def _sql_name(text):
 class DegTables:
     """integrate's precomputed DEG tables (deg_global_<key>.csv / deg_local_<key>.csv,
     every key present in outdir) loaded into an in-memory, read-only sqlite so the
-    agent can retrieve exactly what it needs: Claude Code's Read refuses files
-    over 25k tokens and a 40-cluster deg_global CSV is ~50k, so before this the
-    agent could not read the tables it was told to read and fell back to 35-s
-    check_deg calls. Three surfaces: lookup() (structured filters), sql() (one
-    SELECT), markers_text() (a compact per-cluster summary cluster_context
-    appends). The tables are evidence the agent already had on disk — no new
-    computation, same numbers."""
+    agent retrieves exactly what it needs (a 40-cluster deg_global CSV is ~50k
+    tokens, too large to read whole): lookup() (structured filters) and sql()
+    (one SELECT). The tables are evidence already on disk — no new computation,
+    same numbers."""
 
     _COLS = ("key", "view", "cluster", "rank", "gene", "logfc", "padj", "pct1", "pct2", "neighbors")
     # Per-cell tables (one row per cell) are not evidence the agents query by
@@ -329,24 +326,3 @@ class DegTables:
         if truncated:
             out += f"\n... truncated at {max_rows} rows — narrow the query"
         return out
-
-    def markers_text(self, key, cluster, n=12):
-        """Two compact lines for cluster_context: top global and top local
-        markers of one cluster from the precomputed tables ('' if absent)."""
-        if key not in self.keys:
-            return ""
-        lines = []
-        for view in ("global", "local"):
-            rows = self.conn.execute(
-                "SELECT gene, logfc, pct1, pct2, neighbors FROM deg WHERE key=? AND view=? AND cluster=? "
-                "AND rank<=? ORDER BY rank",
-                [key, view, str(cluster), n],
-            ).fetchall()
-            if not rows:
-                continue
-            ref = "rest" if view == "global" else "PAGA nbrs " + rows[0][4].replace("|", ",")
-            lines.append(
-                f"  top {view} markers (vs {ref}, precomputed; gene logFC pct1/pct2): "
-                + ", ".join(f"{g} {lf:.1f} {p1:.2f}/{p2:.2f}" for g, lf, p1, p2, _ in rows)
-            )
-        return "\n".join(lines)

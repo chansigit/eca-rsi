@@ -33,9 +33,3 @@ def subset_for(ad, labels, coarse_col, fine_col):
         src = {"msp_ann_coarse": coarse_col, "msp_ann_fine": fine_col}[c]
         sub.obs[c + PREV_SUFFIX] = sub.obs[src].astype(str).astype("category")
     return sub
-
-
-# ---------------------------------------------------------------- the pool
-
-
-# ---------------------------------------------------------------- subprocess entry

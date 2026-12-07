@@ -59,7 +59,7 @@ def test_qc_rejects_non_finite_thresholds_and_counts():
         qc_one_sample(data, run_scrublet=False, run_decontx=False, make_plots=False)
 
 
-def test_qc_decontx_kwargs_can_override_seed_and_verbosity(monkeypatch):
+def test_qc_runs_decontx_on_the_coarse_clusters_with_seed_0(monkeypatch):
     data = ad.AnnData(
         np.array([[2, 0, 1], [1, 1, 1], [0, 2, 1], [1, 0, 2]], dtype=float),
         obs=pd.DataFrame({"sample": ["A"] * 4}),
@@ -67,8 +67,7 @@ def test_qc_decontx_kwargs_can_override_seed_and_verbosity(monkeypatch):
     )
 
     def fake_decontx(input_data, **kwargs):
-        assert kwargs["seed"] == 23
-        assert kwargs["verbose"] is True
+        assert kwargs["seed"] == 0 and kwargs["verbose"] is False and list(kwargs["z"]) == [0, 0, 1, 1]
         return SimpleNamespace(
             contamination=np.full(input_data.n_obs, 0.1),
             z=np.asarray(kwargs["z"]),
@@ -76,14 +75,9 @@ def test_qc_decontx_kwargs_can_override_seed_and_verbosity(monkeypatch):
         )
 
     monkeypatch.setattr("osp._decontx.decontx", fake_decontx)
-    result, summary = qc_one_sample(
-        data,
-        run_scrublet=False,
-        run_dissociation_score=False,
-        make_plots=False,
-        decontx_kwargs={"z": [0, 0, 1, 1], "seed": 23, "verbose": True},
-    )
-    assert summary["decontx_z_source"] == "user"
+    monkeypatch.setattr(qc, "_coarse_clusters_for_decontx", lambda ad: np.array([0, 0, 1, 1]))
+    result, summary = qc_one_sample(data, run_scrublet=False, run_dissociation_score=False, make_plots=False)
+    assert summary["decontx_z_source"] == "leiden_fallback"
     assert summary["decontx_degenerate"] is False
     assert np.allclose(result.obs["decontX_contamination"], 0.1)
 
@@ -103,13 +97,8 @@ def test_qc_summary_flags_a_degenerate_decontx_fit(monkeypatch):
         )
 
     monkeypatch.setattr("osp._decontx.decontx", pinned_decontx)
-    result, summary = qc_one_sample(
-        data,
-        run_scrublet=False,
-        run_dissociation_score=False,
-        make_plots=False,
-        decontx_kwargs={"z": [0, 0, 1, 1]},
-    )
+    monkeypatch.setattr(qc, "_coarse_clusters_for_decontx", lambda ad: np.array([0, 0, 1, 1]))
+    result, summary = qc_one_sample(data, run_scrublet=False, run_dissociation_score=False, make_plots=False)
     assert result.uns["osp_decontx_degenerate"] is True
     assert summary["decontx_degenerate"] is True
 
@@ -309,7 +298,7 @@ def test_survivors_of_a_too_small_sample_are_booked_in_the_removal_ledger(tmp_pa
     assert int(qc_summary["n_cells"]) == 3 and int(qc_summary["n_low_quality"]) == 1
 
 
-def test_lower_bounds_are_set_per_clean_cluster_and_top20_removes_nothing():
+def test_lower_bounds_are_set_per_clean_cluster_and_top20_removes_nothing(monkeypatch):
     """#67: a compact low-RNA cluster keeps its cells, a compact large cluster
     loses the cells far below its own median, no upper bound fires, the
     top-20 share removes nothing and the mitochondrial bar never drops
@@ -324,6 +313,7 @@ def test_lower_bounds_are_set_per_clean_cluster_and_top20_removes_nothing():
     X = np.vstack([big, small, huge])
     X[:, 0] += X.sum(axis=1) * 3  # one gene holds 75 % of every cell's counts: a high top-20 share
     z = np.r_[np.zeros(n), np.ones(n), np.zeros(3)].astype(int)
+    monkeypatch.setattr(qc, "_coarse_clusters_for_decontx", lambda ad: z)
     data = ad.AnnData(
         X,
         obs=pd.DataFrame({"sample": ["A"] * len(X)}),
@@ -336,7 +326,6 @@ def test_lower_bounds_are_set_per_clean_cluster_and_top20_removes_nothing():
         run_dissociation_score=False,
         make_plots=False,
         hard_min_genes=0,  # the panel has 60 genes
-        decontx_kwargs={"z": z},
     )
     obs = result.obs
     table = result.uns["qc_cluster_cutoffs"]
@@ -375,7 +364,7 @@ def test_qc_trusts_scrublet_threshold_only_when_enough_simulated_doublets_exceed
     assert "doublet_score" in result.obs
 
 
-def test_messy_and_small_clusters_get_the_lower_of_sample_and_own_bound():
+def test_messy_and_small_clusters_get_the_lower_of_sample_and_own_bound(monkeypatch):
     """#67 follow-up: classical monocytes (median 646 counts) sharing a messy cluster with cDC2
     (2,618) lost a fifth of their cells to the sample bound set by T cells; a messy or small
     cluster now takes the lower of the sample bound and its own median - 5 x typical spread."""
@@ -388,10 +377,11 @@ def test_messy_and_small_clusters_get_the_lower_of_sample_and_own_bound():
     cdc2 = rng.poisson(44 * size[:50], size=(50, n_genes)).astype(float)  # ~2,600 counts, same cluster: messy
     X = np.vstack([t_cells, t_cells, t_cells, mono, cdc2])
     z = np.r_[np.zeros(300), np.ones(300), np.full(300, 2), np.full(300, 3)].astype(int)
+    monkeypatch.setattr(qc, "_coarse_clusters_for_decontx", lambda ad: z)
     data = ad.AnnData(X, obs=pd.DataFrame({"sample": ["A"] * len(X)}), var=pd.DataFrame(index=[f"G{i}" for i in range(n_genes)]))
     result, summary = qc_one_sample(
         data, run_scrublet=False, run_decontx=False, run_dissociation_score=False, make_plots=False,
-        hard_min_genes=0, decontx_kwargs={"z": z},
+        hard_min_genes=0,
     )
     table = result.uns["qc_cluster_cutoffs"]
     messy = table[(table["metric"] == "total_counts") & (table["cluster"] == 3)].iloc[0]

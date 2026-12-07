@@ -1,21 +1,20 @@
 """The embedding, neighbour graph, Leiden clusters, UMAP and doublet scores the kernels compute on the CPU (decision
 0027, amended 2026-12-01): our own eca-pca runs the PCA (decision 0033; its own block Lanczos since 0.1.0), our own
-eca-neighbors the graph's neighbour search (exact; decision 0035), our own eca-doublet Scrublet (decision 0036); the graph
-is scanpy's UMAP-weighted
-graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision 0030) through leiden() /
-leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP layout our own eca-umap
-on that same graph (umap_layout, decision 0029), the Wilcoxon DEG our own eca-deg (wilcoxon, decision 0031). Each of
-them gets a thread per CPU of the task (threads()). Arrays in,
-arrays out. osp and msp import it (zmip through msp); a GPU worker keeps RAPIDS for its graph. The PCA, the
-graph, Harmony and the layout are the same for any number of threads; the Leiden labels are when LEIDEN_DETERMINISTIC.
+eca-neighbors the graph's neighbour search (exact; decision 0035), our own eca-doublet Scrublet (decision 0036); the
+graph is scanpy's UMAP-weighted graph (as before 0.4.23), built by eca-umap; Leiden is our own eca-leiden (decision
+0030) through leiden() / leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP
+layout our own eca-umap on that same graph (umap_layout, decision 0029), the Wilcoxon DEG our own eca-deg (wilcoxon,
+decision 0031). Each of them gets a thread per CPU of the task (threads()). Arrays in, arrays out. osp and msp import it
+(zmip through msp); a GPU worker keeps RAPIDS for its graph. The PCA, the graph, Harmony and the layout are the same for
+any number of threads; the Leiden labels are when LEIDEN_DETERMINISTIC.
 
-pca() clips each scaled gene at 10, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does:
-unclipped, a gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on
-one T-cell lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (what sc.pp.neighbors gives, from
-eca_umap.fuzzy_graph) on the exact neighbours eca-neighbors finds (brisc's approximate search until 0.5.0): brisc's
-shared-nearest-neighbour graph cut the same cells into 16 clusters and twice the standissect fragments. store() writes it in scanpy's layout, so PAGA, a Leiden restricted to
-one cluster, msp's overcluster and zmip's lineage plan read it unchanged. scrublet() is eca-doublet's Scrublet: scanpy's,
-with eca-pca's PCA and exact neighbours counted by eca-neighbors."""
+pca() clips each scaled gene at 10, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does: unclipped, a
+gene detected in a few cells pulled them into clusters of their own (22 Leiden clusters instead of 10 on one T-cell
+lineage of pbmc68k). graph() builds scanpy's UMAP-weighted graph (what sc.pp.neighbors gives, from eca_umap.fuzzy_graph)
+on the exact neighbours eca-neighbors finds (brisc's approximate search until 0.5.0): brisc's shared-nearest-neighbour
+graph cut the same cells into 16 clusters and twice the standissect fragments. store() writes it in scanpy's layout, so
+PAGA, a Leiden restricted to one cluster, msp's overcluster and zmip's lineage plan read it unchanged. scrublet() is
+eca-doublet's Scrublet: scanpy's, with eca-pca's PCA and exact neighbours counted by eca-neighbors."""
 import os
 
 import numpy as np

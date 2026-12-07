@@ -165,7 +165,7 @@ def _reset_state(ad, counts_layer):
     return kept
 
 
-MIN_HVG_BATCH_CELLS = int(os.environ.get("MSP_HVG_MIN_BATCH_CELLS", "20"))
+MIN_HVG_BATCH_CELLS = 20
 
 
 @numba.njit(cache=True, parallel=True)
@@ -319,7 +319,7 @@ def _preprocess(ad, batch_col, n_top_genes, normalized=False):
     ad.uns["hvg"] = {"flavor": "seurat"}
 
 
-def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
+def _embed(ad, batch_col, n_pcs, n_samples):
     """Scaled-HVG PCA, then harmony on the batch key (skipped for a single
     batch). Returns ``(n_comps, harmony_record)``."""
     n_hvg = int(ad.var.highly_variable.sum())
@@ -337,21 +337,16 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
         Z = np.array(ad.obsm["X_pca"], copy=True)
         harmony_record = "skipped: single batch"
     else:
-        # eca-harmony (decision 0028): on the CPU, or on the GPU of a GPU task; the overrides are its own parameters
+        # eca-harmony (decision 0028): on the CPU, or on the GPU of a GPU task
         from importlib.metadata import version
 
         gpu = gpu_requested()
-        log.info(
-            f"== harmony (eca-harmony {version('eca-harmony')}, "
-            + ("GPU" if gpu else f"{cellgraph.threads()} thread(s)")
-            + (f"), overrides {harmony_kwargs}" if harmony_kwargs else ")"),
-        )
+        log.info(f"== harmony (eca-harmony {version('eca-harmony')}, " + ("GPU)" if gpu else f"{cellgraph.threads()} thread(s))"))
         labels = ad.obs[batch_col].astype(str).to_numpy()
-        Z, info = (cellgraph.harmony_gpu if gpu else cellgraph.harmony)(ad.obsm["X_pca"], labels, return_info=True, **harmony_kwargs)
-        harmony_record = {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in harmony_kwargs.items()}
-        harmony_record.update(iterations=int(info["iterations"]), converged=bool(info["converged"]))
+        Z, info = (cellgraph.harmony_gpu if gpu else cellgraph.harmony)(ad.obsm["X_pca"], labels, return_info=True)
+        harmony_record = {"iterations": int(info["iterations"]), "converged": bool(info["converged"])}
         log.info(f"== harmony: {info['iterations']} iteration(s), " + ("converged" if info["converged"] else
-                 f"NOT converged within {harmony_kwargs.get('max_iterations', cellgraph.HARMONY_MAX_ITERATIONS)}"))
+                 f"NOT converged within {cellgraph.HARMONY_MAX_ITERATIONS}"))
     if Z.shape != (ad.n_obs, n_comps):
         raise ValueError(f"harmony returned shape {Z.shape}, expected ({ad.n_obs}, {n_comps})")
     ad.obsm["X_pca_harmony"] = Z.astype(np.float32)
@@ -380,8 +375,8 @@ def _to_host(x):
 def _run_cluster_gpu(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
     """GPU counterpart of :func:`_run_cluster_cellgraph` on rapids-singlecell: same
     inputs, same return structure, everything moved back to host arrays
-    before it leaves the worker. Leiden uses the same CPU igraph kernel as
-    the CPU path; embeddings and therefore clusters can still differ."""
+    before it leaves the worker. Leiden is cellgraph.leiden (eca-leiden) as
+    on the CPU; RAPIDS' neighbours, and therefore the clusters, can differ."""
     import anndata as an
     import rapids_singlecell as rsc
 
@@ -552,7 +547,6 @@ def integrate_adata(
     n_neighbors=15,
     counts_layer="counts",
     top_n_de=50,
-    harmony_kwargs=None,
     inputs=(),
     meta_extra=None,
     library_col=None,
@@ -566,25 +560,22 @@ def integrate_adata(
     eca-rsi's cross-sample stage on merged osp outputs and by zmip on one lineage subset of annotated.h5ad (same
     artifacts, same report).
 
-    harmony_kwargs: passed straight to eca-harmony (decision 0028; eharmonize, or eharmonize_gpu on a GPU task) on
-    top of msp's fixed seed=0 and the task's threads, under its own names: theta (diversity penalty, 2), sigma
-    (soft-clustering bandwidth, 0.1), alpha (ridge factor, 0.2), tau (0), num_clusters (min(100, N/30)),
-    max_iterations (cellgraph.HARMONY_MAX_ITERATIONS, 100), tolerance (0.01), ... Recorded in uns["msp"]["harmony"]
-    with the iterations eca-harmony ran and whether it converged.
+    Harmony is eca-harmony's (decision 0028; cellgraph.harmony, or harmony_gpu on a GPU task) with its own defaults,
+    seed 0 and up to cellgraph.HARMONY_MAX_ITERATIONS; uns["msp"]["harmony"] records the iterations it ran and
+    whether it converged.
     meta_extra: extra keys merged into uns["msp"] (zmip records its lineage).
     library_col: the obs column naming each cell's OSP library (its doublet detection run); the doublet checks compare
     RNA within a cluster and library (#70). None compares within the cluster only.
     write: False leaves integrated.h5ad to the caller (zmip writes a lineage's own, without its counts)."""
     ensure()
     _validate_inputs(ad, batch_col, resolutions, n_top_genes, n_pcs, n_neighbors, counts_layer)
-    harmony_kwargs = dict(harmony_kwargs or {})
     os.makedirs(outdir, exist_ok=True)
     normalized = _reset_state(ad, counts_layer)
     n_samples = ad.obs[batch_col].astype(str).nunique()
     log.info(f"== integrating: {ad.shape}, {n_samples} samples (batch={batch_col!r})")
 
     _preprocess(ad, batch_col, n_top_genes, normalized)
-    n_comps, harmony_record = _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs)
+    n_comps, harmony_record = _embed(ad, batch_col, n_pcs, n_samples)
     leiden_keys = _cluster(ad, resolutions, n_neighbors)
     primary_key = leiden_keys[min(1, len(leiden_keys) - 1)]  # middle resolution
     res = _dissect(ad, leiden_keys, resolutions, outdir)

@@ -272,7 +272,7 @@ def _section_qc(outdir, qc_summary, qc_stats):
             parts.append("<h3>Doublets (Scrublet)</h3>")
             if not doublet.get("doublets_called"):
                 parts.append(
-                    '<p class="hint">No doublet was removed at this stage: Scrublet found no threshold, or too few '
+                    '<p class="hint">No doublet was flagged at this stage: Scrublet found no threshold, or too few '
                     "of its simulated doublets score above it (the threshold sits in their tail). "
                     "doublet_score is kept per cell for later stages.</p>"
                 )
@@ -403,19 +403,13 @@ def _section_contamination(outdir, cluster_tables, qc_summary=None):
     if str(qc_summary.get("decontx_degenerate")).lower() == "true":
         parts.append(
             '<div class="warn">DecontX fit flagged as degenerate: the estimates stayed '
-            "pinned near complete contamination, so the contamination fraction was excluded "
-            "from the PCA covariates. The values below are kept for inspection only; do not "
+            "pinned near complete contamination. The values below are kept for inspection only; do not "
             "read them as an ambient-RNA measurement.</div>"
         )
     z_source = qc_summary.get("decontx_z_source")
     if z_source is not None:
-        z_text = (
-            "caller-supplied cell groups"
-            if str(z_source) == "user"
-            else "OSP's coarse Leiden clustering of this sample"
-        )
         parts.append(
-            f'<p class="hint">DecontX was initialized with {z_text} '
+            '<p class="hint">DecontX was initialized with OSP\'s coarse Leiden clustering of this sample '
             f"(<code>decontx_z_source={html.escape(str(z_source))}</code>).</p>"
         )
 
@@ -527,17 +521,8 @@ def _section_agent_annotation(outdir, proposal=None):
 
 
 def _section_cluster_identities(outdir, cluster_tables, top_n_de_display):
-    """5. What each cluster actually is: marker scores on UMAP (if a
-    marker_genes set was given) + top DE genes per cluster."""
+    """5. What each cluster actually is: top DE genes per cluster."""
     parts = []
-
-    marker_pngs = glob.glob(os.path.join(outdir, "figures", "umap_markers_*.png"))
-    grid = _img_grid(
-        marker_pngs, lambda p: os.path.basename(p)[len("umap_markers_") : -len(".png")], grid_id="markers-grid"
-    )
-    if grid:
-        parts.append("<h3>Marker scores on UMAP</h3>")
-        parts.append(grid)
 
     for key, summary_df, de_df in cluster_tables:
         if de_df is None:
@@ -607,7 +592,7 @@ _SECTION_LABELS = {
 def _number_sections(section_htmls):
     """Sections are written unnumbered ("<h2 id=X>Label</h2>"); number them
     sequentially here based on what actually rendered, so a missing section
-    (e.g. no DecontX run, no marker_genes) doesn't leave a "1, 3, 5" gap.
+    (e.g. no DecontX run) doesn't leave a "1, 3, 5" gap.
     Returns (numbered_section_htmls, toc_html).
     """
     present = [
@@ -653,7 +638,7 @@ def generate_report(
     annotation_proposal=None,
 ):
     """Build a single self-contained HTML report from an OSP output directory
-    (whatever cluster_and_deg / run_pipeline wrote with outdir=...).
+    (whatever qc_one_sample / cluster_and_deg / run_one_sample_pipeline wrote with outdir=...).
 
     Returns the path to the written HTML file.
     """

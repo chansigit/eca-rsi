@@ -27,14 +27,10 @@ from .evidence import (
 log = logging.getLogger(__name__)
 
 BASE_KEY = "msp_leiden_r2.0"
-PARENT_KEY = "msp_leiden_r1.0"
 CONFIDENCES = ("high", "medium", "low")
 # the one list of removal reasons, cross-sample and zoom-in alike; stress, dissociation and dying removals are
 # checked by eca-rsi's stress policy (decision 0017)
 REMOVE_REASONS = ("doublet", "low-quality", "ambient", "stress", "dissociation", "dying", "batch", "other")
-
-
-# ---------------------------------------------------------------- evidence
 
 
 # ---------------------------------------------------------------- proposal
@@ -378,9 +374,3 @@ def _plot(ad_full, ad_kept, figdir):
     ax.legend(loc="upper right", fontsize=8, framealpha=0.9)
     fig.savefig(os.path.join(figdir, "annotation_umap_removed.png"), dpi=UMAP_DPI)
     plt.close(fig)
-
-
-# ---------------------------------------------------------------- agent
-
-
-# ---------------------------------------------------------------- entry

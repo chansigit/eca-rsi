@@ -22,7 +22,7 @@ def data_with_clusters(labels=("0", "1")):
             {
                 "batch": pd.Categorical(["A"] * len(labels)),
                 annotate.BASE_KEY: pd.Categorical(labels),
-                annotate.PARENT_KEY: pd.Categorical(["0"] * len(labels)),
+                "msp_leiden_r1.0": pd.Categorical(["0"] * len(labels)),
                 "doublet_score": np.linspace(0, 1, len(labels)),
             },
             index=[f"cell{i}" for i in range(len(labels))],

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from msp.api import REMOVE_REASONS, guard_batch_annotation as _guard_batch_annotation
+from msp.api import KEPT_BY_DEFAULT, REMOVE_REASONS, guard_batch_annotation as _guard_batch_annotation
 
 from .annotate import _validate_cluster, _validate_final, components
 from .keys import QUALITY_KEY, TYPE_KEY  # noqa: F401 - zmip.scheduled names them too
@@ -41,9 +41,6 @@ def validate_types(proposal, obs, own_labels):
     if problems:
         raise ValueError('; '.join(problems))
     return entries
-
-
-KEPT_BY_DEFAULT = 'not listed: kept by default'
 
 
 def validate_quality(proposal, obs, other_labels):

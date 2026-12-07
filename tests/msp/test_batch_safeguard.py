@@ -41,7 +41,7 @@ def data():
     obs = pd.DataFrame(
         {
             annotate.BASE_KEY: pd.Categorical(["0", "0", "1"]),
-            annotate.PARENT_KEY: pd.Categorical(["0", "0", "1"]),
+            "msp_leiden_r1.0": pd.Categorical(["0", "0", "1"]),
             "batch": pd.Categorical(["a", "a", "b"]),
             "doublet_score": [0.1, 0.9, 0.2],
         },

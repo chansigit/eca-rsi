@@ -61,27 +61,6 @@ class DecontXResult:
     gene_names: list | None = None
     cell_names: list | None = None
 
-    @property
-    def log_likelihood(self) -> list:
-        """Log-likelihood trace of the (first) batch."""
-        first = next(iter(self.estimates.values()))
-        return first["log_likelihood"]
-
-    def decontaminated_counts(self, round: bool = True):
-        """Return the decontaminated matrix, integer-rounded by default."""
-        m = self.decontx_counts
-        if round:
-            m = m.copy()
-            m.data = np.round(m.data)
-        return m
-
-    def to_dataframe(self) -> pd.DataFrame:
-        """Per-cell summary table (contamination + cluster label)."""
-        return pd.DataFrame(
-            {"decontX_contamination": self.contamination, "decontX_clusters": self.z},
-            index=self.cell_names,
-        )
-
     def __repr__(self) -> str:  # pragma: no cover - cosmetic
         n = len(self.contamination)
         mean = float(np.mean(self.contamination))

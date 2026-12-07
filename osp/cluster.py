@@ -47,8 +47,6 @@ not the images'. File names follow "<topic>_<column-or-resolution>.png":
   decontx_heatmap_by_cluster.png   gene x cluster DecontX contamination-
                                     fraction heatmap (inherently one matrix
                                     image, not split)
-  umap_markers_{name}.png          only when marker_genes is passed (off by
-                                    default), one per cell-type marker score
 
 Tables in the outdir root follow "<topic>_{primary_key}.csv":
   cluster_summary_{key}.csv / paga_connectivities_{key}.csv /
@@ -97,15 +95,6 @@ log = logging.getLogger(__name__)
 # downstream ever sees them -- so they get their own reason in qc_removed.csv.
 TOO_FEW_SURVIVORS_REASON = "too_few_survivors"
 
-# OSP doesn't know what tissue/species it is given, so there is no built-in
-# default marker set — marker_genes defaults to None (marker plots skipped).
-# Callers with actual cell-type/marker context (an upstream pipeline) pass
-# their own dict; it doesn't belong in this generic module as a default.
-
-_DEG_GROUP1 = "__osp_group1__"
-_DEG_GROUP2 = "__osp_group2__"
-
-
 def _leiden_key(resolution):
     """obs column / file-name key for a Leiden resolution, e.g. "leiden_r1.0".
 
@@ -128,7 +117,6 @@ def cluster_and_deg(
     outdir=None,
     make_plots=True,
     figdir=None,
-    marker_genes=None,
     compute_backend="cpu",
 ):
     """Normalize→HVG→PCA→neighbors→Leiden→UMAP→DEG on an already-QC'ed
@@ -153,19 +141,14 @@ def cluster_and_deg(
         All leiden resolutions to compute; each is stored as
         obs["leiden_r{res}"].
     primary_resolution : float
-        Which resolution's clusters feed rank_genes_groups; must be a member
-        of resolutions.
+        Which resolution's clusters feed the DEG, PAGA and the tables; must be
+        a member of resolutions.
     make_plots : bool
-        Whether to generate the UMAP analysis plots (clusters / QC metrics /
-        marker scores). Independent of outdir — without an outdir they go to
+        Whether to generate the UMAP analysis plots (clusters / QC metrics). Independent of outdir — without an outdir they go to
         ./cluster_figs/.
     figdir : str or None
         Directory for plots, taking precedence over outdir/figures; when
         neither is given and make_plots=True, defaults to "cluster_figs".
-    marker_genes : dict[str, list[str]] or None
-        {cell type: marker gene list} for marker UMAPs. Default None (plot
-        skipped) — OSP doesn't know the tissue/species context, so a marker
-        set must come from the caller.
     sample_col : str
         Used to verify the adata holds one sample, see assert_single_sample.
 
@@ -293,7 +276,7 @@ def cluster_and_deg(
     else:
         log.info(f"== Wilcoxon DEG on {primary_key}")
         # pct1/pct2 = fraction of cells expressing (non-zero) the gene inside this
-        # cluster / in all other cells; column names match deg_two_groups' output
+        # cluster / in all other cells
         de_top = cellgraph.wilcoxon(ad.X, ad.obs[primary_key], names=ad.var_names, top_n=top_n_de).rename(
             columns={"pct_nz_group": "pct1", "pct_nz_reference": "pct2"})
 
@@ -310,10 +293,6 @@ def cluster_and_deg(
     if "decontX_counts" in ad.layers:
         log.info(f"== decontX gene contamination by {primary_key}")
         _, decontx_by_cluster = decontx_top_genes(ad, cluster_key=primary_key, counts_layer=counts_layer)
-
-    # Marker scores are obs columns, so compute them before clustered.h5ad is
-    # written rather than as a side effect of plotting.
-    score_cols = _score_marker_genes(ad, marker_genes)
 
     resolved_figdir = figdir or (os.path.join(outdir, "figures") if outdir else "cluster_figs")
     if outdir:
@@ -338,7 +317,7 @@ def cluster_and_deg(
 
     if make_plots:
         os.makedirs(resolved_figdir, exist_ok=True)
-        _plot_cluster_overview(ad, leiden_keys, score_cols, resolved_figdir)
+        _plot_cluster_overview(ad, leiden_keys, resolved_figdir)
         if not single_cluster:
             _plot_paga(ad, resolved_figdir)
         _plot_qc_violin(ad, primary_key, resolved_figdir)
@@ -384,7 +363,6 @@ def _invalidate_stale_derived_outputs(outdir, figdir):
         "umap_qc_*.png",
         "qc_violin_*.png",
         "decontx_heatmap_by_cluster.png",
-        "umap_markers_*.png",
         "umap_ann_*.png",
         "umap_qc_action.png",
     )
@@ -431,8 +409,7 @@ _PLOT_DPI = 150
 def _slug(name):
     """Filesystem-safe stand-in for an obs column / cluster key, used as a
     filename suffix. Leiden keys ("leiden_r1.0") and obs column names
-    ("decontX_contamination") are already filename-safe, so this is mostly
-    a defensive fallback for arbitrary marker_genes keys."""
+    ("decontX_contamination") are already filename-safe."""
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(name))
 
 
@@ -583,30 +560,13 @@ def _plot_qc_violin(ad, cluster_key, figdir):
         plt.close(fig)
 
 
-def _score_marker_genes(ad, marker_genes):
-    """sc.tl.score_genes per marker set -> obs["score_{name}"]; returns the
-    columns written. Sets whose genes are all absent are skipped."""
-    score_cols = []
-    for name, genes in (marker_genes or {}).items():
-        genes_ok = [g for g in genes if g in ad.var_names]
-        if not genes_ok:
-            log.info(f"== marker set {name!r}: none of its genes are present, skipped")
-            continue
-        sc.tl.score_genes(ad, genes_ok, score_name=f"score_{name}", use_raw=False)
-        score_cols.append(f"score_{name}")
-    return score_cols
-
-
-def _plot_cluster_overview(ad, leiden_keys, score_cols, figdir):
+def _plot_cluster_overview(ad, leiden_keys, figdir):
     log.info(f"== plotting UMAP panels -> {figdir}")
     _save_umap_panels(ad, leiden_keys, "umap_clusters", figdir, legend_loc="on data", legend_fontsize=6)
 
     qc_cols = [c for c in QC_OVERLAY_COLS if c in ad.obs]
     if qc_cols:
         _save_umap_panels(ad, qc_cols, "umap_qc", figdir)
-
-    if score_cols:
-        _save_umap_panels(ad, score_cols, "umap_markers", figdir, cmap="viridis")
 
 
 def run_one_sample_pipeline(

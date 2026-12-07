@@ -89,11 +89,11 @@ def test_clustered_output_is_slim(tmp_path):
     data.layers["counts"] = counts
     data.layers["decontX_counts"] = (counts * 0.9).astype(np.float32)
     result, de_df, *_, decontx = cluster_and_deg(data, resolutions=(1.0,), primary_resolution=1.0, make_plots=False,
-                                                 outdir=str(tmp_path), marker_genes={"pop1": ["g0", "g1", "absent"]})
+                                                 outdir=str(tmp_path))
     assert result.raw is None
     assert result.layers["counts"].dtype == np.int32 and (result.layers["counts"] != counts).nnz == 0
     assert result.obsm["X_pca"].dtype == np.float32
-    assert "score_pop1" in result.obs and len(de_df)  # scoring and DE ran on X
+    assert len(de_df)  # DE ran on X
     with h5py.File(tmp_path / "clustered.h5ad") as h:
         assert "raw" not in h and h["layers/counts/data"].dtype == np.int32 and h["obsm/X_pca"].dtype == np.float32
         # 2026-12-05: the corrected counts serve the contamination table in memory only

@@ -3,9 +3,8 @@ expression / QC / stability views, and the removal mask that keeps every
 live test consistent with the precomputed CSVs.
 
 Everything here is read-only over an msp output directory plus the loaded
-``integrated.h5ad``; nothing writes back. ``msp.inspect`` and ``msp.annotate``
-build their agent tools on top of these functions, and ``zmip`` reuses them
-for its per-lineage sessions.
+``integrated.h5ad``; nothing writes back. eca-rsi's cross-sample and zoom-in
+agent tools build on these functions through ``msp.api``.
 """
 
 from __future__ import annotations

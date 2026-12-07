@@ -7,14 +7,12 @@ ambient-RNA monitoring. Call it on one sample's AnnData (or a view) at a time
 notebook. No species/tissue assumption: mitochondrial genes follow genesets.is_mito
 (MT- prefix, or the bare names of rhesus, cynomolgus and mouse lemur; decision
 0020), and ribo/hb detection is case-insensitive, so both mouse (Rps6, Hba-a1)
-and human (RPS6, HBA1) naming work; a species preset or custom regex can also
-be passed. Malat1 (a nuclear-retention / cell-integrity indicator — low
+and human (RPS6, HBA1) naming work; a custom regex can also be passed. Malat1 (a nuclear-retention / cell-integrity indicator — low
 expression often means a damaged cell or ambient-dominated droplet) is matched
 case-insensitively too, producing obs["pct_counts_malat1"]; if the gene is
 absent from the panel it is silently skipped. A "dissociation stress" score
 obs["dissociation_score"] is computed with sc.tl.score_genes over
-the panel of genesets.is_stress (any species, decision 0020; replaceable via
-dissociation_genes=) — high scores suggest the cell/sample is dominated by
+the panel of genesets.is_stress (any species, decision 0020) — high scores suggest the cell/sample is dominated by
 the stress response induced by tissue dissociation itself.
 
 Design notes:
@@ -322,14 +320,13 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     Deliberately finer-grained than "broad cell types": the degenerate
     direction for DecontX is a z that lumps the dominant lineage into one
     mega-cluster (its profile then matches the ambient profile and the split
-    is unidentifiable), so err on the side of more clusters. No scaling step —
-    a coarse partition doesn't need it and it keeps this cheap.
+    is unidentifiable), so err on the side of more clusters.
     """
     import scanpy as sc
     if ad.n_obs < 3 or ad.n_vars < 2:
         raise ValueError(
             f"DecontX needs at least 3 cells and 2 genes to derive a coarse clustering, got "
-            f"{ad.shape}; pass run_decontx=False or supply decontx_kwargs={{'z': ...}}"
+            f"{ad.shape}; pass run_decontx=False"
         )
     tmp = sc.AnnData(ad.X.copy(), var=pd.DataFrame(index=ad.var_names))
     sc.pp.normalize_total(tmp, target_sum=1e4)
@@ -343,21 +340,9 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     if len(np.unique(z)) < 2:
         raise ValueError(
             "the coarse Leiden clustering for DecontX found a single cluster, so the "
-            "ambient profile cannot be separated; pass run_decontx=False or supply "
-            "decontx_kwargs={'z': ...} with at least two groups"
+            "ambient profile cannot be separated; pass run_decontx=False"
         )
     return z
-
-
-# ribo/hb gene names differ only in case between species (mouse Rps6/Hba-a1,
-# human RPS6/HBA1); the matches below all use case=False so both work without
-# this table. The species parameter is an entry point for callers who want to
-# be explicit -- an unknown species name raises instead of silently applying
-# the wrong regex. Mitochondrial genes need no species (genesets.is_mito).
-SPECIES_GENE_PATTERNS = {
-    "mouse": {"ribo_regex": r"^Rp[sl]\d", "hb_regex": r"^Hb[ab]"},
-    "human": {"ribo_regex": r"^RP[SL]\d", "hb_regex": r"^HB[AB]"},
-}
 
 
 def assert_single_sample(adata, sample_col="sample"):
@@ -386,7 +371,6 @@ def qc_one_sample(
     sample_label=None,
     sample_col="sample",
     counts_layer="counts",
-    species=None,
     ribo_regex=r"^Rp[sl]\d",
     hb_regex=r"^Hb[ab]",
     nmads=5,
@@ -397,9 +381,7 @@ def qc_one_sample(
     hard_max_mt_pct=40.0,
     run_scrublet=True,
     run_decontx=True,
-    decontx_kwargs=None,
     run_dissociation_score=True,
-    dissociation_genes=None,
     make_plots=True,
     figdir=None,
 ):
@@ -445,15 +427,14 @@ def qc_one_sample(
     whether to filter on it is a dataset-specific decision that shouldn't be
     made here on the caller's behalf.
 
-    OSP supplies an explicit coarse Leiden clustering as DecontX's ``z`` by
-    default. For compatibility with existing summaries this path is recorded
-    as ``decontx_z_source="leiden_fallback"`` even though it is now the normal
-    path; a caller-provided ``z`` is recorded as ``"user"``. If the fit is
-    still pinned near complete contamination, ``ad.uns["osp_decontx_degenerate"]
-    = True`` is set, the summary carries ``decontx_degenerate=True`` (so the
-    report and the annotation agent can see it), and cluster_and_deg drops
-    the contamination column from its PCA covariates. The estimates remain
-    available for inspection rather than being silently discarded.
+    OSP supplies an explicit coarse Leiden clustering as DecontX's ``z``. For
+    compatibility with existing summaries this is recorded as
+    ``decontx_z_source="leiden_fallback"`` even though it is the only path. If
+    the fit is still pinned near complete contamination,
+    ``ad.uns["osp_decontx_degenerate"] = True`` is set and the summary carries
+    ``decontx_degenerate=True`` (so the report and the annotation agent can see
+    it). The estimates remain available for inspection rather than being
+    silently discarded.
 
     Per-cell decontX_contamination is only an aggregate score; "who is
     contaminated by which genes" comes from the difference between raw counts
@@ -464,14 +445,12 @@ def qc_one_sample(
 
     ribo_regex/hb_regex match case-insensitively, so the defaults fit both
     mouse and human naming; for other species or custom panels pass your own
-    regex, or species=... to use a SPECIES_GENE_PATTERNS preset (unknown names
-    raise). summary["n_mito_genes"] counts the genes genesets.is_mito
+    regex. summary["n_mito_genes"] counts the genes genesets.is_mito
     recognises: 0 means pct_counts_mt and the mitochondrial filters saw nothing.
 
     With run_dissociation_score=True, obs["dissociation_score"] is computed —
     a stress/immediate-early gene panel induced by tissue dissociation itself
-    (genesets.is_stress: symbols or Ensembl IDs of any species in its table;
-    replace via dissociation_genes=, matched case-insensitively). Scoring uses sc.tl.score_genes (control-gene
+    (genesets.is_stress: symbols or Ensembl IDs of any species in its table). Scoring uses sc.tl.score_genes (control-gene
     binning, robust to sequencing depth) on a throwaway normalize+log1p copy,
     leaving the raw counts in ad.X untouched (Scrublet/DecontX below need
     them). High scores suggest the cell/sample is dominated by the
@@ -495,13 +474,6 @@ def qc_one_sample(
     ]
     if invalid_parameters:
         raise ValueError("QC thresholds must be finite non-negative numbers; invalid: " + ", ".join(invalid_parameters))
-
-    if species is not None:
-        if species not in SPECIES_GENE_PATTERNS:
-            raise ValueError(
-                f"unknown species {species!r}, known: {list(SPECIES_GENE_PATTERNS)}. pass mt_prefix/ribo_regex/hb_regex directly instead."
-            )
-        ribo_regex, hb_regex = SPECIES_GENE_PATTERNS[species]["ribo_regex"], SPECIES_GENE_PATTERNS[species]["hb_regex"]
 
     ad = adata.copy()
     if ad.n_vars == 0:
@@ -543,10 +515,7 @@ def qc_one_sample(
         )
 
     if run_dissociation_score:
-        if dissociation_genes is None:
-            diss_found = [name for name in ad.var_names if is_stress(name)]
-        else:
-            diss_found = ad.var_names[ad.var_names.str.upper().isin({g.upper() for g in dissociation_genes})].tolist()
+        diss_found = [name for name in ad.var_names if is_stress(name)]
         if diss_found:
             # score_genes needs log-normalized expression; run it on a throwaway
             # X-only copy (not ad.copy() — that would duplicate layers too) so
@@ -561,13 +530,9 @@ def qc_one_sample(
     # The coarse Leiden clusters serve the lower bounds (#67) and DecontX's z.
     # Below CLUSTER_MIN_CELLS no cluster can set its own bar, so a small
     # sample is clustered only when DecontX needs it.
-    dkw = dict(decontx_kwargs or {})
     decontx_z_source = None
     z = None
-    if "z" in dkw:
-        z = np.asarray(dkw.pop("z"))
-        decontx_z_source = "user"
-    elif run_decontx or ad.n_obs >= CLUSTER_MIN_CELLS:
+    if run_decontx or ad.n_obs >= CLUSTER_MIN_CELLS:
         try:
             z = _coarse_clusters_for_decontx(ad)
         except ValueError as exc:
@@ -624,9 +589,7 @@ def qc_one_sample(
         from . import _decontx
 
         ad.uns.pop("osp_decontx_degenerate", None)
-        dkw.setdefault("seed", 0)
-        dkw.setdefault("verbose", False)
-        res = _decontx.decontx(ad, z=z, **dkw)
+        res = _decontx.decontx(ad, z=z, seed=0, verbose=False)
     if run_decontx and res is not None:
         # decontx() only writes into the AnnData with copy=True; fold the
         # returned DecontXResult in ourselves (same fields as its copy branch)
@@ -635,9 +598,8 @@ def qc_one_sample(
         ad.layers["decontX_counts"] = res.decontx_counts.T.tocsr().astype(np.float32)  # float64 doubled the layer
         still = _decontx_degenerate(ad.obs)
         if still is not None:
-            # Contamination estimates are untrustworthy even with supplied
-            # labels. Keep the values for review, but prevent the downstream
-            # PCA from treating this failed fit as a biological signal.
+            # Contamination estimates are untrustworthy: keep the values for
+            # review, flagged so that no reader takes them as a measurement.
             log.info(
                 f"== decontX degenerate ({still}); flagging uns['osp_decontx_degenerate']"
             )

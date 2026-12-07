@@ -19,9 +19,6 @@ PREVIOUS_COLS = ("msp_ann_coarse", "msp_ann_fine")  # last round's labels, carri
 PREV_SUFFIX = "_prev"  # msp_ann_coarse_prev / msp_ann_fine_prev
 
 
-# ---------------------------------------------------------------- context
-
-
 # ---------------------------------------------------------------- schema / validation
 
 _CLUSTER_SCHEMA_DOC = """{
@@ -169,12 +166,3 @@ def _validate_final(entries, clusters):
                 "between them or give them distinct fine labels"
             )
     return problems
-
-
-# ---------------------------------------------------------------- apply
-
-
-# ---------------------------------------------------------------- agent
-
-
-# ---------------------------------------------------------------- entry
