@@ -20,14 +20,14 @@ ECA_PP_BLANK_MAX = 0.10
 
 
 def is_run_root(p: Path) -> bool:
-    """An ECA-RSI run root (ours or a mirror of one) is never ECA-PP input."""
+    """A generation-1 ECA-RSI run root (organize/manifest.json) is never ECA-PP input: the --mirror copies,
+    removed in 0.4.0, left finished runs next to ECA-PP's standardize/."""
     return (p / "organize" / "manifest.json").is_file()
 
 
 def current_files(root: Path):
-    """Prune only ECA-PP's step-local .history and ECA-RSI run roots (a
-    finished run mirrored back next to standardize/ must not turn its own
-    organized.h5ad / final.h5ad into "undeclared" inputs on the next run)."""
+    """Prune only ECA-PP's step-local .history and old ECA-RSI run roots (is_run_root:
+    their organized.h5ad / final.h5ad must not become "undeclared" inputs)."""
     for folder, dirs, files in os.walk(root):
         p = Path(folder)
         if p.name in ("standardize", "identify_columns") and ".history" in dirs:

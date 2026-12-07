@@ -48,9 +48,9 @@ PREV_COLS = ("msp_ann_cluster", "msp_ann_coarse", "msp_ann_fine", "msp_ann_actio
              "zmip_action", "_msp_action", "_msp_verdict")
 
 
-# The manual gearbox. Both generations re-read it at the only moment a decision is made -- the
-# round boundary -- so the limits can be moved while a unit runs. Generation 2 keeps the policy
-# it was admitted with in its immutable spec; this file is the one thing allowed to override it.
+# The manual gearbox. The unit workflow keeps the policy it was admitted with in its immutable spec
+# and re-reads this file at the only moment a decision is made -- the round boundary -- so the limits
+# can be moved while a unit runs; it is the one thing allowed to override the spec.
 CONTROL_FILE = "loop_control.json"
 CONTROL_KEYS = {"cap": int, "rounds": int, "extra_rounds_after_convergence": int, "stop_after_round": int,
                 "max_removed": int, "pause": bool, "pause_after_stage": str, "brake": str}

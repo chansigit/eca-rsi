@@ -12,9 +12,7 @@ because neither writes anything. The rule that removes that whole class of bug:
   3. One-way     - owners write, the monitor reads. It opens no connection to a scheduler, so no
                    change to it can reach the computation. This is structural, not a convention.
 
-`ecarsi/ui/` is the monitoring surface, and it is also the directory `run_state.PRESENTATION`
-excludes from the computation's identity digest -- the same boundary serves both purposes, which is
-why the boundary is a directory and these tests police it. Operator commands (`ecarsi.observatory`
+`ecarsi/ui/` is the monitoring surface, and these tests police that directory. Operator commands (`ecarsi.observatory`
 status/releases/tokens) are on the other side of it and may talk to Temporal directly: a human
 running a report is not a web page.
 """

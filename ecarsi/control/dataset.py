@@ -506,10 +506,9 @@ def dataset_step(action, args):
             raise ValueError('Unknown dataset stage')
         return validated(settings, validate)
     if action == 'pause-after-stage':
-        # Generation 1 stops at harness_bridge's safe_point("crosssample") / safe_point("zoomin"):
-        # after the stage's own outputs are on disk, before the next stage starts and before the
-        # round is decided. Here the stage is a child workflow, so its completion is that same
-        # safe point -- the check just has to be an activity, because reading the file is I/O.
+        # The stage is a child workflow, so its completion is the point to stop at: its outputs are
+        # on disk, the next stage has not started and the round is not decided. The check is an
+        # activity because reading loop_control.json is I/O.
         from ..round_policy import read_control
         spec, unit, stage = args
         control = read_control(L.unit_dir(Path(spec['output_root']), unit['name']))
@@ -530,10 +529,9 @@ def dataset_step(action, args):
             raise ValueError('Invalid round cell accounting')
         stats = progress['stats'] + [dict(n_in=n_in, n_out=n_out, removed=n_in-n_out, frac=(n_in-n_out)/n_in)]
         n = len(stats)
-        # The spec's policy is what the dataset was admitted with and cannot change; loop_control
-        # is the manual gearbox, re-read here because a round boundary is the only moment a
-        # decision is made. Generation 1 has worked this way since the start; the durable control
-        # plane froze the policy into workflow input, which left no way to move a limit mid-run.
+        # The spec's policy is what the dataset was admitted with and, as workflow input, cannot
+        # change; loop_control is the manual gearbox, re-read here because a round boundary is the
+        # only moment a decision is made, so a limit can move while the unit runs.
         unit_root = L.unit_dir(Path(spec['output_root']), unit['name'])
         directory = L.round_dir(unit_root, n)
         path, notes = directory / 'publication.json', []
@@ -676,7 +674,7 @@ async def hard_brake(client, identity, reason):
 
 
 async def pause_if_asked(spec, unit, stage):
-    """Stop the unit between stages, the way generation 1's safe_point does. Failing
+    """Stop the unit between stages (`brake: stage`, or the older `pause_after_stage`). Failing
     non-retryably is how a unit holds without releasing and stays resumable: the same
     contract `resume-dataset` already serves. Clear the control before resuming, or the
     next round pauses at the same place again."""
@@ -746,8 +744,8 @@ class AnalysisUnitWorkflow:
         await show(spec, f'round{number:02d}/zoom-in', unit)
         await pause_if_asked(spec, unit, 'zoomin')
         progress = await call(dataset_step, 'round', [spec, unit, progress, cross, zoom])
-        # The round's own Sankey and ledger, the way generation 1 published them: a
-        # reader should not have to wait for the release to see where the cells went.
+        # The round's own Sankey and ledger: a reader should not have to wait for the
+        # release to see where the cells went.
         try:
             request = await call(dataset_step, 'round-ledger', [spec, unit, progress])
             # Bounded: the next round waits on this report, and an infeasible request held it forever (#18).
@@ -760,7 +758,7 @@ class AnalysisUnitWorkflow:
         if progress.get('paused'):
             # The round is complete and published, with its ledger; only the next one is withheld.
             # Failing is how a unit stops without releasing and stays resumable -- the same
-            # contract `resume-dataset` already serves, and generation 1's exit code 3.
+            # contract `resume-dataset` already serves.
             raise ApplicationError(progress['paused'], non_retryable=True)
         if 'publication' in progress:
             await brake_if_asked(control)

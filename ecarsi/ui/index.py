@@ -373,7 +373,7 @@ STATE_GLOBS = (L.PROGRESS, f"{L.UNITS}/*/{L.PROGRESS}", f"{L.ORGANIZE}/{L.MANIFE
 # which a working stage does constantly, and one stat per stage directory is cheap where a walk over
 # its thousands of agent files would not be.
 # Directory mtimes were tried here as a proxy for "work is happening" and withdrawn (2026-09-22).
-# A copy (the display sync, ecarsi.display, and the --mirror copies before it) keeps files' mtimes but
+# A copy (the display sync, ecarsi.display) keeps files' mtimes but
 # creates the directories with mkdir -- so every directory in a copy is as new as the last sync, and a
 # run dead for a week read as fresh on exactly the copy that exists to be served. A long per-sample really can write nothing
 # into the run directory for half an hour; that gap is answered by the control plane's verdict, which

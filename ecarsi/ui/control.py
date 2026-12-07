@@ -1,12 +1,9 @@
 """The control-plane monitor Periscope mounts at /_control/: read the records the control plane
 and its workers publish about themselves, and render them.
 
-Lives under `ecarsi/ui/` for two reasons that happen to be the same reason. It is the monitoring
-surface, so `tests/test_monitor_isolation.py` holds it to one rule -- every fact comes from the node
-that owns it, self-dated, and this module opens no connection to anything it watches. And `ui` is
-the directory `run_state.PRESENTATION` keeps out of the computation's identity digest, so changing a
-page can never again invalidate a running stage: shipping a monitoring change on 2026-09-21 cost a
-drain of every pool worker and left runtime identity checking disabled for a whole batch.
+Lives under `ecarsi/ui/` because it is the monitoring surface: `tests/test_monitor_isolation.py`
+holds that directory to one rule -- every fact comes from the node that owns it, self-dated, and this
+module opens no connection to anything it watches.
 
 Operator reports (`ecarsi.observatory` status/releases/tokens) are on the other side of that line and
 may query Temporal directly. A human running a report is not a web page.

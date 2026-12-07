@@ -66,11 +66,3 @@ def writer_lock(path: Path):
             yield
         finally:
             fcntl.flock(f, fcntl.LOCK_UN)
-
-
-#: Subpackages that render results rather than produce them. Excluded from the
-#: identity digest so a stylesheet edit cannot invalidate a stage that is
-#: verifying at that second -- which cost two recomputations on 2026-09-07 and
-#: has kept four checkouts read-only for the length of every batch since
-#: (eca-rsi#10). A directory, not a file list: the rule stays one line, and
-#: anything added to it is presentation by construction.
