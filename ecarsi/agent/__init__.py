@@ -4,8 +4,6 @@ Requires coherent flock, atomic rename and fsync, like warm_pool.state.
 No model secrets are stored. Unknown executions are never retried implicitly.
 """
 import argparse
-from contextlib import contextmanager
-import copy
 import os
 from pathlib import Path
 import stat
@@ -14,53 +12,6 @@ import time
 
 from ..files import digest, file_digest, lock, read, save, sync_directory
 from ..warm_pool.state import identifier, validate_trace
-
-class LocalRestoreError(RuntimeError):
-    """SDK checkpoint restoration failed before Runner could contact a provider."""
-
-
-@contextmanager
-def sdk_restore_compat(folder):
-    """Saved text output without `annotations` (Ark/Doubao never sends them; SDK 0.22 serializes it so) is
-    rejected by RunState.from_json, which validates every saved message strictly since 0.22.1. The repair
-    adds the empty list the field means, for every SDK version: until 2026-10-01 it ran only on 0.22.0, so
-    the 0.22.3 upgrade failed every continued session. It preserves saved records and avoids changing their
-    pinned agent adapter during a live run. Each Bridge executor owns one model turn in its own process.
-    """
-    from agents import RunState
-    import agents
-    original = RunState.from_json
-
-    async def restore(agent, state, **kwargs):
-        state = copy.deepcopy(state)
-        repaired = 0
-        def visit(value):
-            nonlocal repaired
-            if isinstance(value, dict):
-                if value.get("type") == "message" and isinstance(value.get("content"), list):
-                    for item in value["content"]:
-                        if isinstance(item, dict) and item.get("type") == "output_text" and "annotations" not in item:
-                            item["annotations"] = []
-                            repaired += 1
-                for child in value.values():
-                    visit(child)
-            elif isinstance(value, list):
-                for child in value:
-                    visit(child)
-        visit(state)
-        try:
-            result = await original(agent, state, **kwargs)
-        except Exception as exc:
-            raise LocalRestoreError("Local SDK checkpoint restore failed before model invocation") from exc
-        if repaired:
-            save(folder / "sdk-restore.json", {"sdk_version": agents.__version__, "empty_annotations_restored": repaired})
-        return result
-
-    RunState.from_json = staticmethod(restore)
-    try:
-        yield
-    finally:
-        RunState.from_json = staticmethod(original)
 
 
 def root_path(root):
