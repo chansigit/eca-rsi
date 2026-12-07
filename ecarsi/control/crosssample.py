@@ -176,8 +176,9 @@ def crosssample_step(action, args):
         elif action == 'compute-round' or 'samples' not in inspected:  # later rounds: no sample table
             request = by_rule(request, 'cross-sample.finalize-round' if action == 'finalize' else None,
                               cells=inspected['n_input'])
-        else:  # round 1: the per-sample table gives each sample's depth
-            request = by_rule(request, p=sum(s['n_cells'] * s['qc']['median_genes'] for s in inspected['samples']) / 1e6)
+        else:  # round 1: the per-sample table gives each sample's depth (osp writes its QC numbers as strings)
+            request = by_rule(request, p=sum(s['n_cells'] * float((s.get('qc') or {}).get('median_genes') or 0)
+                                             for s in inspected['samples']) / 1e6)
     from ..stages.resources import size
     submit(spec['pool_root'], size(request))
     return {'id': request_id, 'output': output}

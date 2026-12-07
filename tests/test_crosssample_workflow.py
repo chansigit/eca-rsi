@@ -24,7 +24,7 @@ def test_gpu_selection_and_large_fanin(tmp_path):
     pool.mkdir(mode=0o700)
     (pool / 'requests').mkdir()
     save(pool/'config.json',{'runtime':{}})
-    save(tmp_path/'inspected.json',{'n_input':10000,'samples':[{'n_cells':10000,'qc':{'median_genes':1000}}]})
+    save(tmp_path/'inspected.json',{'n_input':10000,'samples':[{'n_cells':10000,'qc':{'median_genes':'1000.0'}}]})  # osp's form: strings
     save(tmp_path/'inclusion.json',{})
     budget=dict(cpus=1,memory_mb=1024,timeout_seconds=100)
     spec=dict(run_id='cross-test',dataset_id='D',output_root=str(tmp_path/'out'),pool_root=str(pool),
