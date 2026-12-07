@@ -236,7 +236,7 @@ def test_qc_summary_reports_scrublet_threshold_and_score_distribution(monkeypatc
         obs=pd.DataFrame({"sample": ["A"] * 5}),
         var=pd.DataFrame(index=["G1", "G2", "G3"]),
     )
-    _, summary = qc_one_sample(data, doublet_method="scrublet", run_decontx=False, run_dissociation_score=False, make_plots=False)
+    _, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False, make_plots=False)
     assert summary["doublet_method"] == "scrublet" and summary["scrublet_threshold"] == threshold
     assert summary["n_doublet"] == (1 if threshold else 0)
     assert summary["doublets_called"] is bool(threshold) and summary["scrublet_sim_above_threshold"] is None
@@ -368,7 +368,7 @@ def test_qc_trusts_scrublet_threshold_only_when_enough_simulated_doublets_exceed
         obs=pd.DataFrame({"sample": ["A"] * 5}),
         var=pd.DataFrame(index=["G1", "G2", "G3"]),
     )
-    result, summary = qc_one_sample(data, doublet_method="scrublet", run_decontx=False, run_dissociation_score=False, make_plots=False)
+    result, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False, make_plots=False)
     assert summary["doublets_called"] is called
     assert summary["scrublet_sim_above_threshold"] == pytest.approx(sim_above)
     assert summary["n_doublet"] == (1 if called else 0)
@@ -411,17 +411,11 @@ def test_osp_flags_scrublet_doublets_and_keeps_them_for_cross_sample(monkeypatch
     monkeypatch.setattr("cellgraph.scrublet", _fake_scrublet(0.5, sim))
     monkeypatch.setattr(qc, "MIN_CELLS_FOR_SCRUBLET", 0)
     data = ad.AnnData(np.ones((5, 3)), obs=pd.DataFrame({"sample": ["A"] * 5}), var=pd.DataFrame(index=["G1", "G2", "G3"]))
-    result, summary = qc_one_sample(data, doublet_method="scrublet", run_decontx=False, run_dissociation_score=False,
+    result, summary = qc_one_sample(data, run_decontx=False, run_dissociation_score=False,
                                     make_plots=False, hard_min_genes=0, hard_min_counts=0)
     assert summary["doublets_called"] is True and summary["n_doublet"] == 1
     assert result.obs["qc_doublet"].sum() == 1 and not result.obs["low_quality"].any()
     assert set(result.obs["qc_reason"]) == {"pass"}
-
-
-def test_qc_rejects_an_unknown_doublet_method():
-    data = ad.AnnData(np.ones((5, 3)), obs=pd.DataFrame({"sample": ["A"] * 5}), var=pd.DataFrame(index=["G1", "G2", "G3"]))
-    with pytest.raises(ValueError, match="doublet_method"):
-        qc_one_sample(data, doublet_method="cxds", make_plots=False)  # removed in decision 0036
 
 
 def test_qc_overview_of_a_two_cell_sample_writes_null_for_what_two_cells_cannot_give(tmp_path):

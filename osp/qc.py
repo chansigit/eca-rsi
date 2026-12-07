@@ -379,7 +379,6 @@ def assert_single_sample(adata, sample_col="sample"):
 # this many cells that distribution is not statistically meaningful (plate
 # wells this small have been observed to have scrublet flag every cell)
 MIN_CELLS_FOR_SCRUBLET = 100
-DOUBLET_METHODS = ("scrublet",)  # Scrublet only (decision 0036, owner 2026-12-05); cxds, 0.4.23-0.4.29, is gone
 
 
 def qc_one_sample(
@@ -397,7 +396,6 @@ def qc_one_sample(
     hard_min_counts=400,
     hard_max_mt_pct=40.0,
     run_scrublet=True,
-    doublet_method="scrublet",
     run_decontx=True,
     decontx_kwargs=None,
     run_dissociation_score=True,
@@ -497,8 +495,6 @@ def qc_one_sample(
     ]
     if invalid_parameters:
         raise ValueError("QC thresholds must be finite non-negative numbers; invalid: " + ", ".join(invalid_parameters))
-    if doublet_method not in DOUBLET_METHODS:
-        raise ValueError(f"doublet_method must be one of {DOUBLET_METHODS}, got {doublet_method!r}")
 
     if species is not None:
         if species not in SPECIES_GENE_PATTERNS:
