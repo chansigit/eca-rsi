@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.5.1 — 2026-12-07
+
+- **Tidier code, same behaviour** (owner 2026-12-07): lambdas assigned to names became functions, % formatting
+  f-strings, functions that return a value on some paths end with an explicit return, no file is left open; ruff now
+  enforces these (E731, UP031, UP032, RET503, SIM115, B904, B018). Every line over 160 characters was split (two
+  docstring lines left); those files parse to the same syntax tree as before.
+- Periscope's model page names `~/.config/ecarsi/keys.env` for the keys and says the runners need a restart after a
+  change.
+- `ops/switch-images.sh` checks the pool runtime's imports in the new image before it stops the plane.
+
 ## 0.5.0 — 2026-12-06
 
 - **Code production never runs is gone** (2026-12-06, owner: "删了就完、零风险"):
