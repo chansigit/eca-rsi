@@ -63,3 +63,5 @@ and runs the same way under either limit (Lymph_Node, 18 batches: 5 iterations u
 bit equal). `uns["msp"]["harmony"]` records the iterations and whether it converged; ECA-PP's new corrections
 `not_converged` (100 iterations did not converge in its trial; listed in needs_review `upstream_review`) and
 `ineffective` (no mixing gain) leave the batch uncorrected, as `unnecessary` does.
+
+**Amended 2026-12-06 (0.5.0).** `harmony_kwargs` of `integrate_adata` is gone (no stage passed any), harmonypy left the image, and cellgraph no longer checks Harmony's input for NaN: eca-harmony refuses it itself.

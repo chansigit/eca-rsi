@@ -13,6 +13,17 @@
     `observatory temporal-ui`, the per-sample `in_flight_limit` query, the old runtime-record fallback, the unused
     parts of `ecarsi/resources.py`, `ops/replay-check.py` and `ops/build-eca-harmony.sh`. The validators check
     `stress_policy` against one list.
+  - kernels: msp's resources, inline DEG, step recovery and compute endpoints; OSP's drop leftovers (two all-zero
+    columns leave `minor_sibling_qc.csv` and the QC table); zmip's receipts, cache and staged publication; DegCache
+    (now `check_deg`); the unused lazy maps and re-exports; the report inputs nothing writes; unused parameters
+    (`marker_genes`, `species`, `harmony_kwargs`, `doublet_method`, ...); cellgraph's CPU-mask and NaN guards (every
+    engine keeps the mask, eca-harmony refuses NaN itself).
+- **No size floor for the new engines** (2026-12-06, owner): samples and lineages under 100 cells no longer fall back
+  to scikit-learn's PCA and scanpy's neighbours; tested on 3-99 cells with the same cells, clusters and DEG
+  (docs/history/SMALL_INPUTS_20261206.md). Results change only for such inputs.
+- **cxds is not read any more** (2026-12-06, owner "以后我们不用cxds"): every library's doublet threshold is
+  Scrublet's; a cxds-era per-sample output reused by restart-from gets no doublet calls. Production runs used
+  Scrublet throughout.
 - **Every pool task is an HQ job file** (2026-12-06, owner "这一版就做呗"): one submission form for CPU, GPU and model
   turns (a model turn a 0.125 slice of one core); the worker accepts exactly the requested CPUs or the fallback of
   0038; the GPU slot protocol of 2026-09-20 is the only one. A DEG request whose input the pool cannot measure keeps

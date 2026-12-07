@@ -97,3 +97,5 @@ twice the fragments on brisc's, also at lower resolutions).
 - Since 0.5.0 nothing runs on brisc: the PCA is eca-pca ([0033](0033-eca-pca.md)), Scrublet eca-doublet
   ([0036](0036-doublets-scrublet-only.md)). brisc, polars and polars-runtime-32 left the science lock (owner
   2026-12-06: "好，去掉"); `build-images-update.sh DROP=` takes them out of the images. ECA-PP's probe keeps our build.
+
+**Amended 2026-12-06 (0.5.0).** `cellgraph.MIN_CELLS` is gone: inputs of any size take the cellgraph path on the CPU. Measured on 3-99 cells: the same cells, clusters and DEG as the scanpy path (docs/history/SMALL_INPUTS_20261206.md).

@@ -66,7 +66,7 @@ KINDS: list[tuple[str, str, str]] = [
     ("fragment_removed", "Cells removed by fragment QC",
      "Small standissect fragments msp removed without an agent decision: a doublet group (20 or more cells, half or "
      "more above their library's Scrublet threshold, no gene of their own), a higher mitochondrial fraction than "
-     "their own parent core (p < 0.05, AUC >= 0.7), or more than half their cells dropped upstream (#70). One line "
+     "their own parent core (p < 0.05, AUC >= 0.7). One line "
      "per round, stage and tests that hit (#27)."),
     ("stress_retained", "Stress, dissociation or dying cells kept",
      "An agent asked to remove them as stress, dissociation or dying; they stay, labelled in final.h5ad obs "

@@ -35,3 +35,5 @@ thresholds of four libraries b3k 0.256538 / 0.256538, ln10k 0.373862 / 0.361093,
 neighbours. 3.0-8.4x faster with 4 threads, 1.4-3.9x with one. Its record says `"pca": "eca-pca", "neighbours":
 "eca-neighbors"`. brisc and polars are no longer imported by ECA-RSI and left the science lock (owner, the same
 day: "好，去掉"). Every experiment with its numbers is in eca-doublet's docs/experiments.md.
+
+**Amended 2026-12-06 (0.5.0, owner: "以后我们不用cxds").** Old outputs are no longer read the cxds way: every library gets Scrublet's threshold, so a cxds-era OSP output reused by restart-from has no doublet calls. `doublet_method` is no longer an OSP parameter; the dataset spec still accepts `scrublet`.

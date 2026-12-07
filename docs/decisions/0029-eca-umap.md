@@ -51,3 +51,5 @@ threads, instead of `sc.pp.neighbors` with those neighbours: the same connectivi
 and 30, 5,000 cells, 150 cells at k 15 and at k 200 > n, 400 duplicated cells), 0.09 s against scanpy's 4.5 s
 warm and 16-34 s in a new process (umap-learn's and pynndescent's imports and numba compilation). The record in
 `uns['neighbors']` is scanpy's, so PAGA and a restricted Leiden read it unchanged.
+
+**Amended 2026-12-06 (0.5.0).** No size floor: below 100 cells the layout is eca-umap's too (`cellgraph.MIN_CELLS` is gone, see 0027).

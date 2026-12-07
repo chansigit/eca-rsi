@@ -43,3 +43,5 @@ Scrublet rarely simulates them and the contamination check skips T cells. A doub
 intermediate population (half of its cells above the threshold, no gene of its own) would be removed whole; bone
 marrow is the test. The thresholds come from one dataset. A run started before this version keeps its rules for
 the stages it already ran; `restart-from` redoes the later ones with these.
+
+**Amended 2026-12-06 (0.5.0).** OSP takes no doublet method any more and cross-sample reads only Scrublet's scores, every library judged by `library_threshold` (a cxds-era output reused by restart-from gets no doublet calls). `min_background` is internal to msp, no longer in `msp.api`.

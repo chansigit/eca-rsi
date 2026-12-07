@@ -70,10 +70,3 @@ the linked reports.
 Before merging, survivors and removals must cover each lineage's input
 exactly once. Duplicate, missing, or foreign cells are rejected, as are
 reassignment records that disagree with H5AD labels or cluster membership.
-For a small validation dataset, the command below also compares the final
-H5AD against the input for cell coverage, gene order, original annotations,
-expression, raw data, and layers.
-
-```bash
-python scripts/check_result.py input.h5ad zmip_out --json validation.json
-```

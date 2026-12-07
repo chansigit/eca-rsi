@@ -73,3 +73,5 @@ eca-neighbors"; 0.0.1 was a numba search with Voronoi bounds).
 - **The images need its package:** a cp312 wheel for x86-64-v3 (AVX2 and FMA; numpy, scipy).
 - **knn_counts** (0.0.2) counts each row's marked neighbours without building the indices; eca-doublet's Scrublet is to
   count the simulated doublets with it.
+
+**Amended 2026-12-06 (0.5.0).** No size floor: below 100 cells the search is eca-neighbors' too (`cellgraph.MIN_CELLS` is gone, see 0027).

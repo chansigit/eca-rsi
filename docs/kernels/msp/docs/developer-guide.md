@@ -11,18 +11,18 @@ owns backend execution and shared agent controls; import it as
 
 | Module | Responsibility |
 | --- | --- |
-| [`integrate/pipeline.py`](../msp/integrate/pipeline.py) | Merge samples; `integrate_adata` runs the stages: validate, reset, preprocess, embed, cluster, dissect, evidence, figures, write. |
-| [`integrate/fragments.py`](../msp/integrate/fragments.py) | Minor-sibling QC on standissect fragments; fractal marker selection and dot plot. |
-| [`integrate/outliers.py`](../msp/integrate/outliers.py) | Cell-level doublet / ambient outliers, cutoff violins, the pre-annotation removal union. |
-| [`integrate/deg.py`](../msp/integrate/deg.py) | PAGA neighbours, global / local DEG tables, dissociation-stress signature. |
-| [`integrate/qc.py`](../msp/integrate/qc.py) | QC UMAPs, violins, per-sample and per-cluster QC tables. |
-| [`evidence.py`](../msp/evidence.py) | Read-only evidence over an output directory: precomputed DEG tables (`DegTables`), live DEG (`check_deg`), expression / QC / stability views, removal mask, PAGA neighbours. |
-| [`agent_tools.py`](../msp/agent_tools.py) | The `deg_lookup`, `deg_sql`, and `check_genes` tools both agents share. |
-| [`inspect.py`](../msp/inspect.py) | Inspect cluster quality, subcluster, validate and apply proposals. |
-| [`annotate.py`](../msp/annotate.py) | Assign labels, resolve merges, apply removals. |
-| [`log.py`](../msp/log.py) | Route the `msp` and `harness_bridge` logger families to one flushed stdout handler (`configure` for CLIs, `ensure` for library entry points). |
-| [`report.py`](../msp/report.py) | Build a self-contained HTML report from completed stages. |
-| [`__main__.py`](../msp/__main__.py) | Parse CLI options, check resume conditions, run stages in order. |
+| [`integrate/pipeline.py`](../../../../msp/integrate/pipeline.py) | Merge samples; `integrate_adata` runs the stages: validate, reset, preprocess, embed, cluster, dissect, evidence, figures, write. |
+| [`integrate/fragments.py`](../../../../msp/integrate/fragments.py) | Minor-sibling QC on standissect fragments; fractal marker selection and dot plot. |
+| [`integrate/outliers.py`](../../../../msp/integrate/outliers.py) | Cell-level doublet / ambient outliers, cutoff violins, the pre-annotation removal union. |
+| [`integrate/deg.py`](../../../../msp/integrate/deg.py) | PAGA neighbours, global / local DEG tables, dissociation-stress signature. |
+| [`integrate/qc.py`](../../../../msp/integrate/qc.py) | QC UMAPs, violins, per-sample and per-cluster QC tables. |
+| [`evidence.py`](../../../../msp/evidence.py) | Read-only evidence over an output directory: precomputed DEG tables (`DegTables`), live DEG (`check_deg`), expression / QC / stability views, removal mask, PAGA neighbours. |
+| `agent_tools.py` | The `deg_lookup`, `deg_sql`, and `check_genes` tools both agents share. |
+| [`inspect.py`](../../../../msp/inspect.py) | Inspect cluster quality, subcluster, validate and apply proposals. |
+| [`annotate.py`](../../../../msp/annotate.py) | Assign labels, resolve merges, apply removals. |
+| [`log.py`](../../../../msp/log.py) | Route the `msp` and `harness_bridge` logger families to one flushed stdout handler (`configure` for CLIs, `ensure` for library entry points). |
+| [`report.py`](../../../../msp/report.py) | Build a self-contained HTML report from completed stages. |
+| `__main__.py` | Parse CLI options, check resume conditions, run stages in order. |
 
 Evidence helpers are imported from `msp.evidence` by their public names;
 the underscore re-exports that `inspect.py` and `annotate.py` carried up to
