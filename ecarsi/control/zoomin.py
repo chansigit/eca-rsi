@@ -101,7 +101,7 @@ def zoomin_step(action,args):
     budget,output={
         'prepare':('prepare_budget','prepared.json'),'markers':('compute_budget','markers.json'),
         'subset':('subset_budget','subset.json'),'compute':('compute_budget','prepared.json'),
-        'deg':('deg_budget','result.json'),'deg-batch':('deg_budget','results.json'),'assemble':('tool_budget','evidence.json'),
+        'deg-batch':('deg_budget','results.json'),'assemble':('tool_budget','evidence.json'),
         'agent':('prepare_budget','agent.json'),'apply':('merge_budget','final.json'),
         'merge':('merge_budget','final.json')}[action]
     if action=='compute':
@@ -118,14 +118,13 @@ def zoomin_step(action,args):
         args=['-m',module,action,packet['path']],**spec[budget],**gpu,
         inputs=[packet,*[reference(path) for path in programs],spec['input'],*refs],outputs=[output],
         trace=dict(workflow_id='zoom-in/'+spec['run_id'],dataset_id=spec['dataset_id'],unit_id=unit,depends_on=parents))
-    if action in {'deg','deg-batch'}:
+    if action=='deg-batch':
         from ..stages.resources import from_deg_buffers
-        if action=='deg-batch':
-            # The comparisons run one after another in one process, but a comparison takes seconds to a
-            # minute against a budget of many minutes: twice the budget covers a batch, and a request
-            # asking for hours could never land on a worker whose allocation has less left (HQ matches
-            # time_request against the worker's remaining time; 4 h test nodes on 2026-09-27).
-            request['timeout_seconds']*=2
+        # Every comparison of the lineage in one eca-deg pass (decision 0031), seconds against a budget of
+        # many minutes: twice the budget covers it, and a request asking for hours could never land on a
+        # worker whose allocation has less left (HQ matches time_request against the worker's remaining
+        # time; 4 h test nodes on 2026-09-27).
+        request['timeout_seconds']*=2
         request=from_deg_buffers(request,refs[0],root/(request_id+'.resources.json'),spec['pool_root'])
     elif action=='compute':
         from ..stages.resources import by_rule

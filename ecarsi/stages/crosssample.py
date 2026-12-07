@@ -20,7 +20,7 @@ from .contract import (
     proposal as parse_proposal,
     schema,
 )
-from .common import BASE, artifact, assemble, check_bundle, deg, deg_batch, sealed
+from .common import BASE, artifact, assemble, check_bundle, deg_batch, sealed
 from .common import save_gene_summary
 from . import tools
 from .tools import LITERATURE_TOOL, literature_root
@@ -1032,8 +1032,6 @@ def main():
         compute(ref(0), ref(1), dest)
     elif a.operation == 'compute-round':
         compute_round(ref(0), dest)
-    elif a.operation == 'deg':
-        deg(ref(0), int(a.args[1]), dest)
     elif a.operation == 'deg-batch':
         deg_batch(ref(0), a.args[1].split(','), dest)
     elif a.operation == 'assemble':

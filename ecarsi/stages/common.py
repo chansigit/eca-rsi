@@ -154,14 +154,15 @@ def _deg_one(prepared_ref,bundle,index,destination,frames):
 
 
 def deg(prepared_ref, index, destination):
+    """One comparison in the calling process: zoom-in's refine_evidence tool, per comparison of its new evidence."""
     bundle,plan,loaded=_deg_buffers(prepared_ref)
     _deg_one(prepared_ref,bundle,index,destination,_deg_frames(bundle,plan,loaded,[index]))
 
 
 def deg_batch(prepared_ref, indices, destination):
     """Several comparisons in one pool request (since decision 0031 all of a stage's: control.common.deg_batches):
-    the buffers are verified and mapped once, each comparison writes the deg-<i>/result.json a single request
-    would, and results.json lists them so assemble takes the batch in place of its members."""
+    the buffers are verified and mapped once, each comparison writes its deg-<i>/result.json (the document deg
+    writes), and results.json lists them so assemble takes the batch in place of its members."""
     indices=[int(i) for i in indices]
     if len(set(indices)) != len(indices):
         raise ValueError('A DEG batch lists each comparison once')
@@ -180,8 +181,8 @@ def deg_batch(prepared_ref, indices, destination):
 
 
 def deg_results(prepared_ref,results):
-    """The per-comparison result documents behind `results`: single result.json refs or deg_batch
-    results.json manifests, in any mix."""
+    """The per-comparison result documents behind `results`: deg's result.json refs (zoom-in's refine_evidence)
+    or deg_batch results.json manifests, in any mix."""
     rows=[]
     for r in results:
         doc=verified(r)

@@ -1078,8 +1078,6 @@ def main():
         subset(*refs, packet['index'], dest)
     elif action == 'compute':
         compute(*refs, dest)
-    elif action == 'deg':
-        deg(refs[0], packet['index'], dest)
     elif action == 'deg-batch':
         deg_batch(refs[0], packet['indices'], dest)
     elif action == 'assemble':

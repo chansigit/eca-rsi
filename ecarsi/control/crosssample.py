@@ -135,13 +135,10 @@ def crosssample_step(action, args):
         cells = inspected['n_input']
         if cfg['compute_backend'] == 'rapids' or cfg['compute_backend'] == 'auto' and cells >= cfg['gpu_min_cells']:
             accelerator = {'gpu': {'mode': 'required' if cfg['compute_backend'] == 'rapids' else 'preferred', 'memory_mb': cfg['gpu_memory_mb']}}
-    elif action == 'deg':
-        command += [str(payload['index'])]
-        budget, output = spec['deg_budget'], 'result.json'
     elif action == 'deg-batch':
         command += [','.join(str(i) for i in payload['indices'])]
-        # Twice the per-comparison budget covers a batch (see zoomin_step): a longer request could never
-        # land on a worker whose allocation has less time left.
+        # Every comparison of the stage in one eca-deg pass (decision 0031) on twice deg_budget's timeout (see
+        # zoomin_step): a longer request could never land on a worker whose allocation has less time left.
         budget, output = dict(spec['deg_budget'], timeout_seconds=2 * spec['deg_budget']['timeout_seconds']), 'results.json'
     elif action == 'assemble':
         packed = immutable(root / ('comparisons-' + digest(payload)[:20] + '.json'), refs[1:])
@@ -166,7 +163,7 @@ def crosssample_step(action, args):
            inputs=refs + [reference(path) for path in programs], outputs=[output],
            trace=dict(workflow_id='cross-sample/' + spec['run_id'], dataset_id=spec['dataset_id'],
                       unit_id=unit, depends_on=parents))
-    if action in {'deg', 'deg-batch'}:
+    if action == 'deg-batch':
         from ..stages.resources import from_deg_buffers
         request = from_deg_buffers(request, refs[0], root / (request_id + '.resources.json'), spec['pool_root'])
     elif action in {'compute', 'compute-round', 'finalize', 'inspect'}:
