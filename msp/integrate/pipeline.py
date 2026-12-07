@@ -376,12 +376,14 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
 
 
 def _run_cluster_cellgraph(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """:func:`_run_cluster` through cellgraph (decision 0027): eca-neighbors' exact search (0035), scanpy's graph and Leiden on
-    those neighbours, eca-umap's layout of that graph (0029); the same return structure."""
+    """Neighbours, Leiden at every resolution and UMAP through cellgraph (decision 0027): eca-neighbors' exact search
+    (0035), scanpy's UMAP-weighted graph on those neighbours, eca-leiden's partitions (0030) with the parameters it ran
+    (cellgraph.store's record) and eca-umap's layout of that graph (0029); the same return structure as
+    :func:`_run_cluster_gpu`."""
     g = cellgraph.graph(rep, n_neighbors, resolutions)
     return {
         "obsp": {"distances": g["distances"], "connectivities": g["connectivities"]},
-        "uns": {"neighbors": g["neighbors"], **{f"msp_leiden_r{r}": {"params": {"resolution": r, "random_state": 0, "n_iterations": 2}} for r in resolutions}},
+        "uns": {"neighbors": g["neighbors"], **{f"msp_leiden_r{r}": {"params": cellgraph._leiden_params(float(r), 0)} for r in resolutions}},
         "leiden": {f"msp_leiden_r{r}": g["labels"][float(r)] for r in resolutions},
         "umap": g["umap"],
     }
