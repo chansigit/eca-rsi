@@ -21,9 +21,6 @@ import os
 import numpy as np
 import scipy.sparse as sp
 
-# Below this many cells callers keep their scanpy path, as they do on a GPU worker (set for brisc in decision 0027: its
-# Leiden at resolution 2 put each of 20 cells in a cluster of its own and stopped; brisc is no longer used).
-MIN_CELLS = 100
 # The CPUs this task may use: the pool pins each task to its own (warm_pool --pin). Read at import, before a library can
 # widen the affinity to every CPU of the job (eca-harmony's import did before 0.2.2, brisc's did); _keep_affinity() puts
 # it back.
@@ -129,8 +126,6 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     import pandas as pd
 
     n = rep.shape[0]
-    if n < MIN_CELLS:
-        raise ValueError(f"cellgraph needs at least {MIN_CELLS} cells, got {n}")
     k = int(min(n_neighbors, n))
     rep = np.ascontiguousarray(rep, dtype=np.float32)
     idx, dist = eca_neighbors.knn(rep, k - 1, num_threads=threads())

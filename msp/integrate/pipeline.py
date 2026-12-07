@@ -20,7 +20,6 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 import scipy.sparse as sp
-from sklearn.decomposition import PCA
 
 import cellgraph
 
@@ -320,12 +319,6 @@ def _preprocess(ad, batch_col, n_top_genes, normalized=False):
     ad.uns["hvg"] = {"flavor": "seurat"}
 
 
-def _cellgraph(ad):
-    """The CPU builds the graph through cellgraph (decision 0027) from cellgraph.MIN_CELLS cells; a GPU run keeps
-    RAPIDS for it and a smaller one scanpy."""
-    return not gpu_requested() and ad.n_obs >= cellgraph.MIN_CELLS
-
-
 def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
     """Scaled-HVG PCA, then harmony on the batch key (skipped for a single
     batch). Returns ``(n_comps, harmony_record)``."""
@@ -333,18 +326,8 @@ def _embed(ad, batch_col, n_pcs, n_samples, harmony_kwargs):
     n_comps = min(n_pcs, n_hvg - 1, ad.n_obs - 1)
     if n_comps < 1:
         raise ValueError(f"not enough variable genes/cells for PCA: {(ad.n_obs, n_hvg)}, n_comps={n_comps}")
-    eca_pca = ad.n_obs >= cellgraph.MIN_CELLS  # on a GPU task too (decision 0033); a smaller one on scikit-learn
-    log.info(f"== PCA ({n_comps} comps on {n_hvg} HVGs)" + (" [eca-pca]" if eca_pca else ""))
-    # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
-    if eca_pca:
-        ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)  # X: log-normalised
-    else:
-        hvg = ad[:, ad.var.highly_variable].copy()
-        sc.pp.scale(hvg, max_value=10)
-        ad.obsm["X_pca"] = (
-            PCA(n_components=n_comps, svd_solver="arpack", random_state=0).fit_transform(hvg.X).astype(np.float32)
-        )
-        del hvg
+    log.info(f"== PCA ({n_comps} comps on {n_hvg} HVGs) [eca-pca]")  # on a GPU task too (decision 0033)
+    ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)  # X: log-normalised
 
     if n_samples < 2:
         # nothing to correct across: one sample / one batch level. The rest of
@@ -389,33 +372,13 @@ def _run_cluster_cellgraph(rep: np.ndarray, n_neighbors: int, resolutions: tuple
     }
 
 
-def _run_cluster(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """Array-in/array-out: neighbors + leiden at every resolution + UMAP on a bare AnnData that carries only the
-    embedding. Leiden partitions come back as ``(codes, categories)`` and every uns entry scanpy wrote (neighbors /
-    leiden params) with them, so the caller's object ends up exactly as if scanpy had run on it."""
-    import anndata as an
-
-    tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(rep.shape[0]).astype(str)), obsm={"X_pca_harmony": rep})
-    sc.pp.neighbors(tmp, use_rep="X_pca_harmony", n_neighbors=n_neighbors)
-    keys = {r: f"msp_leiden_r{r}" for r in resolutions}
-    cellgraph.leiden(tmp, keys)
-    leiden = {key: (tmp.obs[key].cat.codes.to_numpy(), list(tmp.obs[key].cat.categories)) for key in keys.values()}
-    tmp.obsm["X_umap"] = cellgraph.umap_layout(rep, tmp.obsp["connectivities"])
-    return {
-        "obsp": {k: tmp.obsp[k] for k in tmp.obsp},
-        "uns": {k: tmp.uns[k] for k in tmp.uns},
-        "leiden": leiden,
-        "umap": tmp.obsm["X_umap"],
-    }
-
-
 def _to_host(x):
     """cupy / cupyx.sparse -> numpy / scipy; anything else unchanged."""
     return x.get() if hasattr(x, "get") and not isinstance(x, dict) else x
 
 
 def _run_cluster_gpu(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """GPU counterpart of :func:`_run_cluster` on rapids-singlecell: same
+    """GPU counterpart of :func:`_run_cluster_cellgraph` on rapids-singlecell: same
     inputs, same return structure, everything moved back to host arrays
     before it leaves the worker. Leiden uses the same CPU igraph kernel as
     the CPU path; embeddings and therefore clusters can still differ."""
@@ -443,9 +406,8 @@ def _cluster(ad, resolutions, n_neighbors):
     """Neighbors on X_pca_harmony, leiden at every resolution, UMAP. Returns the leiden keys in resolution order."""
     leiden_keys = [f"msp_leiden_r{r}" for r in resolutions]
     gpu = gpu_requested()
-    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap)" + (" [gpu]" if gpu else " [cellgraph]" if _cellgraph(ad) else ""))
-    run = _run_cluster_gpu if gpu else _run_cluster_cellgraph if _cellgraph(ad) else _run_cluster
-    out = run(ad.obsm["X_pca_harmony"], n_neighbors, tuple(resolutions))
+    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap)" + (" [gpu]" if gpu else " [cellgraph]"))
+    out = (_run_cluster_gpu if gpu else _run_cluster_cellgraph)(ad.obsm["X_pca_harmony"], n_neighbors, tuple(resolutions))
     for k, v in out["obsp"].items():
         ad.obsp[k] = v
     for k, v in out["uns"].items():

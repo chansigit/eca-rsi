@@ -9,10 +9,9 @@ belong in this module.
 
 Standard scRNA-seq clustering flow:
   HVG(seurat) → PCA(50) of the scaled HVGs, clipped at 10 → neighbors →
-  leiden (adjustable resolution) → umap; from cellgraph.MIN_CELLS cells on the
-  CPU the PCA (eca-pca), the neighbour search (eca-neighbors, exact) and the UMAP layout (eca-umap) run through
-  cellgraph (decision 0027; scanpy's graph on those neighbours built by eca-umap, eca-leiden through cellgraph.leiden),
-  scanpy below it and RAPIDS on a GPU → cellgraph.wilcoxon
+  leiden (adjustable resolution) → umap; on the CPU the PCA (eca-pca), the neighbour search (eca-neighbors, exact)
+  and the UMAP layout (eca-umap) run through cellgraph (decision 0027; scanpy's graph on those neighbours built by
+  eca-umap, eca-leiden through cellgraph.leiden), on a GPU RAPIDS finds the neighbours → cellgraph.wilcoxon
   (our own eca-deg on the log-normalized X, decision 0031) → per-cluster top-N DE gene table → PAGA
   (cluster-cluster connectivity over the neighbors graph).
 
@@ -84,7 +83,6 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 import scipy.sparse as sp
-from sklearn.decomposition import PCA
 
 import cellgraph
 from violins import cluster_colors, violins
@@ -136,9 +134,8 @@ def cluster_and_deg(
     """Normalize→HVG→PCA→neighbors→Leiden→UMAP→DEG on an already-QC'ed
     single-sample adata.
 
-    On the CPU, from cellgraph.MIN_CELLS cells, the PCA, the neighbour search and the UMAP run through cellgraph (decision
-    0027: IRLBA PCA of the scaled HVGs clipped at 10, scanpy's graph on eca-neighbors' exact neighbours, cellgraph.leiden); smaller
-    samples keep scanpy.
+    The PCA, the neighbour search and the UMAP run through cellgraph (decision 0027: eca-pca of the scaled HVGs clipped
+    at 10, scanpy's graph on eca-neighbors' exact neighbours, cellgraph.leiden).
     ``compute_backend="rapids"`` finds the neighbours with RAPIDS on one visible GPU (PCA eca-pca, Leiden eca-leiden,
     layout eca-umap). QC, HVG
     selection, DEG, plotting and output contracts are shared. QC metrics are no longer appended to the PCA input
@@ -268,21 +265,14 @@ def cluster_and_deg(
         raise ValueError(f"HVG selection produced only {n_hvg} gene(s); at least 2 are required")
     n_comps = min(n_pcs, n_hvg - 1, ad.n_obs - 1)
     k = min(n_neighbors, ad.n_obs - 1)
-    if rsc is None and ad.n_obs >= cellgraph.MIN_CELLS:
-        log.info(f"== PCA / neighbors / leiden {leiden_keys} / umap (cellgraph)")
-        ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)
+    log.info("== PCA (eca-pca)")
+    ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)
+    if rsc is None:
+        log.info(f"== neighbors / leiden {leiden_keys} / umap (cellgraph)")
         cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
-    else:
-        if ad.n_obs >= cellgraph.MIN_CELLS:  # a GPU task: eca-pca (decision 0033), RAPIDS for the graph
-            ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)
-        else:
-            hvg = ad[:, ad.var.highly_variable].copy()
-            sc.pp.scale(hvg, max_value=10)
-            # float32: neighbours/leiden/plots never use more, and float64 doubles the embedding on disk
-            ad.obsm["X_pca"] = PCA(n_components=n_comps, svd_solver="arpack", random_state=0).fit_transform(hvg.X).astype(np.float32)
-            del hvg
-        log.info("== neighbors (use_rep=X_pca)")
-        (rsc.pp if rsc else sc.pp).neighbors(ad, use_rep="X_pca", n_neighbors=k)
+    else:  # a GPU task: RAPIDS for the neighbours
+        log.info("== neighbors (use_rep=X_pca, RAPIDS)")
+        rsc.pp.neighbors(ad, use_rep="X_pca", n_neighbors=k)
         log.info(f"== leiden {leiden_keys}")
         cellgraph.leiden(ad, {float(res): key for res, key in zip(resolutions, leiden_keys, strict=True)})
         log.info("== umap (eca-umap)")

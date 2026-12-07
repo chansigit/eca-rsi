@@ -83,24 +83,20 @@ def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     import anndata as an
     import scanpy as sc  # here, not at the top: a DEG request (compute_deg, load_deg_input) needs no scanpy
 
-    neighbors = sc.pp.neighbors
-    if gpu:
-        import rapids_singlecell as rsc
-        neighbors = rsc.pp.neighbors
     obs = pd.DataFrame(
         {k: pd.Categorical.from_codes(*labels[k]) for k in keys}, index=pd.RangeIndex(X.shape[0]).astype(str)
     )
     ad_excl = an.AnnData(X=X, obs=obs, var=pd.DataFrame(index=pd.Index(var_names)), uns={"log1p": dict(log1p)})
-    if rep is not None:
-        ad_excl.obsm["X_pca_harmony"] = rep
-    cpu = not gpu and rep is not None and ad_excl.n_obs >= cellgraph.MIN_CELLS  # cellgraph, decision 0027
-    log.info("== cluster annotations: neighbors on the excluded subset" + (" [gpu]" if gpu else " [cellgraph]" if cpu else ""))
-    if cpu:
-        g = cellgraph.graph(rep, 15, umap=False)
-        ad_excl.obsp["distances"], ad_excl.obsp["connectivities"] = g["distances"], g["connectivities"]
-        ad_excl.uns["neighbors"] = g["neighbors"]
-    elif ad_excl.n_obs > 2:
-        neighbors(ad_excl, use_rep="X_pca_harmony")
+    ad_excl.obsm["X_pca_harmony"] = rep
+    log.info("== cluster annotations: neighbors on the excluded subset" + (" [gpu]" if gpu else " [cellgraph]"))
+    if ad_excl.n_obs > 2:  # as PAGA below
+        if gpu:
+            import rapids_singlecell as rsc
+            rsc.pp.neighbors(ad_excl, use_rep="X_pca_harmony")
+        else:  # cellgraph, decision 0027
+            g = cellgraph.graph(rep, 15, umap=False)
+            ad_excl.obsp["distances"], ad_excl.obsp["connectivities"] = g["distances"], g["connectivities"]
+            ad_excl.uns["neighbors"] = g["neighbors"]
 
     # phase 1 (sequential, cheap): PAGA + neighbour tables + the task list
     plan, paga, skipped = [], {}, {}  # per key: dict(key, cats, valid_groups, top3)

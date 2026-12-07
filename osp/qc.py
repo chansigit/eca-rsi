@@ -335,19 +335,11 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     sc.pp.normalize_total(tmp, target_sum=1e4)
     sc.pp.log1p(tmp)
     sc.pp.highly_variable_genes(tmp, n_top_genes=n_top_genes, flavor="seurat")
-    if ad.n_obs >= cellgraph.MIN_CELLS:
-        # cellgraph (decision 0027): eca-pca, eca-neighbors' exact search, scanpy's graph, eca-leiden
-        hvg = tmp.var["highly_variable"].to_numpy()
-        hvg = hvg if hvg.sum() >= 2 else np.ones(ad.n_vars, dtype=bool)
-        pcs = cellgraph.pca(tmp.X, hvg, min(n_pcs, int(hvg.sum()) - 1, ad.n_obs - 1))
-        z = cellgraph.graph(pcs, 15, (resolution,), umap=False)["labels"][float(resolution)][0]
-    else:
-        if tmp.var["highly_variable"].sum() >= 2:
-            tmp = tmp[:, tmp.var["highly_variable"]].copy()
-        sc.pp.pca(tmp, n_comps=min(n_pcs, tmp.n_vars - 1, tmp.n_obs - 1), random_state=0)
-        sc.pp.neighbors(tmp, n_neighbors=min(15, tmp.n_obs - 1), random_state=0)
-        cellgraph.leiden(tmp, {resolution: "z"})
-        z = tmp.obs["z"].cat.codes.to_numpy()
+    # cellgraph (decision 0027): eca-pca, eca-neighbors' exact search, scanpy's graph, eca-leiden
+    hvg = tmp.var["highly_variable"].to_numpy()
+    hvg = hvg if hvg.sum() >= 2 else np.ones(ad.n_vars, dtype=bool)
+    pcs = cellgraph.pca(tmp.X, hvg, min(n_pcs, int(hvg.sum()) - 1, ad.n_obs - 1))
+    z = cellgraph.graph(pcs, 15, (resolution,), umap=False)["labels"][float(resolution)][0]
     if len(np.unique(z)) < 2:
         raise ValueError(
             "the coarse Leiden clustering for DecontX found a single cluster, so the "

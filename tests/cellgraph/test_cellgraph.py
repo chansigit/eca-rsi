@@ -184,9 +184,10 @@ def test_leiden_search_stops_within_the_tolerance(monkeypatch):
     assert cellgraph.leiden_search(g["connectivities"], 200, 0.15)[1] == 0.1, "fewer than 2 x target cells"
 
 
-def test_too_few_cells_are_refused():
-    with pytest.raises(ValueError, match="at least"):
-        cellgraph.graph(np.zeros((cellgraph.MIN_CELLS - 1, 5), dtype=np.float32), 15, (1.0,))
+def test_a_few_cells_get_a_graph():
+    """No floor since 0.5.0: eca-neighbors, the fuzzy graph, Leiden and the layout take two cells and more."""
+    g = cellgraph.graph(np.random.default_rng(0).normal(size=(3, 5)).astype(np.float32), 15, (1.0,))
+    assert g["neighbors"]["params"]["n_neighbors"] == 3 and g["labels"][1.0][0].shape == (3,) and g["umap"].shape == (3, 2)
 
 
 def test_pca_is_scanpys_clipped_pca():
