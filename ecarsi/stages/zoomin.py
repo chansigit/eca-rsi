@@ -805,7 +805,7 @@ def refine_evidence(state, args, destination):
     if args['cluster'] not in set(data.obs[key].astype(str)):
         raise ValueError('Refinement must name a cluster of the selected partition')
     mask = load_removal_mask(artifact(bundle, 'preannotation_removal.csv').parent, data)
-    count, message = subcluster_once(data, key, args['cluster'], args['resolution'], '_zoom_refined', mask, compute_markers=False)
+    count, message = subcluster_once(data, key, args['cluster'], args['resolution'], '_zoom_refined')
     if not count:
         return message
     previous = {str(e['cluster_id']): e for e in (state['types'] or {}).get('clusters', [])}

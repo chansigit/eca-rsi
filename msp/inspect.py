@@ -23,31 +23,16 @@ log = logging.getLogger(__name__)
 _OPS = {">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le}
 
 
-def _subcluster_once(ad, key, cluster, resolution, new_key, remove_mask, *, compute_markers=True):
-    """Split one cluster; sizes reported are the FULL split (removed cells
-    included, so counts stay honest), but the built-in sibling DE excludes
-    remove_mask cells — same DEG-only exclusion as check_deg / the
-    precomputed deg_global_*/deg_local_* CSVs."""
+def _subcluster_once(ad, key, cluster, resolution, new_key):
+    """Split one cluster of ad.obs[key] into ad.obs[new_key] (all its cells, removed ones included);
+    returns (number of subclusters, message). A cluster that does not split leaves no new_key."""
     parent_mask = (ad.obs[key].astype(str) == cluster).values
     cellgraph.leiden(ad, {resolution: new_key}, restrict_to=(key, [cluster]))
-    sub_labels = ad.obs[new_key][parent_mask].astype(str)
-    subs = cluster_order(sub_labels)
+    subs = cluster_order(ad.obs[new_key][parent_mask].astype(str))
     if len(subs) < 2:
         del ad.obs[new_key]
         return 0, f"cluster {cluster} did not split at resolution {resolution}; try higher"
-    clean = parent_mask & ~np.asarray(remove_mask)
-    clean_sizes = ad.obs[new_key][clean].astype(str).value_counts()
-    top = None
-    if compute_markers and len(clean_sizes) >= 2 and clean_sizes.min() >= 2:
-        top = cellgraph.wilcoxon(ad.X, ad.obs[new_key].astype(str), [(s, None) for s in clean_sizes.index],
-                                 keep=clean, names=ad.var_names, top_n=10)
-    sizes = sub_labels.value_counts()
-    lines = [f"cluster {cluster} split into {len(subs)} subclusters at resolution {resolution}:"]
-    for s in subs:
-        genes = ", ".join(top.loc[top["group"] == s, "names"]) if top is not None else ""
-        note = "" if genes else " (no DE — too few non-removed cells)"
-        lines.append(f"  {s} (n={int(sizes[s])}) top genes vs siblings: {genes}{note}")
-    return len(subs), "\n".join(lines)
+    return len(subs), f"cluster {cluster} split into {len(subs)} subclusters at resolution {resolution}"
 
 
 _PROPOSAL_SCHEMA_DOC = """{
