@@ -280,9 +280,8 @@ def _apply_proposal(ad, key, proposal):
 
 def _plot_annotation(ad, figdir):
     """Annotation UMAPs (coarse/fine) via the shared single-UMAP renderer,
-    plus a custom QC-action UMAP: proposed-drop cells as large dark-red dots,
-    flagged cells as large dark-yellow dots, the rest as small light-gray
-    dots."""
+    plus a custom QC-action UMAP: flagged cells as large dark-yellow dots,
+    the rest as small light-gray dots."""
     from .cluster import _UMAP_AXES_RECT, _UMAP_DPI, _UMAP_FIGSIZE, _save_single_umap, _square_limits  # Agg backend
     import matplotlib.pyplot as plt
     os.makedirs(figdir, exist_ok=True)
@@ -292,7 +291,7 @@ def _plot_annotation(ad, figdir):
     xy = np.asarray(ad.obsm["X_umap"])
     act = ad.obs["_qc_action"].astype(str).values
     # base point size adapts to cell count (same rule as _save_single_umap);
-    # flagged/dropped cells are drawn at 1.5x base so they stand out without
+    # flagged cells are drawn at 1.5x base so they stand out without
     # dwarfing the embedding
     base = 120000 / ad.n_obs
     fig = plt.figure(figsize=_UMAP_FIGSIZE)
@@ -300,7 +299,6 @@ def _plot_annotation(ad, figdir):
     for name, color, size in (
         ("keep", "#d3d3d3", base),
         ("flag", "#b8860b", 1.5 * base),
-        ("drop", "#8b0000", 1.5 * base),
     ):
         m = act == name
         if m.any():

@@ -73,23 +73,23 @@ def test_fractal_heatmap_draws_fewer_rows_and_pixels_but_keeps_every_marker_in_i
     assert capped_h < full_h and small_w * small_h <= 200_000 < w * full_h
 
 
-# (subcluster, n_cells, mt centre, doublet centre, inherited _qc_action)
+# (subcluster, n_cells, mt centre, doublet centre)
 FRAGMENTS = [
-    ("c0_0", 40, 5.0, 0.05, "keep"),  # parent 0 core
-    ("c0_1", 8, 35.0, 0.60, "keep"),  # dirty: mt and doublet shifted above both floors
-    ("c0_2", MIN_N_FOR_TEST - 1, 5.0, 0.05, "drop"),  # too small for stats, majority upstream drop
-    ("c0_3", int(BIG_SIBLING_FRAC * 40), 35.0, 0.60, "keep"),  # exactly 25% of the core: big, skipped
-    ("c0_4", 6, 5.0, 0.05, "keep"),  # clean minor sibling
-    ("c0_5", 8, 8.0, 0.05, "keep"),  # mt shifted, but median below the 20% floor
-    ("c1_0", 3300, 5.0, 0.05, "keep"),  # parent 1 core
-    ("c1_1", BIG_SIBLING_N, 5.0, 0.05, "keep"),  # 24% of its core, but 800 cells outright: big
+    ("c0_0", 40, 5.0, 0.05),  # parent 0 core
+    ("c0_1", 8, 35.0, 0.60),  # dirty: mt and doublet shifted above both floors
+    ("c0_2", MIN_N_FOR_TEST - 1, 35.0, 0.60),  # dirty too, but too small for stats
+    ("c0_3", int(BIG_SIBLING_FRAC * 40), 35.0, 0.60),  # exactly 25% of the core: big, skipped
+    ("c0_4", 6, 5.0, 0.05),  # clean minor sibling
+    ("c0_5", 8, 8.0, 0.05),  # mt shifted, but median below the 20% floor
+    ("c1_0", 3300, 5.0, 0.05),  # parent 1 core
+    ("c1_1", BIG_SIBLING_N, 5.0, 0.05),  # 24% of its core, but 800 cells outright: big
 ]
 
 
 def fragment_dataset():
     rng = np.random.default_rng(7)
     frames, rows = [], []
-    for sub, n, mt, dbl, action in FRAGMENTS:
+    for sub, n, mt, dbl in FRAGMENTS:
         parent, rank = sub[1:].split("_")
         rows.append({"subcluster": sub, "parent": parent, "rank": int(rank), "n_cells": n})
         frames.append(
@@ -98,7 +98,6 @@ def fragment_dataset():
                     "standissect_product": sub,
                     "pct_counts_mt": np.clip(rng.normal(mt, 1.0, n), 0, None),
                     "doublet_score": np.clip(rng.normal(dbl, 0.02, n), 0, 1),
-                    "_qc_action": action,
                 }
             )
         )
@@ -118,7 +117,7 @@ def test_minor_sibling_qc_applies_every_rule_at_its_threshold(tmp_path):
     assert df.loc[["c0_3", "c1_1"], "recommend_removal"].isna().all()  # no verdict for big siblings
 
     assert df.loc["c0_2", "status"] == "insufficient_data"
-    assert df.loc["c0_2", "pct_drop_upstream"] == 100.0 and df.loc["c0_2", "recommend_removal"] == True  # noqa: E712
+    assert df.loc["c0_2", "recommend_removal"] == False  # noqa: E712
 
     tested = df[df["status"] == "tested"]
     assert set(tested.index) == {"c0_1", "c0_4", "c0_5"}
@@ -132,16 +131,8 @@ def test_minor_sibling_qc_applies_every_rule_at_its_threshold(tmp_path):
 
     written = pd.read_csv(tmp_path / "minor_sibling_qc.csv").set_index("subcluster")
     assert written["recommend_removal"].astype(str).to_dict() == df["recommend_removal"].astype(str).to_dict()
-    for col in ("core_n_cells", "frac_of_core", "pct_drop_upstream", "mt_median", "mt_auc"):
+    for col in ("core_n_cells", "frac_of_core", "mt_median", "mt_auc"):
         assert col in written
-
-
-def test_minor_sibling_qc_without_inherited_actions_skips_the_drop_rule(tmp_path):
-    data, res = fragment_dataset()
-    del data.obs["_qc_action"]
-    df = _minor_sibling_qc(data, res, tmp_path).set_index("subcluster")
-    assert "pct_drop_upstream" not in df
-    assert df.loc["c0_2", "recommend_removal"] == False  # noqa: E712
 
 
 # ---------------------------------------------------------------- cell-level outliers
@@ -215,7 +206,7 @@ def removal_dataset():
     return ad.AnnData(np.zeros((4, 1), dtype=np.float32), obs=obs)
 
 
-def test_removal_mask_unions_fragments_cells_and_inherited_drops_by_cell_id(tmp_path):
+def test_removal_mask_unions_fragments_and_cells_by_cell_id(tmp_path):
     data = removal_dataset()
     fragments = pd.DataFrame({"subcluster": ["c0_1", "c1_0"], "recommend_removal": [True, False]})
     cells = pd.DataFrame({"recommend_removal": [True, False]}, index=["d", "a"])  # partial, reordered
@@ -226,9 +217,9 @@ def test_removal_mask_unions_fragments_cells_and_inherited_drops_by_cell_id(tmp_
     assert written["recommend_removal"].tolist() == [False, True, True, True]
 
 
-def test_removal_mask_with_no_tables_keeps_only_inherited_drops(tmp_path):
+def test_removal_mask_with_no_tables_removes_nothing_not_even_an_osp_drop(tmp_path):
     data = removal_dataset()
-    np.testing.assert_array_equal(_build_removal_mask(data, None, None, tmp_path), [False, False, True, False])
+    np.testing.assert_array_equal(_build_removal_mask(data, None, None, tmp_path), [False] * 4)
     del data.obs["_qc_action"]
     del data.obs["standissect_product"]
     np.testing.assert_array_equal(_build_removal_mask(data, None, None, tmp_path), [False] * 4)

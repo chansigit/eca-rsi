@@ -295,7 +295,6 @@ def _section_minor_sibling(outdir: str) -> str:
         "core_n_cells",
         "frac_of_core",
         "status",
-        "pct_drop_upstream",
         "n_hits",
         "recommend_removal",
     )
@@ -343,10 +342,9 @@ def _section_minor_sibling(outdir: str) -> str:
         f'<p class="hint">Each minor sibling (standissect fragment, rank&gt;0), other than '
         '"big" ones, is checked against two kinds of criteria — hitting ANY ONE marks the '
         "whole fragment recommend_removal (dark red bold below; a candidate for msp.inspect "
-        "to verify, not an automatic removal). (1) upstream: &gt;50% of the sibling's cells "
-        'already carry _qc_action="drop" from the per-sample annotation. (2) doublet: '
+        "to verify, not an automatic removal). (1) doublet: "
         "&ge;20 cells, at least half above their library's doublet threshold, and no gene of "
-        "their own against the other fragments. (3) mitochondrial (&ge;5 cells): one-sided "
+        "their own against the other fragments. (2) mitochondrial (&ge;5 cells): one-sided "
         "Mann-Whitney U against the sibling's own parent core, p&lt;0.05 and AUC &ge;0.7, median "
         "pct_counts_mt above 20%. No decontX or dissociation test (#70). "
         "Siblings holding ≥25% of their own parent core's cell count, or "

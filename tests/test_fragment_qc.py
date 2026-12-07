@@ -20,10 +20,9 @@ def test_a_fragment_test_needs_auc_07_as_well_as_p():
 def test_removed_fragments_name_their_tests_and_needs_review_counts_them(monkeypatch):
     table = pd.DataFrame({'subcluster': ['c1_1', 'c1_2', 'c2_1'], 'recommend_removal': ['True', 'True', 'False'],
                           'decontX_significant': ['False', 'True', 'False'], 'dissociation_significant': ['True', 'False', 'False'],
-                          'doublet_significant': ['False', 'False', 'False'], 'mt_significant': ['True', 'False', 'False'],
-                          'pct_drop_upstream': [0.0, 80.0, 0.0]})
+                          'doublet_significant': ['False', 'False', 'False'], 'mt_significant': ['True', 'False', 'False']})
     tests = fragment_reasons(table)
-    assert tests == {'c1_1': {'tests': ['dissociation', 'mt']}, 'c1_2': {'tests': ['decontX', 'dropped upstream']}}
+    assert tests == {'c1_1': {'tests': ['dissociation', 'mt']}, 'c1_2': {'tests': ['decontX']}}
     reason = lambda fragment: json.dumps([{'code': 'fragment_qc', 'detail': tests[fragment]}])
     exclusions = pd.DataFrame({'round': [1, 1, 1, 2], 'release_stage': ['cross-sample.finalize'] * 3 + ['zoom-in.apply'],
                                'cell_uid': list('abcd'), 'reason': [reason('c1_1'), reason('c1_1'), reason('c1_2'),
@@ -31,4 +30,4 @@ def test_removed_fragments_name_their_tests_and_needs_review_counts_them(monkeyp
     monkeypatch.setattr('ecarsi.stages.release.verified', lambda ref: {'skipped_samples': []})
     items = [i for i in review_items(dict(rounds=[], forced_release=False, per_sample=None), exclusions, []) if i.kind == 'fragment_removed']
     assert [(i.round, i.n_cells, i.note.split(': ', 1)[1]) for i in items] == [
-        (1, 1, 'decontX, dropped upstream'), (1, 2, 'dissociation, mt'), (2, 1, 'tests not recorded')]
+        (1, 1, 'decontX'), (1, 2, 'dissociation, mt'), (2, 1, 'tests not recorded')]

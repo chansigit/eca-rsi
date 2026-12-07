@@ -105,7 +105,7 @@ def test_integrated_object_contract(integrated):
     assert stored.var["highly_variable"].sum() == 30
     # inherited columns ride along; sample-local leiden labels are prefixed
     assert set(stored.obs["leiden_r1.0"].astype(str).str[:2]) == {"A:", "B:"}
-    assert stored.obs["_qc_action"].astype(str).value_counts()["drop"] == 2
+    assert stored.obs["_qc_action"].astype(str).value_counts()["flag"] == 4
     meta = stored.uns["msp"]
     assert meta["batch_col"] == "sample_id" and meta["species"] == "human" and meta["n_batches"] == 2
     assert list(meta["resolutions"]) == [0.3, 1.0, 2.0] and meta["n_pcs"] == 10
@@ -119,9 +119,9 @@ def test_populations_are_recovered_and_evidence_tables_agree(integrated):
     crosstab = pd.crosstab(data.obs["msp_leiden_r1.0"], data.obs["population"])
     assert (crosstab.max(axis=1) / crosstab.sum(axis=1) > 0.9).all()
     assert data.obs["msp_leiden_r1.0"].nunique() >= 3
-    # removal mask on disk matches the union rule and excludes the inherited drops
+    # the removal mask on disk: removed fragments and cell-level outliers, not OSP's flags (decision 0026)
     mask = load_removal_mask(out, data)
-    assert mask[(data.obs["_qc_action"].astype(str) == "drop").to_numpy()].all()
+    assert mask.shape == (N_CELLS,) and not mask.all()
     deg = pd.read_csv(out / "deg_global_msp_leiden_r1.0.csv", dtype={"group": str})
     assert set(deg.columns) >= {"group", "names", "logfoldchanges", "pvals_adj", "pct1", "pct2"}
     assert deg.groupby("group").size().max() <= 50

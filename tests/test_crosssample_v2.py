@@ -369,8 +369,7 @@ def finalize_fixture(tmp_path, monkeypatch, policy, base=None, entries=None, ext
     pre=['c0','c1','c2']
     pd.DataFrame({'cell':cells,'recommend_removal':[c in pre for c in cells]}).to_csv(source/'preannotation_removal.csv',index=False)
     pd.DataFrame({'subcluster':['f1','f2'],'recommend_removal':[True,True],'dissociation_significant':[True,False],
-        'doublet_significant':[False,True],'decontX_significant':[False,False],'mt_significant':[False,False],
-        'pct_drop_upstream':[0.,0.]}).to_csv(source/'minor_sibling_qc.csv',index=False)
+        'doublet_significant':[False,True],'decontX_significant':[False,False],'mt_significant':[False,False]}).to_csv(source/'minor_sibling_qc.csv',index=False)
     pd.DataFrame(columns=['cell_id','reason']).to_csv(source/'sample_exclusions.csv.gz',index=False)
     pd.DataFrame({'cell':['c4'],'reasons':[json.dumps([{'action':{'reason':'dissociation-stress'},'evidence':{}}])]}).to_csv(source/'osp_removal_proposals.csv.gz',index=False)
     spec={'run_id':'test','config':{'stress_policy':policy}}

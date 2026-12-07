@@ -152,7 +152,7 @@ def gene_table_summary(summary, genes, cluster_key, cluster_ids=None):
 
 def qc_table(ad, cluster_key, batch_col):
     """Per-cluster QC (median|p90) + composition: n_samples, dominant-sample
-    share, inherited flag/drop fractions — tests (b) and (c) in one view."""
+    share, inherited flag fraction — tests (b) and (c) in one view."""
     cols = [c for c in QC_COLS if c in ad.obs]
     cl = ad.obs[cluster_key].astype(str)
     rows = {}
@@ -166,12 +166,12 @@ def qc_table(ad, cluster_key, batch_col):
         ]
         if "_qc_action" in ad.obs:
             act = sub["_qc_action"].dropna().astype(str)
-            row += [f"{(act == 'flag').mean():.2f}", f"{(act == 'drop').mean():.2f}"]
+            row.append(f"{(act == 'flag').mean():.2f}")
         row += [f"{sub[col].median():.3g}|{sub[col].quantile(0.9):.3g}" for col in cols]
         rows[c] = row
     index = ["n_cells", "n_samples", "max_sample_share"]
     if "_qc_action" in ad.obs:
-        index += ["frac_flag_inherited", "frac_drop_inherited"]
+        index.append("frac_flag_inherited")
     index += cols
     df = pd.DataFrame(rows, index=index).T
     df.index.name = cluster_key

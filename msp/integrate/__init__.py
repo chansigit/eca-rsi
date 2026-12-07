@@ -24,7 +24,7 @@ import importlib
 
 _SOURCES = {  # name: the submodule that defines it, imported on first use
     **dict.fromkeys(['MIN_DE_GROUP_SIZE', 'STRESS_CHECK_TOP_N', 'STRESS_HIT_THRESHOLD', '_is_stress_gene', '_stress_hits'], 'deg'),
-    **dict.fromkeys(['BIG_SIBLING_FRAC', 'BIG_SIBLING_N', 'DROP_PCT_THRESH', 'MIN_N_FOR_TEST', 'MT_MEDIAN_THRESH', 'SEURAT_HEATMAP_CMAP', '_fractal_marker_heatmap', '_minor_sibling_qc', '_mwu_greater', '_select_fractal_markers'], 'fragments'),
+    **dict.fromkeys(['BIG_SIBLING_FRAC', 'BIG_SIBLING_N', 'MIN_N_FOR_TEST', 'MT_MEDIAN_THRESH', 'SEURAT_HEATMAP_CMAP', '_fractal_marker_heatmap', '_minor_sibling_qc', '_mwu_greater', '_select_fractal_markers'], 'fragments'),
     **dict.fromkeys(['CELL_OUTLIER_HARD_FLOOR', 'CELL_OUTLIER_MAD_K', 'CELL_OUTLIER_METRICS', '_build_removal_mask', '_cell_level_outliers', '_leiden_cluster_qc_violins', '_preannotation_removal_umap'], 'outliers'),
     **dict.fromkeys(['integrate_adata', 'load_and_merge'], 'pipeline'),
     **dict.fromkeys(['QC_ACTION_PALETTE', 'QC_UMAP_METRICS', '_qc_outputs'], 'qc'),
@@ -48,7 +48,6 @@ __all__ = [
     "CELL_OUTLIER_HARD_FLOOR",
     "CELL_OUTLIER_MAD_K",
     "CELL_OUTLIER_METRICS",
-    "DROP_PCT_THRESH",
     "MIN_DE_GROUP_SIZE",
     "MIN_N_FOR_TEST",
     "MT_MEDIAN_THRESH",

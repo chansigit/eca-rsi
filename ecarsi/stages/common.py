@@ -230,7 +230,6 @@ STRESS_STATES = ('stress', 'dissociation', 'dying')
 STRESS_POLICIES = ('remove', 'keep')
 CHECK_MIN_CELLS = 10  # below this an agent's removal stands on its reason (owner, 2026-10-05); msp has no DEG there
 DYING_AUC, DYING_P = 0.7, 0.05
-FRAGMENT_DROP_PCT = 50.0  # msp DROP_PCT_THRESH: a fragment more than half dropped upstream is not a state
 STRESS_HOST_POLICY = 'stress_policy_v1'
 RETAINED = 'retained_state'
 
@@ -533,32 +532,25 @@ FRAGMENT_TESTS = ('decontX', 'dissociation', 'doublet', 'mt')  # msp minor-sibli
 
 
 def fragment_reasons(table):
-    """{fragment: {'tests': [...]}} for msp's removed minor-sibling fragments: the tests that hit, and 'dropped
-    upstream' when more than half its cells were (#27: needs_review lists fragment removals by test)."""
+    """{fragment: {'tests': [...]}} for msp's removed minor-sibling fragments: the tests that hit (#27: needs_review
+    lists fragment removals by test)."""
     out = {}
     for row in table.to_dict('records'):
         if str(row.get('recommend_removal', '')).lower() != 'true':
             continue
-        tests = [t for t in FRAGMENT_TESTS if str(row.get(t + '_significant', '')).lower() == 'true']
-        dropped = str(row.get('pct_drop_upstream', '')).strip()
-        if dropped and dropped != 'nan' and float(dropped) > FRAGMENT_DROP_PCT:
-            tests.append('dropped upstream')
-        out[str(row['subcluster'])] = dict(tests=tests)
+        out[str(row['subcluster'])] = dict(tests=[t for t in FRAGMENT_TESTS if str(row.get(t + '_significant', '')).lower() == 'true'])
     return out
 
 
 def soft_fragments(table):
-    """{fragment: state} of msp minor-sibling fragments removed only by their mitochondrial test: no doublet hit
-    and not more than half dropped upstream. Kept under the policy keep, labelled dying. (A table from before
-    #70 may still mark dissociation: such a fragment is kept as dissociation.)"""
+    """{fragment: state} of msp minor-sibling fragments removed only by their mitochondrial test: no doublet hit.
+    Kept under the policy keep, labelled dying. (A table from before #70 may still mark dissociation: such a
+    fragment is kept as dissociation.)"""
     def hit(row, name):
         return str(row.get(name + '_significant', '')).lower() == 'true'
     soft = {}
     for row in table.to_dict('records'):
         if str(row.get('recommend_removal', '')).lower() != 'true' or hit(row, 'decontX') or hit(row, 'doublet'):
-            continue
-        dropped = str(row.get('pct_drop_upstream', '')).strip()
-        if dropped and dropped != 'nan' and float(dropped) > FRAGMENT_DROP_PCT:
             continue
         if hit(row, 'dissociation') or hit(row, 'mt'):
             soft[str(row['subcluster'])] = 'dissociation' if hit(row, 'dissociation') else 'dying'

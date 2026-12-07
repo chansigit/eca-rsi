@@ -43,7 +43,7 @@ def make_sample(name, rng, batch_scale):
             "n_genes_by_counts": (counts > 0).sum(axis=1).astype(float),
             "pct_counts_mt": rng.uniform(1, 6, n),
             "doublet_score": rng.uniform(0.01, 0.15, n),
-            "_qc_action": pd.Categorical(["keep"] * (n - 2) + ["drop", "flag"]),
+            "_qc_action": pd.Categorical(["keep"] * (n - 2) + ["flag", "flag"]),
         },
         index=[f"{name}_cell{i}" for i in range(n)],
     )

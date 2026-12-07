@@ -129,12 +129,10 @@ def _leiden_cluster_qc_violins(ad, leiden_keys, resolutions, figdir):
 
 def _build_removal_mask(ad, msq_df, cell_outliers_df, outdir):
     """Union of every recommend_removal source proposed so far: whole
-    standissect fragments (minor_sibling_qc), individual cells (cell-level
-    doublet/ambient outliers), AND cells osp itself already proposed
-    dropping per-sample (obs["_qc_action"]=="drop", inherited from
-    persample annotation — cross-sample clustering is exactly the evidence
-    this step should weigh, not evidence to discard). This is the set
-    Cluster Annotations excludes and the pre-annotation UMAP visualizes.
+    standissect fragments (minor_sibling_qc) and individual cells (cell-level
+    doublet/ambient outliers). OSP's agent only flags (decision 0026; cross-sample
+    turns the drops of older OSP outputs into flags first), so no OSP action is a
+    source. This is the set the DEG tables exclude and the pre-annotation UMAP visualizes.
     Persisted to preannotation_removal.csv (cell, recommend_removal) so any
     later live tool (msp.inspect's check_deg etc.) can apply the identical
     exclusion without recomputing/duplicating this logic. Boolean numpy
@@ -153,10 +151,7 @@ def _build_removal_mask(ad, msq_df, cell_outliers_df, outdir):
         from_cells = flags.to_numpy(dtype=bool)
     else:
         from_cells = np.zeros(ad.n_obs, dtype=bool)
-    from_osp_drop = (
-        ad.obs["_qc_action"].astype(str).values == "drop" if "_qc_action" in ad.obs else np.zeros(ad.n_obs, dtype=bool)
-    )
-    mask = from_fragments | from_cells | from_osp_drop
+    mask = from_fragments | from_cells
     pd.DataFrame({"cell": ad.obs_names, "recommend_removal": mask}).to_csv(
         os.path.join(outdir, "preannotation_removal.csv"), index=False
     )

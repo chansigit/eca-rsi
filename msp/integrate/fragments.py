@@ -37,7 +37,6 @@ MIN_N_FOR_TEST = 5  # below this, Mann-Whitney has no real power — mark insuff
 BIG_SIBLING_FRAC = 0.25  # sibling >= this fraction of its own parent's core is skipped, not a "minor" fragment
 BIG_SIBLING_N = 800  # sibling >= this many cells (absolute) is skipped too, regardless of frac_of_core
 MT_MEDIAN_THRESH = 20.0  # pct_counts_mt is already on a 0-100 scale
-DROP_PCT_THRESH = 50.0  # % of a sibling's cells already _qc_action=drop upstream (osp)
 MIN_AUC = 0.7  # a test also needs this effect size (owner, 2026-10-06, #27; decision 0017 judges dying cells the same way)
 
 
@@ -110,8 +109,6 @@ def _minor_sibling_qc(ad, res, outdir):
     For every remaining (non-big) sibling (#70; decontX and dissociation are no
     fragment tests any more: a fragment of another subtype carries other clusters'
     genes, and stress is judged within a lineage, #68):
-      - upstream drop: >50% of its cells already carry _qc_action=="drop" from the
-        per-sample annotation (computed even when the sibling is too small to test);
       - doublet: the doublet-cluster criterion of msp.integrate.doublets — at least
         20 cells, at least half above their library's doublet threshold, and no gene
         of its own against the other standissect products;
@@ -145,8 +142,6 @@ def _minor_sibling_qc(ad, res, outdir):
             continue
 
         sib_mask = (product == sub).to_numpy()
-        if "_qc_action" in ad.obs:
-            row["pct_drop_upstream"] = round(float((ad.obs.loc[sib_mask, "_qc_action"] == "drop").mean() * 100), 2)
 
         if has_threshold:
             row["doublet_above_pct"] = round(float(above[sib_mask].mean() * 100), 2)
@@ -175,10 +170,9 @@ def _minor_sibling_qc(ad, res, outdir):
         if sub in doublet_targets:
             row["n_own_genes"] = own.get(sub)
         row["doublet_significant"] = bool(sub in doublet_targets and own.get(sub, 1) == 0) if has_threshold else None
-        drop_hit = row.get("pct_drop_upstream", 0) > DROP_PCT_THRESH
         hits = [bool(row.get("doublet_significant")), bool(row.get("mt_significant"))]
         row["n_hits"] = sum(hits)
-        row["recommend_removal"] = bool(drop_hit or any(hits))
+        row["recommend_removal"] = any(hits)
 
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(outdir, "minor_sibling_qc.csv"), index=False)

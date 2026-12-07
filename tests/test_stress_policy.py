@@ -86,13 +86,10 @@ def test_keep_retains_every_stress_dissociation_or_dying_removal():
 
 
 def test_soft_fragments_are_those_removed_only_by_their_dissociation_or_mitochondrial_test():
-    from msp.integrate.fragments import DROP_PCT_THRESH
-    assert common.FRAGMENT_DROP_PCT == DROP_PCT_THRESH
     rows = pd.DataFrame([
-        dict(subcluster='a', recommend_removal='True', dissociation_significant='True', mt_significant='False', pct_drop_upstream='0'),
-        dict(subcluster='b', recommend_removal='True', dissociation_significant='False', mt_significant='True', pct_drop_upstream=''),
+        dict(subcluster='a', recommend_removal='True', dissociation_significant='True', mt_significant='False'),
+        dict(subcluster='b', recommend_removal='True', dissociation_significant='False', mt_significant='True'),
         dict(subcluster='c', recommend_removal='True', dissociation_significant='True', doublet_significant='True'),
-        dict(subcluster='d', recommend_removal='True', mt_significant='True', pct_drop_upstream='75'),
         dict(subcluster='e', recommend_removal='False', dissociation_significant='True'),
         dict(subcluster='f', recommend_removal='True', decontX_significant='True'),
     ]).fillna('')

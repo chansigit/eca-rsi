@@ -510,7 +510,7 @@ def _evidence(ad, res, leiden_keys, resolutions, outdir, figdir, library_col=Non
     remove_mask = _build_removal_mask(ad, msq_df, cell_outliers_df, outdir)
     log.info(
         f"== pre-annotation filtering: {int(remove_mask.sum())}/{ad.n_obs} cells "
-        "recommend_removal (minor-sibling fragments ∪ cell-level outliers ∪ osp _qc_action=drop)",
+        "recommend_removal (minor-sibling fragments ∪ cell-level outliers)",
     )
     _preannotation_removal_umap(ad, remove_mask, figdir)
     return remove_mask

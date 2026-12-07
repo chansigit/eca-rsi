@@ -39,10 +39,10 @@ def full_run(root: Path) -> None:
         "standissect_product,n_cells,n_samples\nc0_0,15,2\nc0_1,5,1\n"
     )
     (root / "minor_sibling_qc.csv").write_text(
-        "subcluster,parent,n_cells,core_n_cells,frac_of_core,status,pct_drop_upstream,doublet_median,"
+        "subcluster,parent,n_cells,core_n_cells,frac_of_core,status,doublet_median,"
         "doublet_significant,n_hits,recommend_removal\n"
-        "c0_1,0,5,15,0.333,tested,0.0,0.4,True,1.0,True\n"
-        "c0_2,0,6,15,0.4,big_sibling_skip,,,,,\n"
+        "c0_1,0,5,15,0.333,tested,0.4,True,1.0,True\n"
+        "c0_2,0,6,15,0.4,big_sibling_skip,,,,\n"
     )
     (root / "fractal_markers.csv").write_text("parent,gene,rank,logfoldchange,pvals_adj\n0,MARKERGENE,1,2.5,1e-5\n")
     (root / "cluster_qc_msp_leiden_r1.0.csv").write_text("msp_leiden_r1.0,n_cells,n_samples\n0,20,2\n")
