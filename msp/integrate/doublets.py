@@ -9,8 +9,7 @@ Three doublet checks run on every cell before annotation; any one removes the ce
   decontX-assisted a decontX candidate whose doublet_score is high for its own r1.0 cluster and whose RNA is
                   raised as above (decontX alone only says "carries another cluster's genes").
 The library threshold is OSP's Scrublet threshold when enough simulated doublets exceed it, else a quantile of the
-simulated scores (library_threshold), or, for OSP outputs of 0.4.23-0.4.29 made with cxds, cxds's own; eca-rsi
-writes it per cell into obs[THRESHOLD_COL].
+simulated scores (library_threshold); eca-rsi writes it per cell into obs[THRESHOLD_COL].
 
 decontX decides contamination only, after the type agent (contamination_check): a candidate whose share of
 UMIs on the soup genes foreign to its cluster is above the cluster's 99.9th percentile. Every percentile
