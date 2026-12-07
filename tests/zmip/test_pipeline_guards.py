@@ -129,38 +129,6 @@ def test_merge_accepts_original_audit_cluster_in_merged_component(merge_case, tm
     assert kept.obs.loc["001", "zmip_cluster"] == "A:0+2"
 
 
-def test_plot_failure_does_not_replace_previous_global_outputs(merge_case, tmp_path, monkeypatch):
-    ad, plan, survivors, removed, reassigned = merge_case
-    result = write_result(tmp_path / "A", survivors, removed, reassigned)
-    names = ("annotated_zmip.h5ad", "zmip_removed.csv", "zmip_reassigned.csv", "report.html")
-    for name in names:
-        (tmp_path / name).write_bytes(b"old complete output")
-
-    def fail(*args):
-        raise RuntimeError("plot failed")
-
-    monkeypatch.setattr(merge, "_figures", fail)
-    with pytest.raises(RuntimeError, match="plot failed"):
-        merge.merge_back(ad, plan, {"A": result}, tmp_path)
-    assert all((tmp_path / name).read_bytes() == b"old complete output" for name in names)
-
-
-def test_report_failure_does_not_publish_new_data(merge_case, tmp_path, monkeypatch):
-    ad, plan, survivors, removed, reassigned = merge_case
-    result = write_result(tmp_path / "A", survivors, removed, reassigned)
-    names = ("annotated_zmip.h5ad", "zmip_removed.csv", "zmip_reassigned.csv", "report.html")
-    for name in names:
-        (tmp_path / name).write_bytes(b"old complete output")
-
-    def fail(*args, **kwargs):
-        raise RuntimeError("report failed")
-
-    monkeypatch.setattr(importlib.import_module("zmip.report"), "generate_report", fail)
-    with pytest.raises(RuntimeError, match="report failed"):
-        merge.merge_back(ad, plan, {"A": result}, tmp_path, with_report=True)
-    assert all((tmp_path / name).read_bytes() == b"old complete output" for name in names)
-
-
 @pytest.mark.parametrize(
     "problem",
     [

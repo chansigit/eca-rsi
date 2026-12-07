@@ -10,7 +10,7 @@ Sections (omitted when their artifacts are absent):
                           embedding, fine-label counts per coarse label
   4. Removed & reassigned — UMAPs + per-lineage counts from the archives
 
-Usage: generate_report(zmip_outdir), through zmip.api.
+merge_back(with_report=True) writes it: generate_report(zmip_outdir).
 """
 
 from __future__ import annotations
@@ -22,8 +22,6 @@ import os
 import re
 
 from msp.api import CSS, TOC_PIN_SCRIPT, csv_table, img, slug
-
-from . import publication
 
 _LABELS = {
     "plan": "Lineage plan",
@@ -285,26 +283,23 @@ def _number(sections):
     return out, f'<nav class="toc">{"".join(toc)}</nav>'
 
 
-def generate_report(outdir, out_html=None, title=None, *, result_dir=None):
-    if result_dir is None:
-        publication.require_complete(outdir)
-    results = result_dir or outdir
-    out_html = out_html or os.path.join(outdir, "report.html")
+def generate_report(outdir):
+    out_html = os.path.join(outdir, "report.html")
     plan_p = os.path.join(outdir, "zmip_plan.json")
     plan = None
     if os.path.exists(plan_p):
         with open(plan_p) as f:
             plan = json.load(f)
-    kept_counts = _rows(os.path.join(results, "zmip_fine_legend.csv"))
+    kept_counts = _rows(os.path.join(outdir, "zmip_fine_legend.csv"))
     sections = []
     if plan:
         sections += [_section_plan(outdir, plan), _section_lineages(outdir, plan)]
-    sections += [_section_final(results, kept_counts), _section_removed(results)]
+    sections += [_section_final(outdir, kept_counts), _section_removed(outdir)]
     sections, toc = _number([s for s in sections if s])
     from msp.api import compose_title
 
     # Per-lineage reports are MSP reports (see zmip.annotate); this module renders the global one only.
-    title = title or compose_title("zoom-in by lineage (zmip)", outdir)
+    title = compose_title("zoom-in by lineage (zmip)", outdir)
     header = f'<h1>{html.escape(title)}</h1><p class="meta">source dir: {html.escape(os.path.abspath(outdir))}</p>'
     body = f'{header}<div class="layout">{toc}<div class="content">{"".join(sections)}</div></div>'
     doc = (
@@ -316,6 +311,4 @@ def generate_report(outdir, out_html=None, title=None, *, result_dir=None):
     with open(temporary, "w") as fh:
         fh.write(doc)
     os.replace(temporary, out_html)
-    if result_dir is None:
-        publication.refresh_report_receipt(outdir, out_html)
     return out_html

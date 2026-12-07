@@ -23,8 +23,6 @@ import pandas as pd
 from anndata.io import read_elem
 from msp.api import UMAP_DPI, palette, save_single_umap, umap_axes
 
-from . import publication
-
 log = logging.getLogger(__name__)
 
 
@@ -172,26 +170,23 @@ def merge_back(ad, plan, results, outdir, coarse_col="msp_ann_coarse", fine_col=
     kept = ad[~removed].copy()
     for col in ("zmip_ann_coarse", "zmip_ann_fine", "zmip_lineage"):
         kept.obs[col] = kept.obs[col].cat.remove_unused_categories()
-    with publication.staging(outdir) as stage:
-        (stage / "figures").mkdir()
-        rm_all.to_csv(stage / "zmip_removed.csv", index=False)
-        ra_all.to_csv(stage / "zmip_reassigned.csv", index=False)
-        _figures(ad, kept, str(stage / "figures"))
-        kept.write_h5ad(stage / "annotated_zmip.h5ad")
-        # Reopen the actual bytes before replacing any public output.
-        disk = sc.read_h5ad(stage / "annotated_zmip.h5ad", backed="r")
-        try:
-            if not disk.obs_names.equals(kept.obs_names) or disk.shape != kept.shape:
-                raise ValueError("written global H5AD does not match the validated survivors")
-        finally:
-            disk.file.close()
-        if with_report:
-            from .report import generate_report
+    # Straight into outdir: each pool attempt writes into a folder of its own, and a failed one publishes nothing.
+    rm_all.to_csv(os.path.join(outdir, "zmip_removed.csv"), index=False)
+    ra_all.to_csv(os.path.join(outdir, "zmip_reassigned.csv"), index=False)
+    _figures(ad, kept, figdir)
+    path = os.path.join(outdir, "annotated_zmip.h5ad")
+    kept.write_h5ad(path)
+    # Reopen the actual bytes before the stage hands them on.
+    disk = sc.read_h5ad(path, backed="r")
+    try:
+        if not disk.obs_names.equals(kept.obs_names) or disk.shape != kept.shape:
+            raise ValueError("written global H5AD does not match the validated survivors")
+    finally:
+        disk.file.close()
+    if with_report:
+        from .report import generate_report
 
-            generate_report(outdir, out_html=str(stage / "report.html"), result_dir=str(stage))
-            if not (stage / "report.html").is_file():
-                raise ValueError("global report was not written")
-        publication.publish(outdir, stage)
+        generate_report(outdir)
     log.info(
         f"== merged: removed {int(removed.sum())}, reassigned {len(ra_all)}, "
         f"annotated_zmip.h5ad keeps {kept.n_obs}/{ad.n_obs}"
