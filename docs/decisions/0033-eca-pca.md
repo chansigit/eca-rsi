@@ -61,3 +61,14 @@ It needs nvidia-cublas-cu12 and nvidia-cusolver-cu12, in the compute image since
 1/16 row subsample (largest subspace angle sin <= 8.2e-6, Procrustes <= 1.0e-6, no sign flips), still the same for
 any thread count. CPU 5-11 % faster (Sapphire Rapids about 22 %, at 250,000 cells and more 20-28 %); Lymph_Node 50
 PCs on an L40S 0.535 -> 0.192 s.
+
+**0.1.3** (2026-12-06, release v0.1.3, commit d31536a, wheel sha256 dcbdc3a4...9c74 = the asset digest; per its
+session): the same interface and routing (`NNZ_GPU` 3 million). On the CPU `pca`, `pcs` and a `pca_gpu` that stays on
+the CPU give 0.1.2's bits (33 edge cases, 1-8 threads, Skylake 5118 and Zen 2 7502); blocks above 32 MiB ask for
+transparent huge pages (Lymph_Node 50 PCs 4 threads 4-7 % faster, same bits). On the GPU the gene statistics and
+scaling run on the card and a Chebyshev-filtered subspace iteration replaces ssyevdx: other bits than 0.1.2's, still
+the same for any thread count on one card; end to end about twice as fast (Lymph_Node HVGs 30 PCs: L40S 181 -> 92 ms,
+V100S 298 -> 158 ms, RTX 2080 Ti 361 -> 185 ms; 980,000 cells L40S 1.25 -> 0.70 s). When the process's own cupy/RMM
+pool leaves less than 256 MiB of the card free, the first call falls back to the CPU without creating a cuBLAS
+handle and returns to the GPU once memory is freed (0.1.2 could leave cuBLAS broken for the rest of the process: CPU
+from then on, or a RuntimeError on the first call); cuSOLVER's workspace query gets real arrays.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **eca-pca 0.1.3** (2026-12-06, decision 0033): the same bits as 0.1.2 on the CPU; on the GPU about twice as fast
+  (other bits, still the same for any thread count on one card), and a GPU whose memory the task's own cupy pool has
+  taken sends the PCA to the CPU without breaking cuBLAS for the rest of the task.
 - **Wide tasks start on fewer cores when the pool is full** (2026-12-06, owner "可以呀，可加备选"; decision 0038): a
   request of more than one CPU also offers HQ its memory's share of the pool's CPUs (at least one), used only when its
   whole grant is not free; on an idle pool every task gets its whole grant as before. The worker sets the thread
