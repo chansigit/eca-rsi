@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Code production never runs is gone** (2026-12-06, owner: "删了就完、零风险"):
+  - agent side: harness_bridge's whole-session `run_agent` with the claude, deepseek and host-tool adapters, its
+    control, telemetry and log-time modules; the legacy organize request path, protocol 1 (every session is protocol
+    2) with its restore repair and `confirm-stopped`; the Periscope model editor offers the OpenAI providers only and a
+    catalog entry of another harness is refused; the `deepseek` extra. claude-agent-sdk stays in the control image
+    (owner: keep the way back to Claude open).
+  - control side: the DEG window (`set-deg-limit`, `run_degs`; `max_in_flight_deg` is optional and ignored), the
+    single-comparison `deg` pool action, the driver reservations, `warm_pool archive`, `warm_pool.replay`,
+    `observatory temporal-ui`, the per-sample `in_flight_limit` query, the old runtime-record fallback, the unused
+    parts of `ecarsi/resources.py`, `ops/replay-check.py` and `ops/build-eca-harmony.sh`. The validators check
+    `stress_policy` against one list.
 - **Every pool task is an HQ job file** (2026-12-06, owner "这一版就做呗"): one submission form for CPU, GPU and model
   turns (a model turn a 0.125 slice of one core); the worker accepts exactly the requested CPUs or the fallback of
   0038; the GPU slot protocol of 2026-09-20 is the only one. A DEG request whose input the pool cannot measure keeps
