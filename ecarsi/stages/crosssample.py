@@ -187,7 +187,9 @@ def compute(inspected_ref, inclusion_ref, destination):
     inputs, sources, exclusions, osp_reasons, thresholds = [], [], [], {}, {}
     reasons = {s['sample']: s['reason'] for s in decision['samples']}
     bundles = [verified(sample['bundle']) for sample in inspected['samples']]
-    # every artifact read below, hashed side by side once (file_digest keeps the digests)
+    # Warm-up, result unused: hash every artifact the loop below reads side by side, so that each artifact()
+    # check there finds its digest in file_digest's cache instead of hashing one file after another. The cache
+    # keeps only files older than 3 s; these were written by the per-sample tasks long before.
     references([b['files'][n]['path'] for b in bundles for n in ('clustered.h5ad', 'annotation_proposal.json', 'input_cells.csv.gz')
                 if n in b['files']])
     for sample, bundle in zip(inspected['samples'], bundles):
