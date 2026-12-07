@@ -96,7 +96,7 @@ def add_worker(root, host=None, *, host_python=None, job_id=None, cpu_ids=None, 
             result = subprocess.run(["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host, shlex.join(command)],
                                     stdin=subprocess.DEVNULL, timeout=wait_seconds + 60)
         except subprocess.TimeoutExpired:
-            raise SystemExit(f"ssh {host} did not return within {wait_seconds + 60} s; the worker may be online: check the worker list")
+            raise SystemExit(f"ssh {host} did not return within {wait_seconds + 60} s; the worker may be online: check the worker list") from None
         if result.returncode:
             # The remote command printed its own error. A local traceback on top of it is what the
             # keeper's three-line tail kept, and it hid five "worker is still starting" waits

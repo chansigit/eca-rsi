@@ -105,7 +105,8 @@ def test_model_wait_releases_lineage_compute_admission(fail_first):
         return {"result": "lineage-decision"} if computed["n"] >= 2 else {"wait": True}
     activities = zoom_fakes([{"zoom": True}, {"zoom": True}], requests, events,
                             fail=lambda action, n: fail_first and action == "compute" and n == 1, on_ready=counted)
-    actions = lambda: [a for a, _ in events]
+    def actions():
+        return [a for a, _ in events]
     if fail_first:
         with pytest.raises(WorkflowFailureError) as failed:
             run_zoom(activities + sessions(answer))

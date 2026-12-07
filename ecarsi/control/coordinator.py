@@ -552,12 +552,12 @@ async def main():
     connection.add_argument("--service-root", type=Path, help="shared Temporal service discovery directory")
     from .. import resume_queue, task_queue, version
     queue = task_queue()  # this code serves and starts only its own queue; children move to the current version (0022)
-    parser.add_argument("--task-queue", help="default %s; resume-dataset and restart-from default to the current "
-                        "version's queue (ecarsi.resume_queue), from a checkout to the queue of the run they resume" % queue)
+    parser.add_argument("--task-queue", help=f"default {queue}; resume-dataset and restart-from default to the current "
+                        "version's queue (ecarsi.resume_queue), from a checkout to the queue of the run they resume")
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("worker")
     p.add_argument("--workflow-slots", type=int, help="concurrent workflow activations; default 2 to keep polling responsive and bound Python history replay; activities and Pool tasks remain concurrent")
-    p.add_argument("--activity-slots", type=int, help="concurrent activities; default %d, one per in-flight pool request or model turn because check activities long-poll" % ACTIVITY_SLOTS)
+    p.add_argument("--activity-slots", type=int, help=f"concurrent activities; default {ACTIVITY_SLOTS}, one per in-flight pool request or model turn because check activities long-poll")
     p = commands.add_parser("start")
     p.add_argument("spec", type=Path)
     p = commands.add_parser("start-agent")

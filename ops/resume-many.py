@@ -34,6 +34,7 @@ async def one(client, wid):
                 continue
             return say("BLOCKED", wid, "by", rid, state, "|", err[:160] or "(bridge request / no receipt)")
     say("FAILED", wid, "too many reconciliations")
+    return None
 async def main():
     client = await Client.connect(endpoint(CONTROL)["endpoint"])
     for wid in wids:

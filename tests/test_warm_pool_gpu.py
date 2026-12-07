@@ -53,7 +53,8 @@ def test_multigpu_memory_is_per_device_and_telemetry_excludes_unallocated_cards(
     devices = [dict(uuid="GPU-a1", memory_mb=16384, compute_mode="Default"),
                dict(uuid="GPU-b2", memory_mb=49152, compute_mode="Default")]
     args = gpu_resources(devices)
-    shares = lambda uuid: "[" + ",".join(f"{uuid}#{i}" for i in range(GPU_SHARES_PER_DEVICE)) + "]"
+    def shares(uuid):
+        return "[" + ",".join(f"{uuid}#{i}" for i in range(GPU_SHARES_PER_DEVICE)) + "]"
     assert f'gpuSlot/0={shares("GPU-a1")}' in args and f'gpuSlot/1={shares("GPU-b2")}' in args
     assert "gpuMemoryMB/0=sum(14745)" in args and "gpuMemoryMB/1=sum(44236)" in args
     assert len(args) == 8

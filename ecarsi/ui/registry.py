@@ -291,7 +291,8 @@ def _scan_names(dirs: list[Path], taken: dict[str, Path]) -> dict[Path, str]:
               if sum(comps[d][-1] == c for d in order) > 1}
     depth = {d: min(max(floor.get(d, 1), 2 if comps[d][-1] in shared else 1), len(comps[d]))
              for d in order}
-    name = lambda d: "-".join(comps[d][-depth[d] :])
+    def name(d):
+        return "-".join(comps[d][-depth[d] :])
     while True:
         by: dict[str, list[Path]] = {}
         for d in order:

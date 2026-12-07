@@ -224,9 +224,9 @@ def keep_stress_problems(keep, bundle):
         if not cid or not isinstance(e.get('evidence'), str) or not e['evidence'].strip():
             problems.append('keep_stress entries need a cluster_id and specific evidence')
         elif cid in seen:
-            problems.append('keep_stress names cluster %s twice' % cid)
+            problems.append(f'keep_stress names cluster {cid} twice')
         elif table is None or int(table.get(cid, {}).get('n_stress') or 0) == 0:
-            problems.append('keep_stress: 2.0 cluster %s has no stress cells in stress_by_cluster.csv' % cid)
+            problems.append(f'keep_stress: 2.0 cluster {cid} has no stress cells in stress_by_cluster.csv')
         seen.add(cid)
     return problems
 
@@ -592,10 +592,10 @@ def inline_context(bundle, kind):
     if kind != 'plan' and 'type_quality_intersections.csv' in bundle['files']:
         table = intersections(bundle)
         types = sorted({t for row in table.values() for t in row}, key=cluster_order)
-        lines.append('Pending type clusters for submit_types (cluster_key %s): %s' % (TYPE_KEY, json.dumps(types)))
+        lines.append(f'Pending type clusters for submit_types (cluster_key {TYPE_KEY}): {json.dumps(types)}')
         lines.append(
-            'Quality clusters (cluster_key %s) with their type intersections and cell counts; submit_quality lists only '
-            'removals, reassignments and keeps of low confidence you want reviewed, everything left out is kept: %s' % (QUALITY_KEY, json.dumps(table))
+            f'Quality clusters (cluster_key {QUALITY_KEY}) with their type intersections and cell counts; submit_quality lists only '
+            f'removals, reassignments and keeps of low confidence you want reviewed, everything left out is kept: {json.dumps(table)}'
         )
     stress = stress_table(bundle) if kind != 'plan' else None
     if stress is not None:

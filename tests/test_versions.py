@@ -26,8 +26,9 @@ def test_version_is_the_version_json_beside_the_packages(tmp_path):
     (tmp_path / "ecarsi").mkdir()
     shutil.copy(ROOT / "ecarsi" / "__init__.py", tmp_path / "ecarsi")
     probe = [sys.executable, "-c", "import ecarsi, json; print(json.dumps([ecarsi.version(), ecarsi.task_queue()]))"]
-    run = lambda: json.loads(subprocess.run(probe, env={"PYTHONPATH": str(tmp_path), **{k: v for k, v in os.environ.items() if k == "LD_LIBRARY_PATH"}}, cwd=tmp_path,
-                                            capture_output=True, text=True, check=True).stdout)
+    def run():
+        return json.loads(subprocess.run(probe, env={"PYTHONPATH": str(tmp_path), **{k: v for k, v in os.environ.items() if k == "LD_LIBRARY_PATH"}}, cwd=tmp_path,
+                                         capture_output=True, text=True, check=True).stdout)
     assert run() == [None, "ecarsi-durable-v2"]
     save(tmp_path / "version.json", dict(name="0123456789ab", commit="0123456789ab" + "0" * 28))
     version, queue = run()
@@ -113,7 +114,8 @@ def test_a_versions_turns_go_to_its_adapter_and_runners_only(tmp_path, monkeypat
         number = session.submit_turn(ref, 0)
         assert read(root / "requests" / number / "request.json")["version"] == v1
         return number
-    beat = lambda key: save(root / "runners" / (key + ".json"), dict(pid=1, observed_at=time.time(), draining=False))
+    def beat(key):
+        return save(root / "runners" / (key + ".json"), dict(pid=1, observed_at=time.time(), draining=False))
     (root / "runners").mkdir()
 
     # only the image's runner is alive: a v1 turn is a pool task on v1's code, never that runner's
@@ -175,8 +177,9 @@ def test_an_execution_stays_on_the_queue_it_was_started_on():
     async def main():
         async with await WorkflowEnvironment.start_time_skipping() as env:
             with ThreadPoolExecutor(4) as threads:
-                serve = lambda queue: Worker(env.client, task_queue=queue, workflows=[Parent, Child], activities=[where],
-                                             activity_executor=threads, workflow_runner=UnsandboxedWorkflowRunner())
+                def serve(queue):
+                    return Worker(env.client, task_queue=queue, workflows=[Parent, Child], activities=[where],
+                                                             activity_executor=threads, workflow_runner=UnsandboxedWorkflowRunner())
                 async with serve("ecarsi-a"), serve("ecarsi-b"):
                     return await env.client.execute_workflow(Parent.run, args=[2, []], id="parent", task_queue="ecarsi-a")
     assert asyncio.run(main()) == ["ecarsi-a"] * 9
@@ -220,8 +223,9 @@ print(ecarsi.task_queue())
 def test_the_workflows_load_in_temporals_sandbox_from_a_checkout_and_from_a_version(tmp_path):
     """Production coordinators re-import the workflow modules in Temporal's sandbox, which forbids file access at
     import time (a module-level ecarsi.task_queue() did that); the workflow tests run unsandboxed and miss it."""
-    probe = lambda path, cwd: subprocess.run([sys.executable, "-c", SANDBOX_PROBE], cwd=cwd, capture_output=True, text=True,
-                                             env={"PYTHONPATH": os.pathsep.join([str(path), *sys.path[1:]]), **{k: v for k, v in os.environ.items() if k == "LD_LIBRARY_PATH"}})
+    def probe(path, cwd):
+        return subprocess.run([sys.executable, "-c", SANDBOX_PROBE], cwd=cwd, capture_output=True, text=True,
+                                                 env={"PYTHONPATH": os.pathsep.join([str(path), *sys.path[1:]]), **{k: v for k, v in os.environ.items() if k == "LD_LIBRARY_PATH"}})
     checkout = probe(ROOT, ROOT)
     assert checkout.returncode == 0 and checkout.stdout.split()[-1] == "ecarsi-durable-v2", checkout.stderr[-2000:]
     shutil.copytree(ROOT / "ecarsi", tmp_path / "ecarsi", ignore=shutil.ignore_patterns("__pycache__"))
@@ -267,7 +271,8 @@ def test_a_version_runs_in_the_image_it_was_published_with(tmp_path, monkeypatch
     cli.configure_runtime(root, new, register_only=True)
     config = read(root / "config.json")
     assert config["runtime"] == old and image_runtime(config, "/images/new.sif") == new
-    version = lambda name, image: dict(name=name, root=str(tmp_path / "versions" / name), science_image=image)
+    def version(name, image):
+        return dict(name=name, root=str(tmp_path / "versions" / name), science_image=image)
     submit(root, spec("on-new"), version=version("v2", "/images/new.sif"))
     submit(root, spec("on-old"), version=version("v1", "/images/old.sif"))
     assert request(root, "on-new")["placement"] == digest(new) and request(root, "on-old")["placement"] == digest(old)
@@ -298,7 +303,8 @@ def test_a_resume_from_the_current_versions_code_stays_on_its_queue(tmp_path, mo
     for name, published in (("aaa", "2026-10-08T10:00:00-0700"), ("bbb", "2026-10-08T12:00:00-0700")):
         (versions / name).mkdir(parents=True)
         (versions / name / "version.json").write_text(json.dumps(dict(name=name, published=published)))
-    mine = lambda name: dict(json.loads((versions / name / "version.json").read_text()), root=str(versions / name))
+    def mine(name):
+        return dict(json.loads((versions / name / "version.json").read_text()), root=str(versions / name))
     (versions / "current").symlink_to("aaa")
     monkeypatch.setattr(ecarsi, "version", lambda: mine("aaa"))
     assert ecarsi.resume_queue() == "ecarsi-aaa"   # this version is current
@@ -321,7 +327,8 @@ def test_current_queue_never_moves_backwards(tmp_path, monkeypatch):
     for name, published in (("aaa", "2026-10-08T10:00:00-0700"), ("bbb", "2026-10-08T12:00:00-0700")):
         (versions / name).mkdir(parents=True)
         (versions / name / "version.json").write_text(json.dumps(dict(name=name, published=published)))
-    mine = lambda name: dict(json.loads((versions / name / "version.json").read_text()), root=str(versions / name))
+    def mine(name):
+        return dict(json.loads((versions / name / "version.json").read_text()), root=str(versions / name))
     (versions / "current").symlink_to("aaa")
     monkeypatch.setattr(ecarsi, "version", lambda: mine("bbb"))
     assert ecarsi.current_queue() is None          # current is older than this version

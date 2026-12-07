@@ -223,8 +223,10 @@ def sparkline(points: list[dict], width: int = 108, height: int = 22) -> str:
     # A run of two rounds spread across the full width reads like a long history of two states;
     # at a fixed step its shortness is the first thing visible. Long runs compress to fit.
     step = min(TREND_STEP, (width - 6) / max(len(points) - 1, 1))
-    x = lambda i: 3 + i * step
-    y = lambda f: height - 3 - (height - 6) * (min(f, top) / top)
+    def x(i):
+        return 3 + i * step
+    def y(f):
+        return height - 3 - (height - 6) * (min(f, top) / top)
     path = " ".join(("M" if i == 0 else "L") + f"{x(i):.1f} {y(p['frac']):.1f}" for i, p in enumerate(points))
     # The area under the line, washed in the colours of the rounds above it: a horizontal ramp
     # whose stops sit under their own point, so the tint between two rounds is the blend of the

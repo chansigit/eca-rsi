@@ -58,7 +58,7 @@ def compact_tables(text, genes=15, contaminants=8, min_connectivity=0.05):
         if not rows or None in rows[-1].values():
             rows = rows[:-1] if rows else rows
         if name.startswith("de_top_genes_") and rows and {"group", "names", "logfoldchanges", "pct1", "pct2"} <= set(rows[0]):
-            lines = [name + "  (top %d markers per cluster: gene lfc pct_in/pct_out)" % genes]
+            lines = [name + f"  (top {genes} markers per cluster: gene lfc pct_in/pct_out)"]
             per = {}
             for r in rows:
                 per.setdefault(r["group"], []).append(r)
@@ -66,7 +66,7 @@ def compact_tables(text, genes=15, contaminants=8, min_connectivity=0.05):
                 lines.append(group + ": " + ", ".join(f"{r['names']} {_num(r['logfoldchanges'])} {_num(r['pct1'])}/{_num(r['pct2'])}" for r in items[:genes]))
             blocks.append("\n".join(lines))
         elif name.startswith("decontx_top_genes_") and rows and {"cluster", "gene", "contam_fraction_of_gene_counts"} <= set(rows[0]):
-            lines = [name + "  (top %d ambient-contaminated genes per cluster: gene fraction_of_gene_counts)" % contaminants]
+            lines = [name + f"  (top {contaminants} ambient-contaminated genes per cluster: gene fraction_of_gene_counts)"]
             per = {}
             for r in rows:
                 per.setdefault(r["cluster"], []).append(r)
@@ -75,7 +75,7 @@ def compact_tables(text, genes=15, contaminants=8, min_connectivity=0.05):
             blocks.append("\n".join(lines))
         elif name.startswith("paga_connectivities_") and rows:
             key = next(iter(rows[0]))
-            lines = [name + "  (neighbours with connectivity >= %.2f)" % min_connectivity]
+            lines = [name + f"  (neighbours with connectivity >= {min_connectivity:.2f})"]
             for r in rows:
                 near = [(c, float(v)) for c, v in r.items() if c != key and c != r[key] and _float(v) >= min_connectivity]
                 near.sort(key=lambda cv: -cv[1])

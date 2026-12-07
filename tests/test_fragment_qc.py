@@ -23,7 +23,8 @@ def test_removed_fragments_name_their_tests_and_needs_review_counts_them(monkeyp
                           'doublet_significant': ['False', 'False', 'False'], 'mt_significant': ['True', 'False', 'False']})
     tests = fragment_reasons(table)
     assert tests == {'c1_1': {'tests': ['dissociation', 'mt']}, 'c1_2': {'tests': ['decontX']}}
-    reason = lambda fragment: json.dumps([{'code': 'fragment_qc', 'detail': tests[fragment]}])
+    def reason(fragment):
+        return json.dumps([{'code': 'fragment_qc', 'detail': tests[fragment]}])
     exclusions = pd.DataFrame({'round': [1, 1, 1, 2], 'release_stage': ['cross-sample.finalize'] * 3 + ['zoom-in.apply'],
                                'cell_uid': list('abcd'), 'reason': [reason('c1_1'), reason('c1_1'), reason('c1_2'),
                                                                     json.dumps([{'code': 'fragment_qc'}])]})

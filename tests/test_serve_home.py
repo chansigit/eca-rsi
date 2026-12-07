@@ -178,8 +178,10 @@ def test_log_time_maps_both_ends_exactly_and_round_trips():
     span = 30 * 86400
     t1 = 1_000_000_000.0
     lgT = math.log(1 + span)
-    pos = lambda t: 1 - math.log(1 + max(t1 - t, 0)) / lgT
-    un = lambda f: t1 + 1 - math.exp((1 - f) * lgT)
+    def pos(t):
+        return 1 - math.log(1 + max(t1 - t, 0)) / lgT
+    def un(f):
+        return t1 + 1 - math.exp((1 - f) * lgT)
     assert pos(t1) == pytest.approx(1) and pos(t1 - span) == pytest.approx(0)
     for age in (0, 3600, 86400, 7 * 86400, span):
         assert un(pos(t1 - age)) == pytest.approx(t1 - age, abs=1)
@@ -208,7 +210,8 @@ def test_sidebar_and_overview_agree_on_a_silent_run_the_plane_calls_running(tmp_
     row = {"units": 1, "released": 0, "n_input": 10, "final_cells": 10, "rounds": 2, "species": "mouse",
            "finished": None, "updated": 1.0, "events": {"organize": [], "release": []},
            "stage": "stopped · round 2 · cross-sample", "cls": "failed", "run_id": "r"}
-    state = lambda p: unstale(dict(row), Verdicts())
+    def state(p):
+        return unstale(dict(row), Verdicts())
     nav = _navigator_html({"x": tmp_path}, tmp_path / "reg.json", state)
     assert 'data-cls="running"' in nav and 'data-cls="failed"' not in nav
 

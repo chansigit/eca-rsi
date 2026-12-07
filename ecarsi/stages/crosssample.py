@@ -1002,7 +1002,8 @@ def main():
     p.add_argument('args', nargs='+')
     a = p.parse_args()
     dest = Path.cwd()
-    ref = lambda n: reference(a.args[n])
+    def ref(n):
+        return reference(a.args[n])
     if a.operation == 'inspect':
         inspect_input(read(a.args[0]), dest)
     elif a.operation == 'agent':

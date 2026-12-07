@@ -58,7 +58,7 @@ def _palette(xy, cats, codes):
         return [cmap.get(c, "#999999") for c in cats]
     except Exception:
         n = max(len(cats), 1)
-        return ["#%02x%02x%02x" % tuple(int(255 * v) for v in colorsys.hsv_to_rgb((i * 0.618034) % 1, 0.55, 0.85))
+        return ["#" + "".join(f"{int(255 * v):02x}" for v in colorsys.hsv_to_rgb((i * 0.618034) % 1, 0.55, 0.85))
                 for i in range(n)]
 
 

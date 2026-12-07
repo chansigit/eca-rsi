@@ -195,7 +195,8 @@ def status_report(root, pool_root=None, bridge_root=None, temporal_service_root=
 
 def render_status(report):
     now = report['generated_at']
-    ago = lambda t: f"{now - t:.0f} s ago" if t else 'never'
+    def ago(t):
+        return f"{now - t:.0f} s ago" if t else 'never'
     lines = [f"RSI v2 status  {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(now))}  {report['host']}  {report['root']}",
              '', 'CONTROL PLANE']
     scheduler = report['scheduler']
@@ -284,7 +285,8 @@ def render_releases(rows):
     lines = [f"{'dataset':<30} {'unit':<14} {'input':>7} {'osp qc':>6} {'rounds':>6}  {'removal % per round':<34} {'final':>7} {'kept':>5}  reason | review kinds"]
     for r in rows:
         n = r['n_input'] or 0
-        pct = lambda v: f"{100 * (v or 0) / n:.0f}%" if n else '-'
+        def pct(v):
+            return f"{100 * (v or 0) / n:.0f}%" if n else '-'
         per = ' '.join(f"{100 * (s['frac'] or 0):.1f}" for s in r['rounds'])
         review = ' '.join(f"{k}={v}" for k, v in sorted(r['review'].items(), key=lambda kv: -kv[1]))
         lines.append(f"{(r['dataset'] or '')[:30]:<30} {r['unit'][:14]:<14} {n:>7} {pct(r['osp_removed']):>6} {len(r['rounds']):>6}  "
@@ -358,11 +360,13 @@ def productivity_rows(root, pool_root=None):
 
 
 def render_productivity(rows):
-    fmt = lambda v, w=5: f"{v:{w}.0f}" if isinstance(v, (int, float)) else " " * (w - 1) + "-"
+    def fmt(v, w=5):
+        return f"{v:{w}.0f}" if isinstance(v, (int, float)) else " " * (w - 1) + "-"
     lines = [f"node productivity  {time.strftime('%Y-%m-%d %H:%M:%S')}  (efficiency %: earned standard core-hours / cores x time on duty; speed: earned / granted, 1 = pool-typical)",
              f"{'node':14s} {'cores':>5s} {'eff15m':>6s} {'eff4h':>6s} {'spd15m':>6s} {'spd4h':>6s} {'core-h4h':>8s} {'done15m':>7s} {'done4h':>6s} {'fail4h':>6s}"]
     for r in rows:
-        speed = lambda v: f"{v:6.2f}" if isinstance(v, (int, float)) else "     -"
+        def speed(v):
+            return f"{v:6.2f}" if isinstance(v, (int, float)) else "     -"
         lines.append(f"{r['host']:14s} {r['cores']:5d} {fmt(r.get('efficiency_15m'), 6)} {fmt(r.get('efficiency_4h'), 6)} "
                      f"{speed(r.get('speed_15m'))} {speed(r.get('speed_4h'))} {r.get('earned_core_hours_4h', 0):8.1f} "
                      f"{r.get('tasks_done_15m', 0):7d} {r.get('tasks_done_4h', 0):6d} {r.get('tasks_failed_4h', 0):6d}")
@@ -384,7 +388,8 @@ def timeline_rows(root, pool_root=None, hours=1.0, host=None, dataset=None, runn
 
 
 def render_timeline(rows):
-    clock = lambda t: time.strftime("%H:%M:%S", time.localtime(t)) if t else "   -    "
+    def clock(t):
+        return time.strftime("%H:%M:%S", time.localtime(t)) if t else "   -    "
     lines = [f"worker timeline  {len(rows)} tasks  (times local)",
              f"{'started':8s} {'finished':8s} {'dur s':>6s} {'node':11s} {'cpus':>4s} {'state':9s} {'operation':30s} {'dataset':34s} {'request':44s}"]
     for r in rows:

@@ -250,8 +250,9 @@ def test_a_request_no_worker_can_hold_is_marked_infeasible_not_queued(tmp_path):
     request = dict(spec=spec, attempt_id="a", submitted_at=1.0, runtime_digest='d')
     save(folder / "request.json", request)
     cand = dict(c("r"), folder=folder, attempt=attempt, request=request, name="rsi.r.a", args=("submit",))
-    worker = lambda cpus, mb=24576: {"configuration": {"resources": {"resources": [
-        {"kind": "list", "name": "cpus", "values": list(range(cpus))}, {"kind": "sum", "name": "mem", "size": mb * 10000}]}}}
+    def worker(cpus, mb=24576):
+        return {"configuration": {"resources": {"resources": [
+            {"kind": "list", "name": "cpus", "values": list(range(cpus))}, {"kind": "sum", "name": "mem", "size": mb * 10000}]}}}
     big_spec = dict(spec, memory_mb=32768)   # 32 GiB is 8 CPUs' share of 6 CPUs / 24 GiB: the fallback names 8 cpus
     big = dict(cand, request=dict(request, spec=big_spec))
     save(folder / "request.json", big["request"])
@@ -281,10 +282,12 @@ def test_a_multi_cpu_task_may_start_on_its_memory_share_when_its_cores_are_not_f
     assert fallback_cpus(dict(cpus=1, memory_mb=512), pool) is None and fallback_cpus(dict(cpus=4, memory_mb=512), []) is None
     spec = dict(request_id='r', operation_id='cross-sample.compute', cpus=4, memory_mb=2048, time_request_seconds=600)
     request = dict(spec=spec, attempt_id='a', runtime_digest='d')
-    variants = lambda r: [v["resources"]["cpus"] for v in tomllib.loads(
-        jobfile(r, tmp_path, 'rsi.r', '/usr/bin/python3', '', fallback=1))["task"][0]["request"]]
+    def variants(r):
+        return [v["resources"]["cpus"] for v in tomllib.loads(
+            jobfile(r, tmp_path, 'rsi.r', '/usr/bin/python3', '', fallback=1))["task"][0]["request"]]
     assert variants(request) == [4, 1]   # HQ takes the first that fits: the whole grant whenever it is free
-    gpu = lambda mode: dict(request, spec=dict(spec, gpu=dict(memory_mb=4096, mode=mode)))
+    def gpu(mode):
+        return dict(request, spec=dict(spec, gpu=dict(memory_mb=4096, mode=mode)))
     assert variants(gpu('preferred'))[-2:] == [4, 1] and len(variants(gpu('preferred'))) == GPU_SLOT_LIMIT + 2
     assert len(variants(gpu('required'))) == GPU_SLOT_LIMIT
     for variant in (GPU_SLOT_LIMIT, GPU_SLOT_LIMIT + 1):   # either CPU variant of a GPU-preferred task runs without a card

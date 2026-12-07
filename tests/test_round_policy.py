@@ -68,7 +68,8 @@ def test_read_control_validates_and_never_raises(tmp_path):
 def test_brake_round_and_stage_are_the_old_pause_keys_and_step_is_new(tmp_path):
     from ecarsi.round_policy import decide_with_control, read_control
     POLICY = dict(rounds=None, cap=15, extra_rounds_after_convergence=0, max_removed=1000)
-    save = lambda path, value: path.write_text(json.dumps(value))
+    def save(path, value):
+        return path.write_text(json.dumps(value))
     save(tmp_path / "loop_control.json", {"brake": "round"})
     assert read_control(tmp_path) == {"brake": "round"}
     assert decide_with_control(1, [dict(n_in=100, n_out=100, removed=0, frac=0.0)], POLICY, {"brake": "round"})[0] == "pause"

@@ -33,8 +33,10 @@ def test_a_control_moves_the_limit_and_a_pause_outranks_a_release(tmp_path):
     raised on a run about to hit it, and a stop can be ordered on one about to release."""
     admitted = {'rounds': None, 'cap': 3, 'extra_rounds_after_convergence': 0, 'max_removed': 1000}
     unit = tmp_path / 'units' / 'u'
-    read = lambda: round_policy.read_control(unit)
-    call = lambda stats: round_policy.decide_with_control(len(stats), stats, admitted, read())
+    def read():
+        return round_policy.read_control(unit)
+    def call(stats):
+        return round_policy.decide_with_control(len(stats), stats, admitted, read())
 
     stats = [dict(n_in=100, n_out=90, removed=10, frac=.10), dict(n_in=90, n_out=81, removed=9, frac=.10)]
     busy = stats + [dict(n_in=81_000, n_out=79_000, removed=2_000, frac=.0247)]   # over every rule
@@ -95,7 +97,8 @@ def test_pause_after_stage_stops_between_stages(tmp_path):
     unit_root = tmp_path / 'units' / 'u'
     unit_root.mkdir(parents=True)
     spec, unit = {'output_root': str(tmp_path)}, {'name': 'u'}
-    step = lambda stage: dataset_step('pause-after-stage', [spec, unit, stage])
+    def step(stage):
+        return dataset_step('pause-after-stage', [spec, unit, stage])
 
     assert step('crosssample') is None and step('zoomin') is None      # no file, no pause
     (unit_root / 'loop_control.json').write_text('{"pause_after_stage": "crosssample"}')

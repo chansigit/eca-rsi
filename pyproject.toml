@@ -56,4 +56,7 @@ filterwarnings = ["error::FutureWarning:msp"]
 extend-exclude = ["docs"]
 
 [tool.ruff.lint]
-select = ["E701", "E702", "E703", "F401", "F841", "F821"]
+select = ["E701", "E702", "E703", "F401", "F841", "F821",
+          # 2026-12-07 (owner: tidy before 0.5.1): lambdas assigned to names, % formatting, missing explicit return,
+          # open() outside with, raise without from in except, useless expression
+          "E731", "UP031", "UP032", "RET503", "SIM115", "B904", "B018"]

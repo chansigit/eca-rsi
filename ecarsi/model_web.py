@@ -66,7 +66,7 @@ def normalized_models(catalog):
             try:
                 parsed = urlsplit(url)
                 valid = parsed.scheme in ('http', 'https') and parsed.hostname and not (parsed.username or parsed.password or parsed.query or parsed.fragment)
-                parsed.port
+                _ = parsed.port  # raises ValueError on an invalid port
             except ValueError:
                 valid = False
             if not valid or any(c.isspace() for c in url):
@@ -156,7 +156,8 @@ def snapshot(environ=None):
 
 
 def render(data):
-    e = lambda value: html.escape(str(value), quote=True)
+    def e(value):
+        return html.escape(str(value), quote=True)
     def card(model, position=None):
         provider = {'openai': 'Ark / Doubao', 'openai@openrouter': 'OpenRouter',
                     'openai@vllm': 'Self-hosted vLLM'}.get(model['harness'], model['harness'])
@@ -193,7 +194,8 @@ def controls():
 
 
 def settings(data):
-    e = lambda value: html.escape(str(value), quote=True)
+    def e(value):
+        return html.escape(str(value), quote=True)
     keys = sorted({PROVIDERS[m['harness']][0] for m in data['chain'] if m['harness'] in PROVIDERS})
     instructions = '\n'.join(f"export {key}='PASTE_REAL_KEY_HERE'" for key in keys)
     return ('<section class="block"><h2>Credentials &amp; new runs</h2>'

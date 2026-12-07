@@ -171,6 +171,7 @@ def enqueue(folder, config, attempt):
            timeout_seconds=plan["timeout_seconds"] + 60,
            inputs=[attempt["plan"]], outputs=["result.json"], **({"trace": trace} if trace else {})),
            version=request.get("version"))  # the session's version, not this bridge's (decision 0019)
+    return None
 
 
 def enqueue_service(folder, attempt):
@@ -233,6 +234,7 @@ def _reconcile_pool(root, folder, config, events):
         cancel(state["pool_root"], attempt["pool_request_id"])
     _settle(root, folder, config, events, state, attempt, outcome, response, elapsed,
             (current["receipt"] or {}).get("finished_at"))
+    return None
 
 
 def _reconcile_service(root, folder, config, events, state, attempt):

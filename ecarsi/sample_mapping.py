@@ -179,7 +179,8 @@ def build_mapping(h5ad: Path, unit: Path | None, spec: dict | None,
                     raise ValueError(f"{source}/{value}: organize split an experiment across units; complete-pool QC is required")
         for value in sorted(values.unique()):
             pair = source, str(value)
-            safe = lambda s: re.sub(r"[^A-Za-z0-9._-]+", "_", str(s))[:50]
+            def safe(s):
+                return re.sub(r"[^A-Za-z0-9._-]+", "_", str(s))[:50]
             sid = f"{safe(source)}__{safe(value)}__{digest(pair)[:10]}"
             groups[pair] = sid
             idx = values.index[values == value]

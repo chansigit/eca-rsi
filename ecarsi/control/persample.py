@@ -84,9 +84,9 @@ def validate_spec(spec, *, resume=False):
         raise ValueError("doublet_method must be scrublet (cxds was removed, decision 0036)")
     if cfg.get("compute_backend", "cpu") not in {"cpu", "rapids", "auto"}:
         raise ValueError("compute_backend must be cpu, rapids or auto")
-    if cfg.get("compute_backend", "cpu") != "cpu":
-        if any(type(cfg.get(k)) is not int or cfg[k] <= 0 for k in ("gpu_min_cells", "gpu_memory_mb")):
-            raise ValueError("GPU execution needs explicit positive gpu_min_cells and gpu_memory_mb")
+    if cfg.get("compute_backend", "cpu") != "cpu" and any(type(cfg.get(k)) is not int or cfg[k] <= 0
+                                                          for k in ("gpu_min_cells", "gpu_memory_mb")):
+        raise ValueError("GPU execution needs explicit positive gpu_min_cells and gpu_memory_mb")
     import math
     if isinstance(cfg["resolution"], bool) or not isinstance(cfg["resolution"], (int, float)) or not math.isfinite(cfg["resolution"]) or cfg["resolution"] <= 0:
         raise ValueError("Resolution must be finite and positive")
@@ -122,8 +122,10 @@ def sample_step(action, args):
         from ..agent.dispatch import completed_replacement
         spec, sample = args
         session, key = "osp-" + digest([spec["run_id"], sample])[:24], digest(sample)[:20]
-        named = lambda root, names: [n for n in names if (Path(root) / "requests" / n / "request.json").is_file()]
-        listed = lambda root: named(root, (p.name for p in (Path(root) / "requests").glob(session + "*")))
+        def named(root, names):
+            return [n for n in names if (Path(root) / "requests" / n / "request.json").is_file()]
+        def listed(root):
+            return named(root, (p.name for p in (Path(root) / "requests").glob(session + "*")))
         pool = named(spec["pool_root"], [spec["run_id"] + ".compute-" + key, spec["run_id"] + ".finalize-" + key])
         pool += listed(spec["pool_root"])
         turns = listed(spec["bridge_root"])

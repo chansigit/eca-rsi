@@ -197,7 +197,8 @@ def eca_pp_decision(evidence: dict, values: dict) -> dict | None:
     blank = float(values[f"eca_pp_{role}"].isna().mean()) if role else 0.0
     if blank > ECA_PP_BLANK_MAX:
         return None
-    label = lambda block: block.get("label") or block.get("value")
+    def label(block):
+        return block.get("label") or block.get("value")
     decision = {"sample_column": f"eca_pp_{role}" if role else None, "source": "eca_pp",
                 "platform": (evidence.get("platform") or {}).get("value", "unknown"),
                 "batch": "eca_pp_batch" if batch.get("correction") == "recommended" else None,

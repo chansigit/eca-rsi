@@ -241,7 +241,8 @@ def test_a_small_cluster_with_mitochondrial_genes_on_top_against_its_siblings_is
     """Owner, 2026-10-06: more than 3 MT- genes among a small cluster's top 10 against its local siblings mark
     it, as stress genes do; not against the whole dataset, and not a cluster as large as its siblings."""
     top = ["MT-CO1", "MT-ND1", "MT-ND2", "MT-CYB", "A", "B", "C", "D", "E", "F"]
-    frame = lambda group: pd.DataFrame({"group": group, "names": top, "logfoldchanges": 1.0, "pvals_adj": 0.01})
+    def frame(group):
+        return pd.DataFrame({"group": group, "names": top, "logfoldchanges": 1.0, "pvals_adj": 0.01})
     sizes = {"small": 20, "big": 300, "core": 100}
     plan = [{"key": "k", "cats": list(sizes), "valid": list(sizes), "sizes": sizes,
              "top3": {"small": ["core"], "big": ["core"], "core": ["small", "big"]}}]
@@ -336,7 +337,8 @@ def test_cross_sample_lists_stress_genes_but_marks_no_cluster_stress_and_keeps_t
     """#68: stress is relative to cells of the same type, which a comparison across lineages cannot give;
     write_deg_results(stress=False) keeps the hit genes for reading, the mito rule unchanged."""
     top = ["FOS", "JUN", "JUNB", "IER2", "DUSP1", "MT-CO1", "MT-ND1", "MT-ND2", "MT-CYB", "A"]
-    frame = lambda group: pd.DataFrame({"group": group, "names": top, "logfoldchanges": 1.0, "pvals_adj": 0.01})
+    def frame(group):
+        return pd.DataFrame({"group": group, "names": top, "logfoldchanges": 1.0, "pvals_adj": 0.01})
     sizes = {"small": 20, "core": 100}
     plan = [{"key": "k", "cats": list(sizes), "valid": list(sizes), "sizes": sizes, "top3": {"small": ["core"], "core": ["small"]}}]
     results = [("k", "global", None, pd.concat([frame(c) for c in sizes]))] + [("k", "local", c, frame(c)) for c in sizes]

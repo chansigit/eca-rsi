@@ -239,6 +239,7 @@ def validate_turn(spec):
                 raise ValueError("Tool result is no longer eligible to resume")
     if file_digest(Path(__file__)) != session["adapter_sha256"]:
         raise ValueError("Agent session adapter changed")
+    return None
 
 
 def portable_history(items):

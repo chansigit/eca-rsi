@@ -323,6 +323,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.directory = str(root)
         self.path = sub
         http.server.SimpleHTTPRequestHandler.do_GET(self)
+        return None
 
     def _redirect(self, location: str) -> None:
         self.send_response(301)

@@ -274,7 +274,8 @@ def productivity(tasks: list[dict], cores: dict, now: float) -> list[dict]:
     done = [t for t in tasks if t.get("state") == "succeeded" and t.get("started_at") and t.get("finished_at")
             and t["finished_at"] >= now - MAX_WINDOW and not (t.get("operation") or "").startswith("agent.")]
     # same operation on the same dataset is the same size of job; across datasets it is not
-    kind = lambda t: (t["operation"], (t.get("trace") or {}).get("dataset_id"))
+    def kind(t):
+        return (t["operation"], (t.get("trace") or {}).get("dataset_id"))
     costs = {}
     for t in done:
         costs.setdefault(kind(t), []).append((t["finished_at"] - t["started_at"]) * max(t.get("cpus") or 1, 1))

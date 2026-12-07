@@ -108,7 +108,8 @@ def broken_links(root: Path, name: str) -> dict[str, str]:
     """{link target: page} for every link of root's pages that does not reach a file inside root (#41): run on a
     display zone, a target the zone lacks or one outside it is a link that fails in Periscope."""
     root = Path(root).resolve()
-    show = lambda p: str(p.relative_to(root)) if root in p.parents else str(p)
+    def show(p):
+        return str(p.relative_to(root)) if root in p.parents else str(p)
     return {show(target): show(page) for target, page in _follow(root, _pages(root, name))[1].items()}
 
 

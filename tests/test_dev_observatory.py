@@ -258,8 +258,9 @@ def test_token_rows_sum_saved_replies_per_dataset(tmp_path):
 def test_node_productivity_is_standard_work_from_the_journals():
     from ecarsi.ui.control import productivity
     now = 10_000.0
-    job = lambda host, secs: dict(host=host, operation="deg", trace={"dataset_id": "d"}, cpus=1, state="succeeded",
-                                  started_at=now - 300 - secs, finished_at=now - 300)
+    def job(host, secs):
+        return dict(host=host, operation="deg", trace={"dataset_id": "d"}, cpus=1, state="succeeded",
+                    started_at=now - 300 - secs, finished_at=now - 300)
     tasks = [job("fast", 60)] * 4 + [job("slow", 180)] * 2   # same work, slow takes 3x as long
     tasks.append(dict(job("fast", 60), operation="agent.call"))
     fast, slow = productivity(tasks, {"fast": 2, "slow": 2}, now)
@@ -292,8 +293,9 @@ def test_a_retried_budget_kill_is_not_a_failed_task_on_the_node_table():
     import time
     from ecarsi.ui.control import productivity
     now = time.time()
-    row = lambda rid, state, t: {"id": rid, "operation": "zoom-in.deg", "state": state, "host": "n1", "cpus": 1,
-                                 "started_at": t - 10, "finished_at": t, "trace": {"dataset_id": "ds"}}
+    def row(rid, state, t):
+        return {"id": rid, "operation": "zoom-in.deg", "state": state, "host": "n1", "cpus": 1,
+                "started_at": t - 10, "finished_at": t, "trace": {"dataset_id": "ds"}}
     tasks = [row("deg-1", "failed", now - 300), row("deg-1", "succeeded", now - 100),   # killed, retried, done
              row("deg-2", "failed", now - 200)]                                          # failed for good
     table = {r["host"]: r for r in productivity(tasks, {"n1": 8}, now)}

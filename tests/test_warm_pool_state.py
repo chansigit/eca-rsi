@@ -498,6 +498,7 @@ def test_a_submission_stranded_by_an_earlier_server_generation_is_submitted_agai
         if args[:2] == ('job', 'submit-file'):
             known.append(submitted_name(args))
             return {'id': 9}
+        return None
     monkeypatch.setattr(backend, 'call', call)
     backend.dispatch(dict(server_uid='new', pid=1, start_date='now'))
     assert sum(a[:2] == ('job', 'submit-file') for a in calls) == 1

@@ -1,4 +1,5 @@
 import json, os, collections
+from pathlib import Path
 from ecarsi.observatory import timeline_rows
 B, POOL = os.environ['BASE'], os.environ['POOL']  # ops/run.sh passes them
 rows = timeline_rows(B, POOL, 1.2, None, None, False)
@@ -15,17 +16,17 @@ for r in rows:
     rid = r.get('id') or r.get('request_id')
     folder = f"{POOL}/requests/{rid}"
     try:
-        req = json.load(open(folder + '/request.json'))
+        req = json.loads(Path(folder + '/request.json').read_text())
     except Exception:
         reasons[('?', 'request.json missing')] += 1
         continue
     p = f"{folder}/{req['attempt_id']}/receipt.json"
-    cur = json.load(open(p)).get('state') if os.path.exists(p) else 'retry in flight'
+    cur = json.loads(Path(p).read_text()).get('state') if os.path.exists(p) else 'retry in flight'
     txt = ''
     for a in sorted(d for d in os.listdir(folder) if os.path.isdir(folder + '/' + d)):
         q = f"{folder}/{a}/receipt.json"
         if os.path.exists(q):
-            rc = json.load(open(q))
+            rc = json.loads(Path(q).read_text())
             if rc.get('state') == 'failed':
                 txt = str(rc.get('error') or rc.get('failure') or rc.get('message') or rc.get('reason'))[:90]
     key = (str(t)[11:15] + '0', cur, txt)

@@ -38,7 +38,8 @@ def test_sync_copies_only_what_the_pages_need_and_only_what_changed(tmp_path):
     assert not any("continuation" in p for p in copied) and first["copied"] == first["files"] == len(copied) - 1
     assert json.loads((dest / "display.json").read_text())["name"] == "run"
     # the copy renders as the run does (paths and the render time aside)
-    norm = lambda html, r: re.sub(r"rendered .*? by ecarsi\.index", "", html.replace(str(r), "<ROOT>"))
+    def norm(html, r):
+        return re.sub(r"rendered .*? by ecarsi\.index", "", html.replace(str(r), "<ROOT>"))
     assert norm(index.render_unit(dest / "units" / "u", "run"), dest) == norm(index.render_unit(root / "units" / "u", "run"), root)
     assert display.sync(root, dest, record)["copied"] == 0
     receipt = root / "units" / "u" / "release" / "receipt.json"

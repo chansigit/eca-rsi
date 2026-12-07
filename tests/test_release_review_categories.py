@@ -37,7 +37,8 @@ def release_inputs(tmp_path):
                  reason=json.dumps([{"code": "fragment_qc", "detail": {"tests": ["decontX"]}}])),
             dict(cell_uid="s0", round=1, release_stage="round01.cross-sample", operation="", sample_id="S5",
                  reason=json.dumps([{"code": "sample_excluded", "detail": "too few cells"}]))]
-    source = lambda name: dict(path=str(tmp_path / name), sha256="0" * 64)
+    def source(name):
+        return dict(path=str(tmp_path / name), sha256="0" * 64)
     decisions = [
         dict(round=1, stage="cross-sample", scope="", source=source("inspection_proposal.json"),
              value=dict(clusters=[dict(cluster_id="3", action="flag", verdict="ambiguous", confidence="low", rationale="r")])),

@@ -270,7 +270,8 @@ def _home_html(items: dict[str, Path], state=_dataset_state, verdicts: "ControlV
     stats = [(str(len(items)), "datasets", "", "datasets")] + [
              (str(by(cls)), label, cls, "state-" + cls)
              for cls, label in DATASET_STATES if by(cls) or cls in {"released", "running", "queued", "failed"}]
-    compact = lambda n: f'{n/1_000_000:.2f} M' if n >= 10_000_000 else f'{n:,}'
+    def compact(n):
+        return f'{n/1_000_000:.2f} M' if n >= 10_000_000 else f'{n:,}'
     cell_stats = [
              (compact(totals["cells_in"]), "cells in", "", "cells-in"),
              (compact(totals["cells_queued"]), "cells awaiting start", "", "cells-queued"),

@@ -76,6 +76,7 @@ Path({str(directory / 'container-launch.json')!r}).write_text(json.dumps(dict(pi
             if info.get("pid"):
                 actor["pid"] = info["pid"]
                 return info
+            return None
         eventually(ready)
         return actor
 

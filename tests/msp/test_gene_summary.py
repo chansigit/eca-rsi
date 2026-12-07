@@ -43,7 +43,8 @@ def test_the_stage_tools_use_the_summary_only_for_the_file_it_names(tmp_path, mo
     a.write_h5ad(tmp_path / "integrated.h5ad")
     save_gene_summary(a, ["msp_leiden_r2.0"], tmp_path)
     bundle = {"files": {name: reference(tmp_path / name) for name in ("integrated.h5ad", GENE_SUMMARY)}}
-    never = lambda b: pytest.fail("the matrix was loaded although the summary describes it")
+    def never(b):
+        return pytest.fail("the matrix was loaded although the summary describes it")
     expected = gene_table(a, ["COL2A1", "Acan"], "msp_leiden_r2.0", ["5,2"])
     assert gene_answer(bundle, ["COL2A1", "Acan"], "msp_leiden_r2.0", ["5,2"], never) == expected
     # the same file under another path (a restored case, #65) still matches: by digest
@@ -59,7 +60,8 @@ def test_the_stage_tools_use_the_summary_only_for_the_file_it_names(tmp_path, mo
     a.write_h5ad(other / "integrated.h5ad")
     stale = {"files": {"integrated.h5ad": reference(other / "integrated.h5ad"), GENE_SUMMARY: bundle["files"][GENE_SUMMARY]}}
     loads = []
-    load = lambda b: loads.append(b) or ad.read_h5ad(b["files"]["integrated.h5ad"]["path"])
+    def load(b):
+        return loads.append(b) or ad.read_h5ad(b["files"]["integrated.h5ad"]["path"])
     assert gene_answer(stale, ["COL2A1"], "msp_leiden_r2.0", None, load) == gene_table(a, ["COL2A1"], "msp_leiden_r2.0")
     assert loads == [stale]
     assert gene_answer(bundle, ["COL2A1"], "msp_leiden_r1.0", None, load) == gene_table(a, ["COL2A1"], "msp_leiden_r1.0")

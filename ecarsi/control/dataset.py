@@ -771,6 +771,7 @@ class AnalysisUnitWorkflow:
             return progress['publication']
         # Bound each unit's Temporal history; continued runs preserve the child result contract.
         workflow.continue_as_new(args=[spec, unit, progress, True] if resume else [spec, unit, progress])
+        return None
 
 
 @workflow.defn
