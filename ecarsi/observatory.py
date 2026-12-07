@@ -12,32 +12,10 @@ import re
 import socket
 import time
 
-from .files import lock, read
+from .files import read
 # Re-exported so existing callers and tests keep their import path.
 from .ui.control import (MAX_WINDOW, ControlPlane, resource_history,  # noqa: F401
                          snapshot, summarize_resources, task_timeline, worker_inventory)
-
-
-
-
-async def temporal_ui(database: Path, port: int, ui_port: int, bind: str) -> None:
-    """Experimental Temporal SQLite viewer; shared-filesystem recovery is unvalidated."""
-    from temporalio.testing import WorkflowEnvironment
-
-    database = database.resolve()
-    database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.umask(0o077)
-    with lock(database.parent / "server.lock", blocking=False):
-        environment = await WorkflowEnvironment.start_local(
-            ip=bind, port=port, ui=True, ui_port=ui_port,
-            dev_server_database_filename=str(database),
-            download_dest_dir=str(database.parent),
-        )
-        print(f"Temporal experimental development UI: http://127.0.0.1:{ui_port}/", flush=True)
-        try:
-            await asyncio.Event().wait()
-        finally:
-            await environment.shutdown()
 
 
 # ---------------------------------------------------------------------------
@@ -420,11 +398,6 @@ def render_timeline(rows):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    history = commands.add_parser("temporal-ui")
-    history.add_argument("--database", type=Path, required=True)
-    history.add_argument("--port", type=int, default=7233)
-    history.add_argument("--ui-port", type=int, default=8233)
-    history.add_argument("--bind", default="127.0.0.1")
     text = commands.add_parser("status", help="print the same records as the page, from the cheap sources only")
     text.add_argument("--root", type=Path, required=True)
     text.add_argument("--pool-root", type=Path)
@@ -463,11 +436,9 @@ def main() -> None:
     elif args.command == "releases":
         rows = release_rows(args.roots)
         print(json.dumps(rows, indent=2) if args.json else render_releases(rows))
-    elif args.command == "status":
+    else:
         report = status_report(args.root, args.pool_root, args.bridge_root, args.temporal_service_root, args.sessions)
         print(json.dumps(report, indent=2, default=str) if args.json else render_status(report))
-    else:
-        asyncio.run(temporal_ui(args.database, args.port, args.ui_port, args.bind))
 
 
 if __name__ == "__main__":

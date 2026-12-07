@@ -8,7 +8,7 @@ import sys
 
 from .backend import check_hq, check_runtime, hq_server, join, serve
 from ..files import digest, file_digest, lock, read, save, sync_directory
-from .state import archive, cancel, pool_root, retry, status, submit
+from .state import cancel, pool_root, retry, status, submit
 
 
 def configure_runtime(root, runtime, register_only=False):
@@ -100,10 +100,6 @@ def main(argv=None):
     repetition.add_argument("--memory-mb", type=int, help="raise the budget of an attempt that exceeded its RSS watchdog")
     repetition.add_argument("--timeout-seconds", type=int, help="raise the time limit of an attempt that reached its deadline")
     repetition.add_argument("--without-gpu", action="store_true", help="run a preferred-GPU request on CPUs after it exceeded its GPU memory budget")
-    removal = commands.add_parser("archive", help="move a published run's settled requests out of the pool")
-    removal.add_argument("run", nargs="+", help="run id or dataset id; a request belongs by its spec.trace")
-    removal.add_argument("--into", type=Path, help="destination; default <pool>/../archived-requests/released-<stamp>")
-    removal.add_argument("--dry-run", action="store_true")
     pruning = commands.add_parser("prune-list", help="delete the listed request folders of finished runs (terminal attempts only); run it on a pool worker")
     pruning.add_argument("listing", type=Path, help="one request id per line, e.g. the by-workflow/ journals of a finished run")
     pruning.add_argument("--result", type=Path, help="also write the counts here (the pool task's declared output)")
@@ -136,10 +132,6 @@ def main(argv=None):
             return 0  # The remote command already printed its result.
     elif a.command == "submit":
         result = submit(a.root, read(a.spec))
-    elif a.command == "archive":
-        result = archive(a.root, a.run, destination=a.into, dry_run=a.dry_run,
-                         on_progress=lambda seen, hit: print(f"[archive] {seen} scanned, {hit} matched",
-                                                             file=sys.stderr, flush=True))
     elif a.command == "measure":
         from .measure import write
         result = write(a.root, a.days)
