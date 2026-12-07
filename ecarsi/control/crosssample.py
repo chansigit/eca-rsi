@@ -9,6 +9,7 @@ from .common import HISTORY_LIMIT, await_pool, call, deg_batches, handoff, stage
 
 def validate_spec(spec, *, resume=False):
     from ..files import verified
+    from ..stages.common import STRESS_POLICIES
     from ..warm_pool.state import identifier, pool_root
     from ..agent import root_path
     required = {'run_id', 'dataset_id', 'input', 'output_root', 'pool_root', 'bridge_root',
@@ -55,7 +56,7 @@ def validate_spec(spec, *, resume=False):
     if set(cfg) - {'stress_policy'} != {'batch_col', 'species', 'tissue', 'n_top_genes', 'n_pcs', 'n_neighbors',
                                         'compute_backend', 'gpu_min_cells', 'gpu_memory_mb'}:
         raise ValueError('Explicit integration, tissue and backend settings required')
-    if cfg.get('stress_policy', 'remove') not in ('remove', 'keep'):
+    if cfg.get('stress_policy', 'remove') not in STRESS_POLICIES:
         raise ValueError('stress_policy is remove or keep')
     if any(type(cfg[k]) is not int or cfg[k] < 1 for k in ('n_top_genes', 'n_pcs', 'n_neighbors', 'gpu_min_cells', 'gpu_memory_mb')):
         raise ValueError('Numerical and GPU settings must be positive integers')

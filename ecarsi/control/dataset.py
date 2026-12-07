@@ -14,12 +14,13 @@ from .common import await_pool, brake_if_asked, call, stage_with_waits, start_ch
 
 
 def validate_spec(spec):
+    from ..stages.common import STRESS_POLICIES
     from ..warm_pool.state import identifier
     required = {'run_id', 'dataset_id', 'input_root', 'output_root', 'pool_root', 'bridge_root',
                 'organize', 'per_sample', 'cross_sample', 'zoom_in', 'round_policy'}
     if not isinstance(spec, dict) or set(spec) - {'storage', 'stress_policy'} != required:
         raise ValueError('Dataset needs explicit services, all four stage settings, and a round policy')
-    if spec.get('stress_policy', 'remove') not in ('remove', 'keep'):  # optional, decision 0017
+    if spec.get('stress_policy', 'remove') not in STRESS_POLICIES:  # optional, decision 0017
         raise ValueError('stress_policy is remove or keep')
     storage = spec.get('storage')  # optional: where the display zone and the work archive go (#25)
     if storage is not None and (not isinstance(storage, dict) or set(storage) != {'display_root', 'archive_root'}

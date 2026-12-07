@@ -11,6 +11,7 @@ from .common import HISTORY_LIMIT, SKIPPED_CELL_LIMIT, await_pool, call, deg_bat
 
 def validate_spec(spec, *, resume=False):
     from ..files import verified
+    from ..stages.common import STRESS_POLICIES
     from ..warm_pool.state import identifier, pool_root
     from ..agent import root_path
     budgets = {'prepare_budget','subset_budget','compute_budget','deg_budget','tool_budget','merge_budget'}
@@ -46,7 +47,7 @@ def validate_spec(spec, *, resume=False):
     required={'batch_col','species','tissue','min_cells','n_top_genes','n_pcs','n_neighbors','compute_backend','gpu_min_cells','gpu_memory_mb','max_refinements'}
     if not isinstance(cfg,dict) or set(cfg)-{'stress_policy'}!=required:
         raise ValueError('Explicit lineage, integration and backend settings required')
-    if cfg.get('stress_policy','remove') not in ('remove','keep'):
+    if cfg.get('stress_policy','remove') not in STRESS_POLICIES:
         raise ValueError('stress_policy is remove or keep')
     if type(cfg['max_refinements']) is not int or cfg['max_refinements'] < 0:
         raise ValueError('max_refinements must be a nonnegative integer')
