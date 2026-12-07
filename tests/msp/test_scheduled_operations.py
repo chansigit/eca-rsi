@@ -8,7 +8,7 @@ import pytest
 from .synthetic_data import run_deg, write_samples
 from msp.integrate import integrate_adata, load_and_merge
 from msp.integrate.deg import compute_deg, load_deg_input
-from msp.evidence import DegTables
+from msp.deg_tables import DegTables
 
 
 def test_deferred_integration_and_readonly_database(tmp_path):

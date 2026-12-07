@@ -8,7 +8,8 @@ import pytest
 import scanpy as sc
 from scipy import sparse
 
-from msp.evidence import DegTables, cluster_order, load_paga_neighbors, load_removal_mask
+from msp.deg_tables import DegTables
+from msp.evidence import cluster_order, load_paga_neighbors, load_removal_mask
 
 from .synthetic_data import deg_tables
 

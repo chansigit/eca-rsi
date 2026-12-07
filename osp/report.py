@@ -31,7 +31,7 @@ Section order:
                            i.e. what each cluster actually *is*
 
 Usage, right after run_one_sample_pipeline(..., outdir="osp_out/MN"):
-    from osp import generate_report
+    from osp.report import generate_report
     generate_report("osp_out/MN")
 """
 

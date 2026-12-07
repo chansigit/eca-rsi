@@ -1,11 +1,10 @@
-"""Concat per-sample osp outputs and integrate with harmony.
+"""Concat per-sample osp outputs and integrate with Harmony.
 
-Pipeline (conventions mirror osp where they apply): raw counts →
-normalize_total(1e4) → log1p → HVG per batch (flavor="seurat",
-batch_key) → scale(max 10) on HVG → PCA (arpack, seed 0) → harmony on the
-batch key → neighbors on X_pca_harmony → leiden at several resolutions →
-UMAP → fragment/QC evidence → PAGA and global/local DEG. No cells are removed;
-msp proposes candidates for later steps.
+Pipeline (conventions mirror osp where they apply): raw counts → normalize_total(1e4) → log1p → HVG per batch
+(flavor="seurat", batch_key) → PCA of the scaled HVGs clipped at 10 (cellgraph.pca, eca-pca) → Harmony on the batch
+key (eca-harmony) → neighbours on X_pca_harmony → Leiden at several resolutions → UMAP (eca-umap) → fragment/QC
+evidence → the DEG stage's input (PAGA neighbours, global/local comparisons; the pool's DEG requests compute the
+tables, msp.integrate.deg). No cells are removed; msp proposes candidates for later steps.
 
 Inherited per-sample columns (QC metrics, _ann_*, _qc_action, doublet
 calls) ride along in obs. Sample-local leiden labels are prefixed with the
@@ -16,18 +15,17 @@ Submodules: ``pipeline`` (merge and the staged ``integrate_adata``),
 ``fragments`` (minor-sibling QC, fractal marker dot plot), ``outliers``
 (cell-level outliers, removal union), ``deg`` (PAGA, global/local DEG,
 stress signature), ``qc`` (QC UMAPs and tables). The names below are
-re-exported so ``from msp.integrate import ...`` keeps working; tests and
-ZMIP use the underscore ones.
+re-exported for ``from msp.integrate import ...`` (msp.api and the tests).
 """
 
 import importlib
 
 _SOURCES = {  # name: the submodule that defines it, imported on first use
-    **dict.fromkeys(['MIN_DE_GROUP_SIZE', 'STRESS_CHECK_TOP_N', 'STRESS_HIT_THRESHOLD', '_is_stress_gene', '_stress_hits'], 'deg'),
-    **dict.fromkeys(['BIG_SIBLING_FRAC', 'BIG_SIBLING_N', 'MIN_N_FOR_TEST', 'MT_MEDIAN_THRESH', 'SEURAT_HEATMAP_CMAP', '_fractal_marker_heatmap', '_minor_sibling_qc', '_mwu_greater', '_select_fractal_markers'], 'fragments'),
-    **dict.fromkeys(['CELL_OUTLIER_HARD_FLOOR', 'CELL_OUTLIER_MAD_K', 'CELL_OUTLIER_METRICS', '_build_removal_mask', '_cell_level_outliers', '_leiden_cluster_qc_violins', '_preannotation_removal_umap'], 'outliers'),
+    **dict.fromkeys(['STRESS_HIT_THRESHOLD', '_is_stress_gene', '_stress_hits'], 'deg'),
+    **dict.fromkeys(['BIG_SIBLING_FRAC', 'BIG_SIBLING_N', 'MIN_N_FOR_TEST', '_minor_sibling_qc', '_mwu_greater', '_select_fractal_markers'], 'fragments'),
+    **dict.fromkeys(['_build_removal_mask', '_cell_level_outliers', '_leiden_cluster_qc_violins'], 'outliers'),
     **dict.fromkeys(['integrate_adata', 'load_and_merge'], 'pipeline'),
-    **dict.fromkeys(['QC_ACTION_PALETTE', 'QC_UMAP_METRICS', '_qc_outputs'], 'qc'),
+    **dict.fromkeys(['_qc_outputs'], 'qc'),
 }
 
 
@@ -42,31 +40,4 @@ def __getattr__(name):
     return value
 
 
-__all__ = [
-    "BIG_SIBLING_FRAC",
-    "BIG_SIBLING_N",
-    "CELL_OUTLIER_HARD_FLOOR",
-    "CELL_OUTLIER_MAD_K",
-    "CELL_OUTLIER_METRICS",
-    "MIN_DE_GROUP_SIZE",
-    "MIN_N_FOR_TEST",
-    "MT_MEDIAN_THRESH",
-    "QC_ACTION_PALETTE",
-    "QC_UMAP_METRICS",
-    "SEURAT_HEATMAP_CMAP",
-    "STRESS_CHECK_TOP_N",
-    "STRESS_HIT_THRESHOLD",
-    "integrate_adata",
-    "load_and_merge",
-    "_build_removal_mask",
-    "_cell_level_outliers",
-    "_fractal_marker_heatmap",
-    "_is_stress_gene",
-    "_leiden_cluster_qc_violins",
-    "_minor_sibling_qc",
-    "_mwu_greater",
-    "_preannotation_removal_umap",
-    "_qc_outputs",
-    "_select_fractal_markers",
-    "_stress_hits",
-]
+__all__ = sorted(_SOURCES)

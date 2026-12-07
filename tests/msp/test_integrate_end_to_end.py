@@ -10,8 +10,10 @@ import pandas as pd
 import pytest
 from .synthetic_data import CELLS_PER_POPULATION, N_POPULATIONS, SAMPLES, run_deg, write_samples
 
-from msp import generate_report, integrate_adata, load_and_merge
-from msp.evidence import DegTables, load_paga_neighbors, load_removal_mask
+from msp.integrate import integrate_adata, load_and_merge
+from msp.report import generate_report
+from msp.deg_tables import DegTables
+from msp.evidence import load_paga_neighbors, load_removal_mask
 
 N_CELLS = len(SAMPLES) * N_POPULATIONS * CELLS_PER_POPULATION
 

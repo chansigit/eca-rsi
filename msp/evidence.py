@@ -265,9 +265,6 @@ def parse_reference(reference, clusters=None):
     return groups
 
 
-from .deg_tables import DEG_SQL_DOC, DEG_TOOL_DOC, DegTables, _sql_name, filter_desc  # noqa: F401 - their home since #59
-
-
 def check_deg(ad, outdir, key, cluster, reference, top_n):
     """check_deg's answer, (text, source): the top_n genes of `cluster` of clustering `key` against `reference`
     ("rest", or cluster ids pooled; parse_reference), the cells of outdir's preannotation_removal.csv excluded, as
@@ -291,17 +288,3 @@ def check_deg(ad, outdir, key, cluster, reference, top_n):
     if df is None:
         return f"cluster {cluster!r} has no cells left once recommend_removal cells are excluded", "computed"
     return format_deg(cluster, ref_desc, df.head(top_n), len(df)), "computed"
-
-
-def palette(ad, col):
-    """Assign the annotation palette for an observation column."""
-    from .annotate import _palette
-
-    return _palette(ad, col)
-
-
-def plot_annotation(ad_full, ad_kept, figdir):
-    """Render full and retained annotation views into a figure directory."""
-    from .annotate import _plot
-
-    return _plot(ad_full, ad_kept, figdir)

@@ -13,7 +13,6 @@ _NAMES = {
     "DOUBLET_THRESHOLD": ("msp.integrate.doublets", "THRESHOLD_COL"),
     "contamination_check": ("msp.integrate.doublets", "contamination_check"),
     "library_threshold": ("msp.integrate.doublets", "library_threshold"),
-    "min_background": ("msp.integrate.doublets", "min_background"),
     "overcluster": ("msp.integrate.doublets", "overcluster"),
     "doublet_above": ("msp.integrate.doublets", "doublet_above"),  # the checks of an agent's removal (0025)
     "own_gene_counts": ("msp.integrate.doublets", "own_gene_counts"),
@@ -37,9 +36,8 @@ _NAMES = {
     "gene_table_summary": ("msp.evidence", "gene_table_summary"),
     "load_paga_neighbors": ("msp.evidence", "load_paga_neighbors"),
     "load_removal_mask": ("msp.evidence", "load_removal_mask"),
-    "plot_annotation": ("msp.evidence", "plot_annotation"),
     "qc_table": ("msp.evidence", "qc_table"),
-    "palette": ("msp.evidence", "palette"),
+    "palette": ("msp.annotate", "_palette"),
     "INSPECTION_OPS": ("msp.inspect", "_OPS"),
     "INSPECTION_SCHEMA_DOC": ("msp.inspect", "_PROPOSAL_SCHEMA_DOC"),
     "apply_inspection": ("msp.inspect", "_apply_proposal"),

@@ -30,7 +30,7 @@ Design notes:
     interactive windows.
 
 Usage:
-    from osp import qc_one_sample
+    from osp.qc import qc_one_sample
 
     ad_fo = adata[adata.obs["sample"] == "FO"]
     ad_fo_qc, summary = qc_one_sample(ad_fo, sample_label="FO", figdir="qc_figs/FO")

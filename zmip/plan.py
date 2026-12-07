@@ -40,8 +40,6 @@ from msp.api import save_single_umap, slug
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MIN_CELLS = 800
-
 # UMAP islands (host evidence + validation)
 ISLAND_K = 15  # kNN in 2-D UMAP space
 ISLAND_EDGE_FACTOR = 4.0  # prune edges longer than this × the median k-th-neighbour distance

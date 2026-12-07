@@ -56,7 +56,7 @@ Tables in the outdir root follow "<topic>_{primary_key}.csv":
   decontx_top_genes_{key}.csv / de_top_genes_{key}.csv
 
 Usage:
-    from osp import run_one_sample_pipeline
+    from osp.cluster import run_one_sample_pipeline
 
     ad_fo = adata[adata.obs["sample"] == "FO"]
     ad_final, de_df, cluster_summary, paga_df, decontx_by_cluster, qc_summary = run_one_sample_pipeline(
@@ -64,7 +64,7 @@ Usage:
     )
 
     # or, when QC was already done separately, just cluster + DEG:
-    from osp import cluster_and_deg
+    from osp.cluster import cluster_and_deg
     ad_final, de_df, cluster_summary, paga_df, decontx_by_cluster = cluster_and_deg(ad_qcpass)
 
     # re-cluster at other resolutions (resolutions/primary_resolution are free):

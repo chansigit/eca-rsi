@@ -16,11 +16,7 @@ import pandas as pd
 
 import cellgraph
 
-from .evidence import (
-    QC_COLS,
-    DegTables,
-    cluster_order,
-)
+from .evidence import cluster_order
 
 log = logging.getLogger(__name__)
 
@@ -204,9 +200,3 @@ def _apply_proposal(ad, key, proposal):
                 action[mask] = verb
     ad.obs["_msp_action"] = pd.Categorical(action, categories=["keep", "flag", "drop"])
     ad.obs["_msp_verdict"] = lab.map({str(e["cluster"]): e["verdict"] for e in proposal["clusters"]}).astype("category")
-
-
-__all__ = [
-    "QC_COLS",
-    "DegTables",
-]
