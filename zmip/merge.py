@@ -17,14 +17,9 @@ Archives: zmip_removed.csv / zmip_reassigned.csv (every cell, with sources).
 import logging
 import os
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import h5py
 import numpy as np
 import pandas as pd
-import scanpy as sc
 from anndata.io import read_elem
 from msp.api import UMAP_DPI, palette, save_single_umap, umap_axes
 
@@ -105,6 +100,7 @@ def merge_back(ad, plan, results, outdir, coarse_col="msp_ann_coarse", fine_col=
     """results: {lineage_name: {"dir": path, "removed": df, "reassigned": df}}
     for every ZOOMED lineage (the lineage dir holds annotated.h5ad whose obs
     carries msp_ann_cluster/coarse/fine for the survivors; only its obs is read)."""
+    import scanpy as sc
     if not ad.obs_names.is_unique:
         raise ValueError("input cell identifiers must be unique before merging")
     names = [ln["name"] for ln in plan["lineages"]]
@@ -204,6 +200,7 @@ def merge_back(ad, plan, results, outdir, coarse_col="msp_ann_coarse", fine_col=
 
 
 def _figures(ad, kept, figdir):
+    import matplotlib.pyplot as plt
     for col, fname in (("zmip_ann_coarse", "zmip_umap_coarse.png"), ("zmip_lineage", "zmip_umap_lineage.png")):
         pal = palette(kept, col)
         if pal:

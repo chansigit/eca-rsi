@@ -11,9 +11,6 @@ DEG excludes preannotation_removal.csv's cells, matching the precomputed deg_glo
 import logging
 import operator
 
-import matplotlib
-
-matplotlib.use("Agg")
 import numpy as np
 import pandas as pd
 

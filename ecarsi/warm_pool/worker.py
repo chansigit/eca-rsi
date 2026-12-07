@@ -365,7 +365,8 @@ def run(folder, request, ownership):
             mark_active(folder.parent.parent, spec["request_id"])
         env = {k: v for k, v in os.environ.items() if not k.startswith(("ECA_DRIVER_", "ECA_POOL_"))}
         env.update(MSP_COMPUTE_ENDPOINT="local", OSP_COMPUTE_ENDPOINT="local", CUDA_VISIBLE_DEVICES=gpu_id or "",
-                   RSI_COMPUTE_BACKEND="rapids" if gpu_id else "cpu", PYTHONUNBUFFERED="1")
+                   RSI_COMPUTE_BACKEND="rapids" if gpu_id else "cpu", PYTHONUNBUFFERED="1",
+                   MPLBACKEND="Agg")  # the kernels import pyplot only where they draw, after no matplotlib.use()
         for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
             env[key] = str(spec["cpus"])
         from .backend import placement, runtime_environment

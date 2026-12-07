@@ -30,13 +30,16 @@ imports); peak RSS; today's reservation (spec budget of the gate spec, raised by
 \* round 1's 50.0 s was the first per-sample run on the node (numba cache cold for osp).
 
 - **More CPUs hardly help.** The engines are 26-39 % of the 1-CPU time of the large and medium programs and scale
-  (standissect-lite's per-fragment UMAP layouts are most of it: 150.6 s of 204.1 s at 411,827 cells on 1 CPU, 23.9 s
-  on 8); the rest does not shrink with the grant (324-333 s at 411,827 cells on 1-8 CPUs). Whatever the grant, 0.8-1.5
-  CPUs are busy. CPU-seconds held per task, 1 against 4 CPUs: PBMC68k cross-sample 77 against 205, Lymph_Node 158
-  against 456, 411,827 cells 528 against 1,547.
-- **Small inputs and DEG gain nothing.** The NK lineage, per-sample and DEG take the same time on 1-4 CPUs. A DEG batch
-  spends 0.2-0.5 s in eca-deg (T cells) and the rest importing scanpy (about 18 s, msp.integrate.deg imports it) and
-  writing 30 result documents with two fsyncs each on Lustre (17-57 s, `files.save`).
+  (cross-sample's graph and embedding are most of it: 150.6 s of 204.1 s at 411,827 cells on 1 CPU, 23.9 s on 8, of
+  which eca-umap's layout 126.6 s, eca-neighbors' search 14.8 s, Leiden 7.7 s, the fuzzy graph 1.3 s; corrected 12-06
+  from the same profile, `big-1.folded`: an earlier text gave it to standissect-lite, which lays out nothing and
+  clusters fragments on the existing 2-D coordinates); the rest does not shrink with the grant (324-333 s at 411,827
+  cells on 1-8 CPUs). Whatever the grant, 0.8-1.5 CPUs are busy. CPU-seconds held per task, 1 against 4 CPUs: PBMC68k
+  cross-sample 77 against 205, Lymph_Node 158 against 456, 411,827 cells 528 against 1,547.
+- **Small inputs and DEG gain nothing.** The NK lineage, per-sample and DEG take the same time on 1-4 CPUs. A DEG
+  batch spends 0.2-0.5 s in eca-deg (T cells) and the rest importing scanpy (about 18 s, msp.integrate.deg imports it;
+  on Xeon 5118 without the image's bytecode: the imports are 7.1 s on EPYC and 2.7 s with 0.5.0's bytecode,
+  IMPORTS_20261206.md) and writing 30 result documents with two fsyncs each on Lustre (17-57 s, `files.save`).
 - **Memory is reserved 1.3-20 times over.** The cell-count rule (`CELL_MB`, 0.12 MiB per cell, set in October on code
   that held 0.069-0.084) and the spec floors (12 GiB for cross-sample and zoom-in compute) reserve 12 GiB for a
   PBMC68k cross-sample compute that peaks at 2.0 GiB; at 411,827 cells 50.5 GiB for 37.8. Peak memory does not follow

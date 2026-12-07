@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Pool programs start and end faster** (2026-12-06, owner "能省的import 你去修复了"; docs/history/IMPORTS_20261206.md):
+  the images get bytecode for the standard library too (0.2-0.6 s of every process); scanpy, pyplot and anndata are
+  imported where they are used, so the per-sample tools, zoom-in's plan, quality and preparation, assemble and the DEG
+  batch no longer load them (osp check_genes 3.4 -> 1.8 s, zoom-in submit_plan 2.5 -> 0.5 s on a dev node); a stage
+  program that finished skips the interpreter's teardown (`stages.common.leave`, 0.3-0.9 s); CPU tasks no longer
+  import cupy (anndata -> zarr); the worker sets `MPLBACKEND=Agg`. Every program kind ran with the unused packages
+  made unimportable.
 - **DEG requests 2-3x faster** (2026-12-06, owner "同意你的改法"): `msp.integrate` resolves its re-exported names on first
   use, so a DEG request no longer imports the pipeline, the figures and scanpy, and a DEG batch writes its comparisons'
   documents side by side instead of one fsync after another; the T-cell batch of PBMC68k 13.0-23.2 -> 5.6-9.1 s, the

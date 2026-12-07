@@ -228,7 +228,8 @@ def test_merge_rejects_invalid_global_coverage_before_reading(merge_case, tmp_pa
         plan["lineages"][1]["name"] = "A"
     else:
         plan["lineages"][1]["coarse_labels"] = ["C"]
-    monkeypatch.setattr(merge.sc, "read_h5ad", lambda *a, **k: pytest.fail("must validate before reading results"))
+    monkeypatch.setattr(importlib.import_module("scanpy"), "read_h5ad",  # merge_back imports scanpy where it reads
+                        lambda *a, **k: pytest.fail("must validate before reading results"))
     with pytest.raises(ValueError):
         merge.merge_back(ad, plan, results, tmp_path)
     assert not (tmp_path / "annotated_zmip.h5ad").exists()

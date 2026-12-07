@@ -131,3 +131,24 @@ def test_a_zoomin_amendment_may_not_drop_a_clusters_other_removals():
     assert amendment_losses({'proposal_json': json.dumps(low)}, draft)
     assert amendment_losses({'proposal_json': json.dumps({'clusters': []})}, draft) == []  # not an amendment
     assert amendment_losses({'proposal_json': json.dumps(partial)}, None) == []
+
+
+def test_leave_runs_the_exit_callbacks_and_waits_for_a_live_thread(tmp_path):
+    import os
+    import subprocess
+    import sys
+    mark = tmp_path / 'atexit'
+    script = ("import atexit, sys, threading, time\n"
+              "from ecarsi.stages.common import leave\n"
+              f"atexit.register(lambda: open({str(mark)!r}, 'a').write('x'))\n"
+              "if sys.argv[1] == 'thread':\n"
+              "    threading.Thread(target=time.sleep, args=(0.2,)).start()\n"
+              "leave()\n"
+              "sys.exit(3)\n")
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
+    alone = subprocess.run([sys.executable, '-c', script, 'alone'], env=env, capture_output=True, text=True)
+    assert alone.returncode == 0, alone.stderr          # left at once, exit 0
+    assert mark.read_text() == 'x'                      # the callbacks ran, once
+    busy = subprocess.run([sys.executable, '-c', script, 'thread'], env=env, capture_output=True, text=True)
+    assert busy.returncode == 3, busy.stderr            # a live thread: leave returned, the normal exit followed
+    assert mark.read_text() == 'xx'

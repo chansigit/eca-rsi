@@ -9,6 +9,7 @@ Naming the classes in their module makes pickle store them by reference, and the
 Lazy: nothing is imported until something else imports that module, so tasks that never touch
 numba pay nothing. Remove once fast-array-utils names its types itself."""
 import importlib.abc
+import os
 import sys
 
 TARGET = "fast_array_utils._plugins.numba_sparse"
@@ -41,3 +42,9 @@ class _Finder(importlib.abc.MetaPathFinder):
 
 
 sys.meta_path.insert(0, _Finder())
+
+# A CPU task (the worker sets CUDA_VISIBLE_DEVICES="") has no GPU for cupy: anndata -> zarr imports it anyway to offer
+# GPU buffers, 0.13-0.16 s of every process that reads an h5ad (docs/history/IMPORTS_20261206.md). None in sys.modules
+# makes `import cupy` raise ModuleNotFoundError, which every optional user catches.
+if os.environ.get("CUDA_VISIBLE_DEVICES") == "":
+    sys.modules.update(dict.fromkeys(("cupy", "cupyx", "cupy_backends")))

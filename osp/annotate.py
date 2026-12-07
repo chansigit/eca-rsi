@@ -13,22 +13,13 @@ import operator
 import os
 from collections import Counter
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
 import cellgraph
 
-from .cluster import (  # importing osp.cluster also selects the Agg backend
-    _UMAP_AXES_RECT,
-    _UMAP_DPI,
-    _UMAP_FIGSIZE,
-    QC_OVERLAY_COLS,
-    _save_single_umap,
-    _square_limits,
-)
-from .qc import cluster_order
+from .qc import QC_OVERLAY_COLS, cluster_order
 import logging
 
 log = logging.getLogger(__name__)
@@ -292,6 +283,8 @@ def _plot_annotation(ad, figdir):
     plus a custom QC-action UMAP: proposed-drop cells as large dark-red dots,
     flagged cells as large dark-yellow dots, the rest as small light-gray
     dots."""
+    from .cluster import _UMAP_AXES_RECT, _UMAP_DPI, _UMAP_FIGSIZE, _save_single_umap, _square_limits  # Agg backend
+    import matplotlib.pyplot as plt
     os.makedirs(figdir, exist_ok=True)
     for col, fname in (("_ann_coarse", "umap_ann_coarse.png"), ("_ann_fine", "umap_ann_fine.png")):
         _save_single_umap(ad, col, os.path.join(figdir, fname), legend_loc="on data", legend_fontsize=5)

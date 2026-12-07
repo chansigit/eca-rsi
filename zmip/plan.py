@@ -34,9 +34,7 @@ import os
 
 import numpy as np
 import pandas as pd
-import scanpy as sc
 import scipy.sparse as sp
-from anndata import AnnData
 from msp.api import save_single_umap, slug
 
 
@@ -192,6 +190,8 @@ def island_problems(lineages, islands, knn=None):
 
 def lineage_evidence(ad, coarse_col, batch_col, outdir):
     """Write evidence and the coarse UMAP; return counts, kNN, PAGA and islands."""
+    import scanpy as sc
+    from anndata import AnnData
     figdir = os.path.join(outdir, "figures")
     os.makedirs(figdir, exist_ok=True)
     lab = ad.obs[coarse_col].astype(str)

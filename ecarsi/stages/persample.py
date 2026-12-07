@@ -230,9 +230,9 @@ def tool(name, state_path, arguments_path, destination):
                     next_offset=offset + 60000 if offset + 60000 < len(tables) else None)
                 state["seen"]["tables"] = sorted(set(state["seen"]["tables"]) | {offset})
         else:
-            import scanpy as sc
+            import anndata
             from osp.api import gene_table, qc_table, subcluster_once, validate_proposal
-            data = sc.read_h5ad(state["data"]["path"])
+            data = anndata.read_h5ad(state["data"]["path"])
             key = state["key"]
             clusters = sorted(set(data.obs[key].astype(str)))
             if name == "check_genes":
@@ -288,8 +288,8 @@ def finalize(computed_ref, annotation_ref, destination):
     if not bundle["empty"] and annotation_ref is None:
         # Control skipped the annotation (two agent sessions died): survivors keep OSP's clustering
         # and carry 'unannotated' as the prior label cross-sample sees.
-        import scanpy as sc
-        data = sc.read_h5ad(folder / "clustered.h5ad")
+        import anndata
+        data = anndata.read_h5ad(folder / "clustered.h5ad")
         for column in ("_ann_coarse", "_ann_fine"):
             data.obs[column] = "unannotated"
         data.write_h5ad(folder / "clustered.h5ad")
@@ -297,14 +297,14 @@ def finalize(computed_ref, annotation_ref, destination):
     elif not bundle["empty"]:
         from osp.api import validate_proposal, apply_proposal, plot_annotation
         from osp.api import generate_report
-        import scanpy as sc
+        import anndata
         accepted = verified(annotation_ref)
         state = verified(accepted["state"])
         if state["bundle"] != computed_ref or accepted.get("accepted") is not True:
             raise ValueError("Annotation belongs to another computation or was not accepted")
         if reference(state["data"]["path"]) != state["data"]:
             raise ValueError("Refined clustering changed before finalization")
-        data = sc.read_h5ad(state["data"]["path"])
+        data = anndata.read_h5ad(state["data"]["path"])
         proposal = accepted["proposal"]
         if proposal["cluster_key"] != state["key"]:
             raise ValueError("Annotation clustering version mismatch")
@@ -343,3 +343,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    from .common import leave
+    leave()

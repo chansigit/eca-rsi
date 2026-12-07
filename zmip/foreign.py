@@ -23,7 +23,6 @@ import os
 
 import numpy as np
 import pandas as pd
-import scanpy as sc
 from msp.api import save_single_umap, slug, wilcoxon
 
 log = logging.getLogger(__name__)
@@ -82,6 +81,7 @@ def score_foreign(sub, markers, own_lineage, cluster_keys, outdir, figdir):
     per clustering key (mean, p90, share of cells above the subset's own
     99th percentile of that score — i.e. clearly outlying cells); one UMAP
     per foreign lineage. Returns the list of score columns."""
+    import scanpy as sc
     cols = []
     for lin, genes in markers.items():
         if lin == own_lineage:

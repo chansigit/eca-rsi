@@ -130,6 +130,23 @@ def test_numba_site_names_fast_array_utils_types_so_pickle_finds_them(tmp_path):
     assert run.returncode == 0, run.stderr
 
 
+def test_numba_site_hides_cupy_from_cpu_tasks_only():
+    import subprocess, sys
+    from pathlib import Path
+    import ecarsi.warm_pool.worker as worker
+    site = Path(worker.__file__).with_name("numba_site")
+    probe = "import sys\ntry:\n    import cupy\nexcept ModuleNotFoundError:\n    print('hidden')\nelse:\n    print('shown')"
+    keep = {k: v for k, v in os.environ.items() if k in ("LD_LIBRARY_PATH", "PATH")}
+    def run(**env):
+        return subprocess.run([sys.executable, "-c", "import sys; print('cupy' in sys.modules and sys.modules['cupy'] is None)"],
+                              env={"PYTHONPATH": str(site), **keep, **env}, capture_output=True, text=True).stdout.strip()
+    assert run(CUDA_VISIBLE_DEVICES="") == "True"   # the worker's CPU tasks
+    assert run(CUDA_VISIBLE_DEVICES="0") == "False"  # a GPU task
+    assert run() == "False"
+    hidden = subprocess.run([sys.executable, "-c", probe], env={"PYTHONPATH": str(site), **keep, "CUDA_VISIBLE_DEVICES": ""},
+                            capture_output=True, text=True)
+    assert hidden.stdout.strip() == "hidden", hidden.stderr
+
 def test_a_task_pinned_to_the_gpu_cannot_use_a_drain(tmp_path):
     def jobfile(mode):
         request = dict(spec=dict(request_id='r', cpus=2, memory_mb=12288, time_request_seconds=600,

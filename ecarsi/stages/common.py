@@ -99,6 +99,22 @@ def qc_answer(bundle, key):
     return qc_table(SimpleNamespace(obs=read_obs(path)), key, read_uns(path, 'msp', 'batch_col'))
 
 
+def leave():
+    """End a stage program that finished without the interpreter's teardown, which unloads scanpy, anndata and
+    pandas module by module: 0.3-0.9 s a process (docs/history/IMPORTS_20261206.md). Every output is closed by then
+    (files.save, with-blocks); the atexit callbacks (logging, tempfile finalizers) still run and the standard streams
+    are flushed. With another Python thread alive this returns, and the normal exit waits for it."""
+    import atexit
+    import os
+    import sys
+    import threading
+    if threading.active_count() > 1:
+        return
+    atexit._run_exitfuncs()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
+
 def publish_bundle(destination, name, parent=None, **metadata):
     files = {k:v for k,v in verified(parent)['files'].items() if not any(p.startswith('.') for p in Path(k).parts)} if parent else {}
     files.update({str(p.relative_to(destination)): reference(p) for p in sorted(destination.rglob('*'))

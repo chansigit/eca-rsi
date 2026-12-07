@@ -452,3 +452,5 @@ if __name__ == '__main__':
         round_ledger(args.packet)
     else:
         save(Path.cwd() / 'released.json', dict(state='complete', input=packet['input'], release=publish(packet['input'])))
+    from .common import leave
+    leave()

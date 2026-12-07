@@ -11,19 +11,10 @@
 from __future__ import annotations
 
 import re
-
-import matplotlib
-
-matplotlib.use("Agg")
 import textwrap
 
-import matplotlib.patheffects as pe
-import matplotlib.pyplot as plt
-import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
-import scanpy as sc
-from adjustText import adjust_text
 
 UMAP_FIGSIZE = (5.5, 5.5)
 UMAP_AXES_RECT = (0.14, 0.12, 0.78, 0.78)  # left, bottom, width, height
@@ -54,6 +45,7 @@ def umap_axes(ad):
     """Fresh (fig, ax) with the shared rect, square limits and equal aspect
     already applied — for custom scatter panels that must line up with the
     save_single_umap ones."""
+    import matplotlib.pyplot as plt
     xy = np.asarray(ad.obsm["X_umap"])
     fig = plt.figure(figsize=UMAP_FIGSIZE)
     ax = fig.add_axes(UMAP_AXES_RECT)
@@ -69,6 +61,8 @@ def _repel_on_data_labels(ad, color_col, ax, fontsize=12, fontweight="bold"):
     apart with adjustText (the ggrepel equivalent) so dense/adjacent
     clusters don't collide — scanpy's own legend_loc='on data' has no
     collision avoidance and clumps labels together."""
+    import matplotlib.patheffects as pe
+    from adjustText import adjust_text
     xy = np.asarray(ad.obsm["X_umap"])
     # every centroid in one pass: a mask per category compared 411,827 strings once per label (7 s of a figure set)
     codes, cats = pd.factorize(ad.obs[color_col].astype(str))
@@ -116,6 +110,9 @@ def save_single_umap(ad, color_col, out_path, repel=False, repel_fontsize=12, fi
     overrides UMAP_FIGSIZE — a bigger canvas gives repel more room to spread
     a crowded category set apart (the panel still displays at whatever size
     the report scales it to; a bigger source image just fits more labels)."""
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker as mticker
+    import scanpy as sc
     xlim, ylim = square_limits(np.asarray(ad.obsm["X_umap"]))
     kwargs.setdefault("size", 120000 / ad.n_obs)
 

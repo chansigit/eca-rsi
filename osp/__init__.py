@@ -10,7 +10,7 @@ import importlib
 # public name: submodule
 _LAZY = {
     "DOUBLET_SCORE_REFERENCE": ".qc",
-    "QC_OVERLAY_COLS": ".cluster",
+    "QC_OVERLAY_COLS": ".qc",
     "SPECIES_GENE_PATTERNS": ".qc",
     "assert_single_sample": ".qc",
     "cluster_and_deg": ".cluster",

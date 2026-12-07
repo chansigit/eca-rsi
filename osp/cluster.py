@@ -90,7 +90,7 @@ import cellgraph
 from violins import cluster_colors, violins
 
 from ._io import atomic_write_dataframe_csv, atomic_write_h5ad
-from .qc import assert_single_sample, cluster_order, decontx_top_genes, qc_one_sample
+from .qc import QC_OVERLAY_COLS, assert_single_sample, cluster_order, decontx_top_genes, qc_one_sample
 import logging
 
 log = logging.getLogger(__name__)
@@ -568,17 +568,6 @@ def _paga_table(ad, cluster_key):
     df = pd.DataFrame(conn.toarray(), index=labels, columns=labels)
     df.index.name = cluster_key
     return df
-
-
-QC_OVERLAY_COLS = (
-    "total_counts",
-    "n_genes_by_counts",
-    "pct_counts_mt",
-    "doublet_score",
-    "decontX_contamination",
-    "pct_counts_malat1",
-    "dissociation_score",
-)
 
 
 def _plot_qc_violin(ad, cluster_key, figdir):

@@ -47,14 +47,9 @@ import glob
 import os
 import re
 
-import matplotlib
 import numpy as np
 import pandas as pd
-import scanpy as sc
 import scipy.sparse as sp
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
 import cellgraph
 from genesets import is_mito, is_stress
@@ -203,6 +198,17 @@ def _natural_key(s):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", str(s))]
 
 
+QC_OVERLAY_COLS = (  # the QC columns overlaid on UMAPs and tabled for the annotation agent
+    "total_counts",
+    "n_genes_by_counts",
+    "pct_counts_mt",
+    "doublet_score",
+    "decontX_contamination",
+    "pct_counts_malat1",
+    "dissociation_score",
+)
+
+
 def cluster_order(labels):
     """Order cluster labels numerically when they all parse as numbers —
     Leiden labels are strings, so plain sorted() gives lexicographic
@@ -319,6 +325,7 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     is unidentifiable), so err on the side of more clusters. No scaling step —
     a coarse partition doesn't need it and it keeps this cheap.
     """
+    import scanpy as sc
     if ad.n_obs < 3 or ad.n_vars < 2:
         raise ValueError(
             f"DecontX needs at least 3 cells and 2 genes to derive a coarse clustering, got "
@@ -480,6 +487,7 @@ def qc_one_sample(
     them). High scores suggest the cell/sample is dominated by the
     dissociation stress response rather than real biology.
     """
+    import scanpy as sc
     assert_single_sample(adata, sample_col=sample_col)
     numeric_parameters = {
         "nmads": nmads,
@@ -776,6 +784,7 @@ _QC_PLOT_DPI = 150
 
 
 def _new_qc_ax():
+    import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=_QC_PLOT_FIGSIZE)
     return fig, ax
 
@@ -785,6 +794,7 @@ def _finish_qc_plot(fig, ax, figdir, sample_label, suffix):
     a human/agent can read a single metric off one image instead of having
     to parse a combined figure. Every plot goes through this so they all
     share the same figsize/dpi."""
+    import matplotlib.pyplot as plt
     ax.grid(True, which="both", linestyle=":", linewidth=0.4, alpha=0.5)
     fig.tight_layout()
     fig.savefig(os.path.join(figdir, f"{sample_label}_qc_{suffix}.png"), dpi=_QC_PLOT_DPI)
@@ -1016,6 +1026,7 @@ def _plot_decontx_top_genes(ad, sample_label, figdir, top_n_plot=15):
     """Which genes specifically contaminate this sample — bar chart plus
     companion CSVs (global ranking + ranked within DecontX's own rough
     clusters), rather than one aggregate score."""
+    import matplotlib.pyplot as plt
     global_df = ad.uns.get("decontx_top_genes")
     per_cluster_df = ad.uns.get("decontx_top_genes_by_cluster")
     if global_df is None or len(global_df) == 0:

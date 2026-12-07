@@ -6,7 +6,6 @@ from __future__ import annotations
 import logging
 import os
 
-import anndata as an
 import numpy as np
 import pandas as pd
 import cellgraph
@@ -51,6 +50,7 @@ def _stress_row(key, cluster, view, names, small=False, stress=True) -> dict:
 
 def save_deg_input(data, directory):
     """Shared read-only expression buffers; comparisons need no counts or graphs."""
+    import anndata as an
     from pathlib import Path
     from scipy import sparse
     directory = Path(directory)
@@ -66,6 +66,7 @@ def save_deg_input(data, directory):
 
 
 def load_deg_input(directory):
+    import anndata as an
     from pathlib import Path
     from scipy import sparse
     directory = Path(directory)
@@ -80,6 +81,7 @@ def load_deg_input(directory):
 
 def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     """Freeze the eligible population, rebuild its graph and define comparisons."""
+    import anndata as an
     import scanpy as sc  # here, not at the top: a DEG request (compute_deg, load_deg_input) needs no scanpy
 
     neighbors = sc.pp.neighbors

@@ -146,3 +146,5 @@ def execute(packet_path):
 if __name__ == '__main__':
     import sys
     execute(sys.argv[1])
+    from .common import leave
+    leave()

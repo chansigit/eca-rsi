@@ -98,8 +98,10 @@ for name in control science; do
   if [ -n "$HQ_BIN" ]; then mv "sb-$name/opt/rsi-bin/hq" "replaced/$name-hq"; install -m 755 "$HQ_BIN" "sb-$name/opt/rsi-bin/hq"; fi
   # Bytecode for every installed package, by the image's own Python. Until images 20261204-3 scanpy, anndata, numba,
   # matplotlib and scipy had none and ops/run.sh writes none, so every task compiled them again (a stage's imports
-  # 15-16 s against 8-10 s; docs/history/PERF_20261204.md). Unchecked hashes: an image's files never change.
-  for site in /opt/rsi-control /opt/rsi-python; do
+  # 15-16 s against 8-10 s; docs/history/PERF_20261204.md). Unchecked hashes: an image's files never change. The
+  # standard library too: the base image ships it without bytecode, 0.2-0.6 s of every process (json, argparse,
+  # pathlib, typing, ...; docs/history/IMPORTS_20261206.md).
+  for site in /opt/rsi-control /opt/rsi-python /usr/local/lib/python3.12; do
     [ -d "sb-$name$site" ] || continue
     echo "$(date +%T) compile $name $site"
     apptainer exec --cleanenv --bind "$PWD/sb-$name$site:$site" "sb-$name" /usr/local/bin/python3 -m compileall -q -j 0 \
