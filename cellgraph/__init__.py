@@ -21,21 +21,12 @@ import os
 import numpy as np
 import scipy.sparse as sp
 
-# The CPUs this task may use: the pool pins each task to its own (warm_pool --pin). Read at import, before a library can
-# widen the affinity to every CPU of the job (eca-harmony's import did before 0.2.2, brisc's did); _keep_affinity() puts
-# it back.
-_AFFINITY = os.sched_getaffinity(0)
-
-
 def threads() -> int:
-    """The CPUs this process may use (its affinity mask when cellgraph was imported, not the node's core count)."""
-    return max(1, len(_AFFINITY))
-
-
-def _keep_affinity():
-    """Put back the task's CPU mask, should an import have widened it to every CPU of the job."""
-    if os.sched_getaffinity(0) != _AFFINITY:
-        os.sched_setaffinity(0, _AFFINITY)
+    """The CPUs this process may use: its affinity mask (the pool pins each task to its own, warm_pool --pin), not the
+    node's core count. No engine import or call widens it (checked 2026-12-06 with eca-pca 0.1.3, eca-neighbors 0.0.2,
+    eca-umap 0.1.3, eca-leiden 0.2.1, eca-harmony 0.2.5, eca-deg 0.1.3, eca-doublet 0.1.0, scanpy); brisc's import and
+    eca-harmony's before 0.2.2 did."""
+    return max(1, len(os.sched_getaffinity(0)))
 
 
 def pca(X, hvg, n_comps) -> np.ndarray:
@@ -50,15 +41,6 @@ def pca(X, hvg, n_comps) -> np.ndarray:
     return run(X, hvg, n_comps, num_threads=threads())
 
 
-def _finite(rep) -> np.ndarray:
-    """`rep` as eca-harmony takes it, refused when not finite (eca-harmony checks too since 0.2.1; its 0.1.0 build let
-    NaN through, -Ofast)."""
-    rep = np.ascontiguousarray(rep, dtype=np.float32)
-    if not np.isfinite(rep).all():
-        raise ValueError("Harmony input has NaN or infinite values")
-    return rep
-
-
 # eca-harmony's own 10 iterations leave some sources unconverged (ECA-PP's rule, owner 2026-12-05: 10, then 100). It
 # stops at convergence and runs the same way under either limit, so one run with 100 is that rule's result: a source
 # converging within 10 gets the 10-iteration embedding bit for bit (Lymph_Node, 18 batches: 5 iterations either way).
@@ -71,8 +53,7 @@ def harmony(rep, batch, return_info=False, **overrides):
     max_iterations, ...). float32; with `return_info` also eca-harmony's dict (iterations, converged, ...)."""
     from eca_harmony import eharmonize
 
-    _keep_affinity()
-    z, info = eharmonize(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), return_info=True,
+    z, info = eharmonize(np.ascontiguousarray(rep, dtype=np.float32), np.asarray(batch).astype(str), seed=0, num_threads=threads(), return_info=True,
                          **{"max_iterations": HARMONY_MAX_ITERATIONS, **overrides})
     z = np.ascontiguousarray(z, dtype=np.float32)
     return (z, info) if return_info else z
@@ -93,8 +74,7 @@ def harmony_gpu(rep, batch, return_info=False, **overrides):
         ctypes.CDLL(os.path.join(nvidia.__path__[0], lib), mode=ctypes.RTLD_GLOBAL)
     from eca_harmony.gpu import eharmonize_gpu
 
-    _keep_affinity()
-    z, info = eharmonize_gpu(_finite(rep), np.asarray(batch).astype(str), seed=0, num_threads=threads(), return_info=True,
+    z, info = eharmonize_gpu(np.ascontiguousarray(rep, dtype=np.float32), np.asarray(batch).astype(str), seed=0, num_threads=threads(), return_info=True,
                              **{"max_iterations": HARMONY_MAX_ITERATIONS, **overrides})
     z = np.ascontiguousarray(z, dtype=np.float32)
     return (z, info) if return_info else z
@@ -106,7 +86,6 @@ def umap_layout(rep, connectivities) -> np.ndarray:
     CPU of the task, pinned (the same layout for any thread count). float32, cells x 2."""
     import eca_umap
 
-    _keep_affinity()
     rep = np.ascontiguousarray(rep, dtype=np.float32)
     return eca_umap.umap(rep, graph=sp.csr_matrix(connectivities), min_dist=0.5, seed=0, num_threads=threads())
 
@@ -130,7 +109,6 @@ def graph(rep, n_neighbors, resolutions=(), umap=True) -> dict:
     rep = np.ascontiguousarray(rep, dtype=np.float32)
     idx, dist = eca_neighbors.knn(rep, k - 1, num_threads=threads())
     distances = sp.csr_matrix((dist.ravel(), idx.ravel(), np.arange(0, n * (k - 1) + 1, k - 1)), shape=(n, n))
-    _keep_affinity()
     connectivities = eca_umap.fuzzy_graph(idx, dist, fix_self_nn=True, num_threads=threads())
     tmp = an.AnnData(obs=pd.DataFrame(index=pd.RangeIndex(n).astype(str)))
     keys = {float(r): f"_leiden_{i}" for i, r in enumerate(resolutions)}
@@ -178,7 +156,6 @@ def _communities(adjacency, resolutions, seed) -> dict:
     CPUs; igraph took 3.5-4.6 s each)."""
     import eca_leiden
 
-    _keep_affinity()
     a = sp.csr_matrix(adjacency)
     rs = [float(r) for r in resolutions]
     kw = dict(seed=seed, num_threads=threads(), deterministic=LEIDEN_DETERMINISTIC)
@@ -228,7 +205,6 @@ def leiden_search(adjacency, target, tolerance, seed=0) -> tuple[np.ndarray, flo
 
     import eca_leiden
 
-    _keep_affinity()
     graph = sp.csr_matrix(adjacency)  # not `a`: the interpolation below names its logs a and b
     work = eca_leiden.Workspace()  # the runs of one search share their working memory
     tried = {}
@@ -291,7 +267,6 @@ def wilcoxon_sets(X, sets, *, names, keep=None, top_n=None):
     import eca_deg
     import pandas as pd
 
-    _keep_affinity()
     codes, resolved = np.empty((X.shape[0], len(sets)), np.int32), []
     for k, (labels, comparisons) in enumerate(sets):
         cat = pd.Categorical(labels)

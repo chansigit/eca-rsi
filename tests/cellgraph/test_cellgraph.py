@@ -324,8 +324,7 @@ def test_harmony_gets_one_thread_per_cpu_of_the_task(monkeypatch):
     import eca_harmony
 
     seen = []
-    monkeypatch.setattr(cellgraph, "_AFFINITY", {0, 1, 2, 3})
-    monkeypatch.setattr(cellgraph, "_keep_affinity", lambda: None)
+    monkeypatch.setattr(cellgraph.os, "sched_getaffinity", lambda pid: {0, 1, 2, 3})
     monkeypatch.setattr(eca_harmony, "eharmonize", lambda rep, batch, **kw: (seen.append(kw["num_threads"]), (rep, {}))[1])
     rep, batch, _ = planted()
     cellgraph.harmony(rep, batch)
