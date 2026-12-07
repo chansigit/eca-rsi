@@ -46,10 +46,11 @@ def test_sample_size_selects_gpu_alternative_before_submission(tmp_path):
                 compute_budget={"cpus": 1, "memory_mb": 8192, "timeout_seconds": 60},
                 config={"compute_backend": "auto", "gpu_min_cells": 5000, "gpu_memory_mb": 8192})
     for sample, cells in (("small", 100), ("large", 10000)):
-        task = sample_step("compute", [spec, {"sample_id": sample, "n_cells": cells,
+        task = sample_step("compute", [spec, {"sample_id": sample, "n_cells": cells, "bytes": cells * 2**12,
                            "bundle": reference(tmp_path / "bundle.json")}, "prepared"])
         request = read(pool / "requests" / task["id"] / "request.json")["spec"]
         assert bool(request.get("gpu")) == (cells >= 5000)
+        assert request["memory_mb"] == (1024 if cells < 5000 else 3072)  # 768 + 0.033 x cells + 17 x bundle MiB (+ 1280 GPU)
 
 
 def test_recovery_requires_resolved_receipts(tmp_path):

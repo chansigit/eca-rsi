@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import anndata as ad
-import numpy as np
 import pandas as pd
 import pytest
 
@@ -13,7 +12,6 @@ from ecarsi.run_state import read_json, write_json
 from ecarsi.sample_mapping import CHUNK, SAMPLE_KEY, build_mapping
 from ecarsi.stages.organize_execute import effective_mapping, unit_batch_key
 from ecarsi.stages.upstream import eca_pp_decision
-from ecarsi.stages.resources import from_cells
 from tests.test_front_integration import organize, source
 
 
@@ -243,23 +241,6 @@ def test_organize_takes_library_and_batch_from_eca_pp(tmp_path):
     of = decision["batch_key"]["of_sample"]
     assert decision["batch_key"]["column"] == "eca_pp_batch"
     assert len(of) == 4 and sorted(set(of.values())) == ["D1", "D2"]
-
-
-def test_whole_matrix_steps_are_sized_from_cells_and_never_lowered():
-    request = {"operation_id": "osp.compute", "memory_mb": 8192}
-    assert from_cells(request, 5_000) is request
-    assert from_cells(request, 89_000)["memory_mb"] >= 24.7 * 1024
-    assert (
-        from_cells({**request, "operation_id": "cross-sample.compute"}, 465_000)[
-            "memory_mb"
-        ]
-        > 8192
-    )
-    assert np.isclose(from_cells(request, 20_000)["memory_mb"], 11264, atol=256)  # batch 2: 20k-cell chunks peaked at 10.0 GiB
-    # scale test peaks (2026-10-05) with at least 30 % headroom
-    cross = {**request, "operation_id": "cross-sample.compute"}
-    assert from_cells(cross, 418_322)["memory_mb"] >= 1.3 * 30.34 * 1024
-    assert from_cells({**request, "operation_id": "zoom-in.compute"}, 181_000)["memory_mb"] >= 1.3 * 16.84 * 1024
 
 
 def test_identify_columns_is_found_beside_a_standardize_input_root(tmp_path):

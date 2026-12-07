@@ -24,7 +24,7 @@ def test_gpu_selection_and_large_fanin(tmp_path):
     pool.mkdir(mode=0o700)
     (pool / 'requests').mkdir()
     save(pool/'config.json',{'runtime':{}})
-    save(tmp_path/'inspected.json',{'n_input':10000})
+    save(tmp_path/'inspected.json',{'n_input':10000,'samples':[{'n_cells':10000,'qc':{'median_genes':1000}}]})
     save(tmp_path/'inclusion.json',{})
     budget=dict(cpus=1,memory_mb=1024,timeout_seconds=100)
     spec=dict(run_id='cross-test',dataset_id='D',output_root=str(tmp_path/'out'),pool_root=str(pool),
@@ -35,6 +35,9 @@ def test_gpu_selection_and_large_fanin(tmp_path):
     later=crosssample_step('compute-round',[spec,{'paths':[str(tmp_path/'inspected.json')]},['prior-zoom']])
     repeated=read(pool/'requests'/later['id']/'request.json')['spec']
     assert repeated['gpu']==request['gpu'] and repeated['trace']['depends_on']==['prior-zoom']
+    # memory by rule, not the spec's 1024: round 1 from cells x median genes (1280 + 44 x 10), later rounds from cells
+    # (3584 + 0.11 x 10000), each + 1280 for the GPU it asks for
+    assert (request['memory_mb'],repeated['memory_mb'])==(3072,6144)
     trace={**request['trace'],'depends_on':['deg-'+str(i) for i in range(100)]}
     assert validate_trace(trace)==trace
     with pytest.raises(ValueError):

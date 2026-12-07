@@ -65,7 +65,7 @@ def validate_spec(spec, *, resume=False):
     root_path(spec["bridge_root"])
     for key in ("partition_budget", "compute_budget", "tool_budget", "finalize_budget"):
         budget = spec[key]
-        if set(budget) != {"cpus", "memory_mb", "timeout_seconds"} or any(type(v) is not int or v < 1 for v in budget.values()):
+        if set(budget) - {"memory_mb"} != {"cpus", "timeout_seconds"} or any(type(v) is not int or v < 1 for v in budget.values()):
             raise ValueError("Resource budgets must explicitly specify positive CPU, MiB and timeout")
     for key in ("batch_size", "max_in_flight_samples", "max_batch_bytes"):
         if type(spec[key]) is not int or spec[key] < 1:
@@ -226,8 +226,8 @@ def sample_step(action, args):
         from ..stages.resources import from_compute
         request = from_compute(request, reference(computed), root / (request_id + '.resources.json'), spec['pool_root'])
     elif action == 'compute':
-        from ..stages.resources import from_cells
-        request = from_cells(request, entry["n_cells"])
+        from ..stages.resources import by_rule
+        request = by_rule(request, cells=entry["n_cells"], mib=entry["bytes"] / 2**20)
     elif action == 'partition':
         # reads the whole organized.h5ad: size it from the file (decision 0016)
         from ..stages.resources import from_artifact

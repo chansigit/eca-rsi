@@ -54,10 +54,19 @@ def validate_spec(spec):
             raise ValueError('Stage inputs and services are supplied by the dataset workflow')
         for name, budget in template.items():
             if name.endswith('_budget') and (not isinstance(budget, dict)
-                    or set(budget) != {'cpus', 'memory_mb', 'timeout_seconds'}
+                    or set(budget) - {'memory_mb'} != {'cpus', 'timeout_seconds'}
+                    or 'memory_mb' not in budget and name not in RULED_BUDGETS[stage]
                     or any(type(v) is not int or v < 1 for v in budget.values())):
-                raise ValueError('Operation budgets require positive CPU, MiB and timeout integers')
+                raise ValueError('Operation budgets require positive CPU, MiB and timeout integers '
+                                 '(MiB optional where memory rules size every operation: ' + name + ')')
     return spec
+
+
+# The budgets whose every operation is sized by a memory rule (ecarsi.stages.resources.MEMORY_RULES): their memory_mb
+# may be left out and is ignored when given. The others also budget tools, agent preparations, apply or osp finalize.
+RULED_BUDGETS = {'per_sample': {'partition_budget', 'compute_budget'},
+                 'cross_sample': {'compute_budget', 'deg_budget', 'finalize_budget'},
+                 'zoom_in': {'subset_budget', 'compute_budget', 'deg_budget'}}
 
 
 UNFINISHED = frozenset({'FAILED', 'TERMINATED', 'CANCELED', 'TIMED_OUT'})
@@ -674,9 +683,10 @@ async def pause_if_asked(spec, unit, stage):
         raise ApplicationError(reason, non_retryable=True)
 
 
-DISPLAY_BUDGET = dict(cpus=1, memory_mb=4096, timeout_seconds=1800)  # render the pages, copy what changed
-DISPLAY_FINAL_BUDGET = dict(cpus=1, memory_mb=8192, timeout_seconds=2 * 3600)  # ... archive the work tree, freeze hard cases;
+DISPLAY_BUDGET = dict(cpus=1, memory_mb=1024, timeout_seconds=1800)  # render the pages, copy what changed
+DISPLAY_FINAL_BUDGET = dict(cpus=1, memory_mb=2048, timeout_seconds=2 * 3600)  # ... archive the work tree, freeze hard cases;
 # 2 h: 110 final syncs took at most 32 min (2026-10-09), and HQ places it only on a worker with that much time left (#64)
+# memory: peaks up to 392 MiB on five 0.4.20 organs, 123 MiB on the 0.4.29 gate (docs/history/MEMORY_20261206.md)
 
 
 async def show(spec, stage, unit=None, final=False):

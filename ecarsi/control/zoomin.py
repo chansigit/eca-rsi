@@ -37,7 +37,7 @@ def validate_spec(spec, *, resume=False):
     root_path(spec['bridge_root'])
     for key in budgets:
         budget=spec[key]
-        if not isinstance(budget,dict) or set(budget)!={'cpus','memory_mb','timeout_seconds'} or any(type(v) is not int or v<1 for v in budget.values()):
+        if not isinstance(budget,dict) or set(budget)-{'memory_mb'}!={'cpus','timeout_seconds'} or any(type(v) is not int or v<1 for v in budget.values()):
             raise ValueError('Budgets require positive CPU, MiB and timeout integers')
     for key in ('max_in_flight_lineages','max_in_flight_deg'):
         if type(spec[key]) is not int or spec[key]<1:
@@ -105,7 +105,8 @@ def zoomin_step(action,args):
         'agent':('prepare_budget','agent.json'),'apply':('merge_budget','final.json'),
         'merge':('merge_budget','final.json')}[action]
     if action=='compute':
-        cells=verified(refs[0])['lineage']['n_cells']
+        subset=verified(refs[0])
+        cells=subset['lineage']['n_cells']
         if cfg['compute_backend']=='rapids' or cfg['compute_backend']=='auto' and cells>=cfg['gpu_min_cells']:
             gpu={'gpu':{'mode':'required' if cfg['compute_backend']=='rapids' else 'preferred','memory_mb':cfg['gpu_memory_mb']}}
     packet=immutable(root/(request_id+'.json'),dict(spec=spec,refs=refs,request_id=request_id,**{k:v for k,v in payload.items() if k!='paths'}))
@@ -127,8 +128,8 @@ def zoomin_step(action,args):
             request['timeout_seconds']*=2
         request=from_deg_buffers(request,refs[0],root/(request_id+'.resources.json'),spec['pool_root'])
     elif action=='compute':
-        from ..stages.resources import from_cells
-        request=from_cells(request,cells)
+        from ..stages.resources import by_rule
+        request=by_rule(request,mib=Path(subset['files']['subset.h5ad']['path']).stat().st_size/2**20)
     elif action in {'prepare','markers','subset','merge'}:
         # These load the whole cross-sample matrix; size them from it, not a constant.
         from ..stages.resources import from_artifact

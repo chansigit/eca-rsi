@@ -17,7 +17,6 @@
     "batch_size": 3,
     "compute_budget": {
       "cpus": 1,
-      "memory_mb": 8192,
       "timeout_seconds": 1800
     },
     "config": {
@@ -38,7 +37,6 @@
     "max_in_flight_samples": 3,
     "partition_budget": {
       "cpus": 1,
-      "memory_mb": 4096,
       "timeout_seconds": 600
     },
     "tool_budget": {
@@ -55,12 +53,10 @@
     },
     "compute_budget": {
       "cpus": 2,
-      "memory_mb": 8192,
       "timeout_seconds": 1800
     },
     "deg_budget": {
       "cpus": 1,
-      "memory_mb": 4096,
       "timeout_seconds": 600
     },
     "tool_budget": {
@@ -70,7 +66,6 @@
     },
     "finalize_budget": {
       "cpus": 1,
-      "memory_mb": 8192,
       "timeout_seconds": 600
     },
     "max_in_flight_deg": 16,
@@ -105,17 +100,14 @@
     },
     "subset_budget": {
       "cpus": 1,
-      "memory_mb": 8192,
       "timeout_seconds": 600
     },
     "compute_budget": {
       "cpus": 2,
-      "memory_mb": 8192,
       "timeout_seconds": 1800
     },
     "deg_budget": {
       "cpus": 1,
-      "memory_mb": 4096,
       "timeout_seconds": 600
     },
     "tool_budget": {

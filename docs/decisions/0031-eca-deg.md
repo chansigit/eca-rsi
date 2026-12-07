@@ -58,7 +58,7 @@ and types. Faster on the CPU (K562, every cluster against the rest, per call: Mi
 Skylake-SP 4 threads 2.49-2.65 -> 2.36-2.46 s, Sapphire Rapids 64 threads 0.19 -> 0.14 s); the Python layer 3.2-3.4 ->
 2.1 ms per call. On Rome, Milan and Skylake-SP its copy buffer is larger: at most +43 MB at 50,000 rows, +102 MB at
 100,000, +358 MB near 350,000 (0 below 22,000). The DEG requests' reservation is unchanged (`from_deg_buffers`: 2 GiB plus
-four copies of the input, at most the measured ceiling); a request over it is retried at twice the memory. Its buffers ask for huge pages (madvise).
+four copies of the input, at most the measured ceiling; since [0037](0037-memory-rules.md) 512 MiB plus 1.3 times the buffers, no ceiling); a request over it is retried at twice the memory. Its buffers ask for huge pages (madvise).
 
 **0.1.3** (2026-12-06, release v0.1.3, commit c36be6b, image wheel `0.1.3+gc36be6b`; per its session): `wilcoxon()` and
 `table()` give 0.1.2's bytes; new is `eca_deg.rank_genes_groups`, an entry with scanpy's arguments that writes scanpy's

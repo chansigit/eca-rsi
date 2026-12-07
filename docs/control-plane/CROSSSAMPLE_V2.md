@@ -43,7 +43,7 @@ Budgets are examples. Size them for the input and the workers. The output direct
 
 `config.stress_policy` (remove or keep) is set only when the dataset spec sets it ([decision 0017](../decisions/0017-stress-population-policy.md)). The type phase checks each stress removal of 10 or more cells against `stress_clusters.csv` and keeps the unsupported ones under the agent's labels; finalize marks retained cells in obs `retained_state`.
 
-CPU DEG requests with the mapped-buffer layout use a measured memory estimate. Calculate this estimate as four times the expression and metadata file bytes plus 2 GiB. Round the estimate up to 256 MiB. Cap the estimate at `deg_budget.memory_mb`. Unknown layouts and GPU requests keep their declared budgets. Existing requests never change.
+Memory rules size inspect, compute, DEG and finalize from their inputs ([decision 0037](../decisions/0037-memory-rules.md), `MEMORY_RULES` in `ecarsi/stages/resources.py`): the `memory_mb` of `compute_budget`, `deg_budget` and `finalize_budget` may be left out and is ignored when given. Round 1's compute and finalize follow the samples' cells times median genes; later rounds, which have no sample table, the cell count; DEG the deg_input buffers. A DEG request with an unknown buffer layout keeps its declared budget. Existing requests never change.
 
 Change the DEG window of a running workflow without restarting it:
 

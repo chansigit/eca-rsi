@@ -14,7 +14,8 @@ def test_gpu_grant_is_selected_for_lineage_compute(tmp_path):
     pool.mkdir(mode=0o700)
     (pool / 'requests').mkdir()
     save(pool/'config.json',{'runtime':{}})
-    save(tmp_path/'subset.json',{'lineage':{'n_cells':900}})
+    (tmp_path/'subset.h5ad').write_bytes(b'0'*2**20)
+    save(tmp_path/'subset.json',{'lineage':{'n_cells':900},'files':{'subset.h5ad':{'path':str(tmp_path/'subset.h5ad'),'sha256':'0'*64}}})
     save(tmp_path/'markers.json',{})
     from ecarsi.agent.session import reference
     budget=dict(cpus=2,memory_mb=4096,timeout_seconds=600)
@@ -24,6 +25,7 @@ def test_gpu_grant_is_selected_for_lineage_compute(tmp_path):
     request=zoomin_step('compute',[spec,dict(paths=[str(tmp_path/'subset.json'),str(tmp_path/'markers.json')]),['part','markers']])
     stored=read(pool/'requests'/request['id']/'request.json')['spec']
     assert stored['gpu']==dict(mode='preferred',memory_mb=4096)
+    assert stored['memory_mb']==2304  # 768 MiB + 6.4 x the 1 MiB subset + 1280 for the GPU, not the spec's 4096
     assert stored['trace']['depends_on']==['part','markers']
 
 

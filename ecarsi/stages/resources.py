@@ -1,7 +1,7 @@
-"""What each stage operation and tool asks of a worker: measured ceilings, memory by cell count,
-artifact size, upstream peak or DEG buffers. The stage code that builds a request sizes it here before it
-submits; the pool executes what it is asked and names no operation (it only applies the operator's online
-ceilings from pool/config.json and retries an RSS kill at twice the budget)."""
+"""What each stage operation and tool asks of a worker: memory rules from input sizes, measured ceilings,
+upstream peak. The stage code that builds a request sizes it here before it submits; the pool executes what it is
+asked and names no operation (it only applies the operator's online ceilings from pool/config.json and retries an
+RSS kill at twice the budget)."""
 import math
 from pathlib import Path
 
@@ -25,7 +25,6 @@ from ..files import digest, read
 # check_genes and check_qc_scores max 4374, read_evidence up to 2 GiB. The 3CA-era table below them
 # killed 250 attempts in four hours; these are the values the pool ran on from then on.
 MEASURED_CEILING_MB = {
-    'zoom-in.deg': 4096, 'cross-sample.deg': 7168,
     'check_genes': 6144, 'check_qc_scores': 6144, 'read_evidence': 2048, 'deg_sql': 512,
     'deg_lookup': 512, 'list_evidence': 5376, 'annotation_status': 5632, 'type_context': 6400,
     'sample_inventory': 1536, 'submit_quality': 5632, 'submit_decision': 9984,
@@ -43,24 +42,47 @@ MEASURED_CEILING_MB = {
 # eca-pca run a thread per CPU of the grant, so a request gets the spec's CPUs.
 
 
-# Steps that hold their whole input matrix, dense HVG copies included: (fixed MiB, MiB per cell).
-# osp.compute: a PanSci heart_Prkdc sample peaked at 24.7 GiB (2026-09-22), the 11_Shietal samples at
-# 0.8-2.1 GiB (2026-10-02 journals); the 24 chunks of the 2026-10-04 scale test (~19.4k cells) peaked
-# at 6.8-7.5 GiB of 8.75 asked. cross-sample and zoom-in compute, measured in that scale test (parse-5M
-# heart_male, unsplit): 418k cells peaked at 30.3 GiB (0.069 MiB per cell above 2 GiB), the largest
-# lineage (~181k cells) at 16.8 GiB (0.084); 0.12 keeps ~40 % headroom on both. Batch 2 (parse-5M, 2026-10-07):
-# 43 of 222 osp.compute attempts were killed at 8.5-9 GiB, 0.4 MiB per cell of a 20k-cell chunk, and succeeded
-# with peaks up to 10.0 GiB; 0.5 asks 10.8 GiB for such a chunk.
-CELL_MB = {'osp.compute': (1024, 0.5), 'cross-sample.compute': (2048, 0.12),
-           'cross-sample.compute-round': (2048, 0.12), 'zoom-in.compute': (2048, 0.12)}
+# Memory rules (owner 2026-12-06, "由规则决定内存"; docs/history/MEMORY_20261206.md): the peak RSS of every replayed
+# request of the TS-clean organs, PBMC68k, the five-organ 411,827-cell input and the 0.4.29 gate run on the new code,
+# fitted as fixed MiB + MiB per unit of an input size known when the request is built, so that every measured peak is
+# at most 80 % of the rule; rounded up to 256 MiB. The rule sets the request's memory, below or above the spec's
+# budget, which these operations no longer read. Cell counts alone miss three-fold: PBMC68k's 67,588 cells
+# integrate in 2.0 GiB, TS Blood's 74,916 in 6.5 GiB.
+# Units: cells; mib, the MiB of the input file the step loads (per sample: the partition bundle; zoom-in steps but
+# compute: the cross-sample annotated.h5ad; partition: organized.h5ad; DEG: the deg_input buffers); p, the sum over
+# samples of cells x median genes per cell / 10^6 (round 1's inspected.json).
+MEMORY_RULES = {
+    'osp.compute': (768, {'cells': 0.033, 'mib': 17}),
+    'persample.partition': (768, {'mib': 1.6}),
+    'cross-sample.inspect': (512, {}),
+    'cross-sample.compute': (1280, {'p': 44}),
+    'cross-sample.compute-round': (3584, {'cells': 0.11}),  # later rounds: no sample table, cells only
+    'cross-sample.finalize': (1792, {'p': 51}),
+    'cross-sample.finalize-round': (7936, {'cells': 0.068}),
+    'cross-sample.deg': (512, {'mib': 1.3}),  # was 2 GiB + 4 x buffers, capped at 6-7 GiB: 411k cells were killed
+    'zoom-in.deg': (512, {'mib': 1.3}),  # the same eca-deg program
+    'zoom-in.compute': (768, {'mib': 6.4}),  # the lineage's subset.h5ad, without counts since dev 1a9ae70
+    'zoom-in.prepare': (512, {'mib': 1.4}),
+    'zoom-in.markers': (512, {'mib': 1.3}),
+    'zoom-in.subset': (768, {'mib': 0.39}),
+    'zoom-in.merge': (512, {'mib': 3.1}),
+}
 
 
-def from_cells(request, n_cells):
-    """Raise a whole-matrix step's memory to what its cell count needs; never lower it. Before this a
-    fixed 8 GiB reached a large sample only through two killed attempts (8 -> 16 -> 32 GiB) and stopped there."""
-    fixed, per_cell = CELL_MB[request['operation_id']]
-    memory = math.ceil((fixed + per_cell * n_cells) / 256) * 256
-    return request if memory <= request['memory_mb'] else dict(request, memory_mb=memory)
+# A request that asks for a GPU (compute_backend auto above gpu_min_cells: nearly every compute) holds the CUDA
+# context and RAPIDS' libraries in host memory as well: as GPU tasks the small and medium inputs peaked 0.6-1.0 GiB
+# above their CPU peaks (gate zoom-in 1,745 against 937 MiB, TS Blood neutrophils 3,368 against 2,344), the largest
+# at their CPU peaks. 1,077 MiB were needed to keep every GPU peak at 80 %; rounded up to 256 MiB.
+GPU_HOST_MB = 1280
+
+
+def by_rule(request, rule=None, **size):
+    """The request with the memory its rule gives for these input sizes (rule: the operation by default)."""
+    fixed, per_unit = MEMORY_RULES[rule or request['operation_id']]
+    if set(size) != set(per_unit):
+        raise ValueError(f'{rule or request["operation_id"]} is sized from {sorted(per_unit)}')
+    fixed += GPU_HOST_MB if request.get('gpu') else 0
+    return dict(request, memory_mb=math.ceil((fixed + sum(per_unit[k] * size[k] for k in per_unit)) / 256) * 256)
 
 
 def size(spec):
@@ -110,20 +132,15 @@ def from_compute(request, computed, policy_path, pool_root):
     return optimized
 
 
-def from_artifact(request, ref, policy_path, pool_root, *, copies=2, fixed_mb=1024):
-    """Raise a ceiling for a step that loads one artifact whole, from its real size.
-
-    A fixed per-stage budget cannot follow dataset size: the 4 GiB Zoom-in
-    preparation killed the two largest tissues while smaller ones peaked near
-    300 MiB. Measured peak was 1.1-1.2x the H5AD on disk; two copies plus a
-    fixed allowance keeps headroom without reserving a whole node.
-    """
+def from_artifact(request, ref, policy_path, pool_root):
+    """The memory of a step that loads one artifact whole, by its operation's rule from the artifact's size,
+    pinned in policy_path (a resumed stage replays it). A fixed budget cannot follow dataset size: the 4 GiB
+    zoom-in preparation killed the two largest tissues while smaller ones peaked near 300 MiB."""
     planned = replayed(request, policy_path, pool_root, 'Artifact resource')
     if planned is not None:
         return planned
     size = Path(ref['path']).stat().st_size / 2**20
-    memory = max(request['memory_mb'], math.ceil((copies * size + fixed_mb) / 256) * 256)
-    optimized = request if memory == request['memory_mb'] else dict(request, memory_mb=memory)
+    optimized = by_rule(request, mib=size)
     immutable(policy_path, dict(base_digest=digest(request), artifact=ref,
                                 artifact_mb=round(size, 1), request=optimized))
     return optimized
@@ -149,12 +166,7 @@ def from_deg_buffers(request, prepared, policy_path, pool_root):
     if set(files) not in ({'metadata.h5ad', 'matrix.npy'}, {'metadata.h5ad', 'data.npy', 'indices.npy', 'indptr.npy'}):
         return request  # Unknown input layouts keep their original reservation.
     sizes = {name: Path(ref['path']).stat().st_size for name, ref in files.items()}
-    # CPU comparisons map the shared expression buffers and own their mutable
-    # sparse workspace/subset. Allow four full buffer copies plus 2 GiB for
-    # imports, metadata, rank chunks and result tables; local tasks use the same
-    # conservative full-input estimate. Never extrapolate from instantaneous RSS.
-    memory = math.ceil((2048 + 4 * sum(sizes.values()) / 2**20) / 256) * 256
-    optimized = dict(request, memory_mb=min(request['memory_mb'], memory))
-    immutable(policy_path, dict(base_digest=digest(request), input=prepared,
-        buffer_bytes=sizes, workspace_copies=4, fixed_memory_mb=2048, request=optimized))
+    # eca-deg maps the buffers and owns one comparison's workspace at a time (MEMORY_RULES)
+    optimized = by_rule(request, mib=sum(sizes.values()) / 2**20)
+    immutable(policy_path, dict(base_digest=digest(request), input=prepared, buffer_bytes=sizes, request=optimized))
     return optimized

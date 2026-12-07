@@ -118,15 +118,12 @@ def test_artifact_budget_follows_its_input_size(tmp_path):
     request = dict(request_id="zoom.prepare", operation_id="zoom-in.prepare", args=["-m", "x"],
                    cpus=1, memory_mb=4096, timeout_seconds=60, inputs=[], outputs=["prepared.json"])
 
-    # A small input keeps the configured ceiling.
-    assert from_artifact(request, ref, tmp_path / "small.json", str(pool))["memory_mb"] == 4096
-
-    # A large input raises it instead of dying with MemoryError.
-    sized = from_artifact(request, ref, tmp_path / "large.json", str(pool), copies=1000)
-    assert sized["memory_mb"] == 7168
-    assert from_artifact(request, ref, tmp_path / "large.json", str(pool), copies=1000) == sized
+    # The operation's rule from the file's size, below the spec's 4 GiB: 512 + 1.4 x 6 MiB.
+    sized = from_artifact(request, ref, tmp_path / "plan.json", str(pool))
+    assert sized["memory_mb"] == 768
+    assert from_artifact(request, ref, tmp_path / "plan.json", str(pool)) == sized
     with pytest.raises(ValueError, match="resource request changed"):
-        from_artifact(dict(request, cpus=2), ref, tmp_path / "large.json", str(pool), copies=1000)
+        from_artifact(dict(request, cpus=2), ref, tmp_path / "plan.json", str(pool))
 
 
 def test_retry_can_raise_a_memory_budget_without_losing_request_identity(tmp_path):

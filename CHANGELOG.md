@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Memory by rules** (2026-12-06, owner "同意你推荐由规则决定内存"; decision 0037, docs/history/MEMORY_20261206.md):
+  per-sample, cross-sample and zoom-in compute, DEG, cross-sample finalize and inspect, partition and zoom-in's
+  prepare, markers, subset and merge ask for the memory their rule gives from the input's size (cells x median genes,
+  file bytes, DEG buffers), below or above the spec, which is no floor any more; +1,280 MiB when a GPU is asked for;
+  display 1 / 2 GiB. The budgets of those steps may leave out `memory_mb` (the template does). On the measured inputs
+  the computes reserve about half; the 411,827-cell DEG (killed at 6 GiB every time), the Lymph_Node merge and
+  finalize and deep 20k chunks get more.
 - **eca-harmony 0.2.5** (2026-12-06, decision 0028): the CPU output equals 0.2.4's bit for bit; on the GPU, arrays on a
   GPU other than the current one are handled on their own device, and host input is pinned in pieces of at most 64 MiB.
 - **eca-umap 0.1.3** (2026-12-06, decision 0029): the same layouts as 0.1.2 bit for bit; 6-16 % faster on the Xeon Gold

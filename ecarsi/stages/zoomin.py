@@ -707,7 +707,8 @@ def agent_spec(spec, evidence, kind, parent):
                                    'search_literature'},
                 parameters=parameters,
                 args=['-m', 'ecarsi.stages.zoomin', 'tool', name, '{state}', '{arguments}'],
-                **spec['compute_budget' if name == 'subcluster' else 'tool_budget'],
+                # subcluster clusters on the compute CPUs; its memory is a tool's (compute's is a rule's)
+                **(dict(spec['compute_budget'], memory_mb=spec['tool_budget']['memory_mb']) if name == 'subcluster' else spec['tool_budget']),
                 inputs=[reference(Path(__file__).with_name(n)) for n in ('zoomin.py', 'common.py', 'contract.py')],
                 outputs=['result.json'],
                 result_file='result.json',

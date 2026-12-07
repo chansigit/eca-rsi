@@ -48,7 +48,7 @@ def validate_spec(spec, *, resume=False):
     root_path(spec['bridge_root'])
     for name in ('inspect_budget', 'compute_budget', 'deg_budget', 'tool_budget', 'finalize_budget'):
         budget = spec[name]
-        if set(budget) != {'cpus', 'memory_mb', 'timeout_seconds'} or any(type(v) is not int or v < 1 for v in budget.values()):
+        if set(budget) - {'memory_mb'} != {'cpus', 'timeout_seconds'} or any(type(v) is not int or v < 1 for v in budget.values()):
             raise ValueError('Budgets must specify positive CPU, MiB and timeout integers')
     if type(spec['max_in_flight_deg']) is not int or spec['max_in_flight_deg'] < 1:
         raise ValueError('max_in_flight_deg must be positive')
@@ -132,7 +132,8 @@ def crosssample_step(action, args):
     elif action in {'compute', 'compute-round'}:
         budget, output = spec['compute_budget'], 'prepared.json'
         cfg = spec['config']
-        cells = verified(refs[0])['n_input']
+        inspected = verified(refs[0])
+        cells = inspected['n_input']
         if cfg['compute_backend'] == 'rapids' or cfg['compute_backend'] == 'auto' and cells >= cfg['gpu_min_cells']:
             accelerator = {'gpu': {'mode': 'required' if cfg['compute_backend'] == 'rapids' else 'preferred', 'memory_mb': cfg['gpu_memory_mb']}}
     elif action == 'deg':
@@ -169,9 +170,17 @@ def crosssample_step(action, args):
     if action in {'deg', 'deg-batch'}:
         from ..stages.resources import from_deg_buffers
         request = from_deg_buffers(request, refs[0], root / (request_id + '.resources.json'), spec['pool_root'])
-    elif action in {'compute', 'compute-round'}:
-        from ..stages.resources import from_cells
-        request = from_cells(request, cells)
+    elif action in {'compute', 'compute-round', 'finalize', 'inspect'}:
+        from ..stages.resources import by_rule
+        if action == 'finalize':
+            inspected = verified(verified(refs[0])['inspected'])
+        if action == 'inspect':
+            request = by_rule(request)
+        elif action == 'compute-round' or 'samples' not in inspected:  # later rounds: no sample table
+            request = by_rule(request, 'cross-sample.finalize-round' if action == 'finalize' else None,
+                              cells=inspected['n_input'])
+        else:  # round 1: the per-sample table gives each sample's depth
+            request = by_rule(request, p=sum(s['n_cells'] * s['qc']['median_genes'] for s in inspected['samples']) / 1e6)
     from ..stages.resources import size
     submit(spec['pool_root'], size(request))
     return {'id': request_id, 'output': output}

@@ -39,7 +39,7 @@ Use a fresh output root. `batch_size` limits preparation per grant. `max_in_flig
 
 `max_prepared_samples` limits all unfinished sample children, including model waits. Its default is `max(32, 4 * max_in_flight_samples)`. `max_batch_bytes` limits the size of each prepared batch on disk.
 
-Partition loads the organized matrix once per batch. Set its memory budget to cover that matrix. Start `compute_budget.memory_mb` at 16384 or more for large samples. The 8192 default has failed on PanSci samples.
+Partition and compute are sized by memory rules ([decision 0037](../decisions/0037-memory-rules.md)): partition from organized.h5ad, compute from the sample's cells and bundle bytes. The `memory_mb` of `partition_budget` and `compute_budget` may be left out and is ignored when given.
 
 An accepted compute peak can reduce oversized reservations for marker, QC, and annotation checks. It can also reduce oversized reservations for finalization. The calculation adds 1 GiB to twice the measured peak. It then rounds the result up to 256 MiB. A 2 GiB floor applies. The reservation never exceeds the declaration.
 
