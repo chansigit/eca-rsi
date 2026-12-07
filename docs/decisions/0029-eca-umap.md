@@ -25,7 +25,10 @@ wheel, `0.1.0+gad41cef`, built in python:3.12-trixie, the compute image's base; 
 wheel by its sha256 (INSTALL.md B.6). Since 2026-12-06 the lock pins v0.1.2's image wheel, `0.1.2+g40daf5d`: the CPU
 results are 0.1.0's bit for bit; 0.1.1 added a GPU layout (`device="cuda"`, not used) and refuses invalid input,
 0.1.2 ranks the negative samples on every thread above 200,000 cells (PanSci kidney, 439,000 cells, 16 threads:
-27.0 -> 11.4 s) and stops a layout between epochs when a Python signal handler raises.
+27.0 -> 11.4 s) and stops a layout between epochs when a Python signal handler raises. 0.1.3 (commit 22f3874, pinned
+2026-12-06) lays out the same bits as 0.1.2 (12 layouts on Rome and Skylake, per its session); Skylake-SP runs the
+generic AVX-512 kernel, 6-16 % faster on a Xeon Gold 5118 (PanSci kidney, 8 threads, 37.4 -> 31.5 s), and the fuzzy
+graph's transpose runs on all threads.
 
 **Consequences.** The layout changes as a seed does, a little more compact than brisc's. What reads it: zoom-in's
 islands (`lineage_islands.csv`), standissect's fragments (MSP's `fragments_*.csv`; the small ones are tested for

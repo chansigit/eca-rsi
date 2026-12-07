@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **eca-umap 0.1.3** (2026-12-06, decision 0029): the same layouts as 0.1.2 bit for bit; 6-16 % faster on the Xeon Gold
+  5118 nodes (the generic AVX-512 kernel replaces the Skylake one), the fuzzy graph's transpose on all threads.
 - **Pool programs start and end faster** (2026-12-06, owner "能省的import 你去修复了"; docs/history/IMPORTS_20261206.md):
   the images get bytecode for the standard library too (0.2-0.6 s of every process); scanpy, pyplot and anndata are
   imported where they are used, so the per-sample tools, zoom-in's plan, quality and preparation, assemble and the DEG

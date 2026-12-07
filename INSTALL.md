@@ -29,7 +29,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 |---|---|
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.4.29 |
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.4 (the owner's release wheel, see the science lock) |
-| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.2+g40daf5d (the owner's image wheel, see the science lock) |
+| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.3+g22f3874 (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.1+g031acf1 (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.3+gc36be6b (the owner's image wheel, see the science lock) |
 | eca-pca (compute image; `cellgraph.pca`, every PCA from 100 cells, decision 0033) | 0.1.2 (its own block Lanczos in C++, `pca_gpu` on the GPU; its release wheel, see the science lock) |
@@ -344,7 +344,7 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.4 \
-  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.2 \
+  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.3 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.1 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.3 \
   --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.2 \
@@ -377,8 +377,8 @@ its GPU part with CUDA 12.8 (static cudart, sm_60 to sm_90 and PTX), and the sci
 and earlier miss NaN input (`-Ofast`); `cellgraph` checks the input first.
 
 eca-umap ([chansigit/eca-umap](https://github.com/chansigit/eca-umap), the owner's own UMAP layout, decision 0029):
-release [`v0.1.2`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.2) (commit 40daf5d) carries general
-manylinux_2_28 wheels and one image wheel, `0.1.2+g40daf5d` (manylinux_2_39, with its GPU code and the CUDA runtime
+release [`v0.1.3`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.3) (commit 22f3874) carries general
+wheels and one image wheel, `0.1.3+g22f3874` (manylinux_2_39, with its GPU code and the CUDA runtime
 inside; the layout runs on the CPU), built for the compute image's glibc; the science lock pins the image wheel. Its
 CPU results are 0.1.0's bit for bit.
 
