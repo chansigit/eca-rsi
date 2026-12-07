@@ -247,11 +247,10 @@ class SampleWorkflow:
         return stage_with_waits(self)
 
     @workflow.run
-    async def run(self, spec, entry, parent, notify_computed=False):
+    async def run(self, spec, entry, parent):
         request = await call(sample_step, "compute", [spec, entry, parent])
         computed = await await_pool(spec, request)
-        if notify_computed:
-            owner = workflow.info().parent
+        if owner := workflow.info().parent:  # lets the per-sample stage admit the next sample; no parent when started alone
             await workflow.get_external_workflow_handle(owner.workflow_id, run_id=owner.run_id).signal(
                 'sample_computed', entry['sample_id'])
         bundle = await call(sample_step, "read", [computed])
@@ -294,10 +293,6 @@ class PersampleWorkflow:
             raise ValueError("Sample limit must be an integer at least as large as batch_size")
 
     @workflow.query
-    def in_flight_limit(self):
-        return getattr(self, "_in_flight_limit", None)
-
-    @workflow.query
     def stage(self):
         return stage_with_waits(self)
 
@@ -332,7 +327,7 @@ class PersampleWorkflow:
                     if sample in replayed or not await call(sample_step, "recoverable", [spec, sample]):
                         continue
                     entry, predecessor, identity = inputs[sample]
-                    handle = await start([spec, entry, predecessor, True], identity + "/recovered")
+                    handle = await start([spec, entry, predecessor], identity + "/recovered")
                     if handle is None:
                         break
                     pending[handle] = sample
@@ -353,7 +348,7 @@ class PersampleWorkflow:
                     # IDs depend on immutable sample order, not worker placement or completion order.
                     identity = workflow.info().workflow_id + "/sample-" + str(offset - len(batch["entries"]) + index)
                     inputs[entry["sample_id"]] = (entry, parent, identity)
-                    handle = await start([spec, entry, parent, True], identity)
+                    handle = await start([spec, entry, parent], identity)
                     if handle is None:
                         break
                     pending[handle] = entry["sample_id"]

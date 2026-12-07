@@ -110,4 +110,3 @@ def test_admission_update_cannot_deadlock_an_uninitialized_or_larger_batch():
         with pytest.raises(ValueError, match="at least as large as batch_size"):
             workflow.set_in_flight_limit(value)
     assert workflow.set_in_flight_limit(16) == 16
-    assert workflow.in_flight_limit() == 16

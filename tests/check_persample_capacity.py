@@ -43,12 +43,11 @@ class WaitingSample:
         self.computed = True
 
     @workflow.run
-    async def run(self, spec, entry, parent, notify_computed=False):
-        if notify_computed:
-            await workflow.wait_condition(lambda: self.computed or self.released)
-            owner = workflow.info().parent
-            await workflow.get_external_workflow_handle(owner.workflow_id, run_id=owner.run_id).signal(
-                'sample_computed', entry['sample_id'])
+    async def run(self, spec, entry, parent):
+        await workflow.wait_condition(lambda: self.computed or self.released)
+        owner = workflow.info().parent
+        await workflow.get_external_workflow_handle(owner.workflow_id, run_id=owner.run_id).signal(
+            'sample_computed', entry['sample_id'])
         await workflow.wait_condition(lambda: self.released)
         return entry['sample_id']
 
@@ -85,7 +84,6 @@ async def check(endpoint):
             await exists('/sample-1')  # First sample is still waiting: admission must wake now.
             assert (await client.get_workflow_handle(identity + '/sample-0').describe()).status.name == 'RUNNING'
         async with worker():
-            assert await handle.query(PersampleWorkflow.in_flight_limit) == 2
             # Lowering capacity must not cancel admitted work.
             assert await handle.execute_update(PersampleWorkflow.set_in_flight_limit, 1) == 1
             for index in range(2):

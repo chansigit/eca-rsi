@@ -12,7 +12,7 @@ from tests.temporal_env import QUEUE, fakes, ready, temporal
 @workflow.defn(name='SampleWorkflow')
 class Sample:
     @workflow.run
-    async def run(self, spec, entry, parent, notify_computed=False) -> dict:
+    async def run(self, spec, entry, parent) -> dict:
         return dict(sample=entry['sample_id'])
 
 
