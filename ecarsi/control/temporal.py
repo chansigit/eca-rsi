@@ -60,12 +60,6 @@ def runtime_record(binaries, schema_dir):
     return record
 
 
-def same_runtime(installed, runtime):
-    """Equal records, or a record of the same files kept under their old absolute paths (before
-    2026-10-01 the keys were paths): an upgrade changes content, a move does not."""
-    return installed == runtime or sorted(installed.values()) == sorted(runtime.values())
-
-
 async def serve(args):
     from google.protobuf.duration_pb2 import Duration
     from temporalio.api.workflowservice.v1 import RegisterNamespaceRequest
@@ -99,7 +93,7 @@ async def serve(args):
     os.umask(0o077)
     with lock(root / 'owner.lock', blocking=False) as ownership:
         installed = read(root / 'runtime.json')
-        if installed is not None and not same_runtime(installed, runtime):
+        if installed is not None and installed != runtime:
             raise ValueError('Runtime changed; explicit offline database upgrade is required')
         save(root / 'runtime.json', runtime)
         password_file = root / 'database-password'
