@@ -3,7 +3,8 @@
 # re-register the pool runtime from inside the new science image, repoint deployment.env, start, re-add workers.
 # Settings: ~/.config/ecarsi/deployment.env; this script rewrites its IMG and SCIENCE_IMG lines.
 # usage: switch-images.sh <stamp> <science sha256> <host:job> ...
-# A worker with a CPU slice (the plane node) is re-added by hand: warm_pool add-worker <host> --job-id <id> --cpus ... --memory-mb ...
+# A worker with a CPU slice (the plane node) is re-added by hand: warm_pool add-worker <host> --job-id <id> --cpus <CPU ids,
+# e.g. 13,14,15,16,17,18: a list of ids, not a count> --memory-mb ... (a new --work-dir for another slice)
 # A version runs only on workers of the compute image it records (INSTALL.md A.11): publish one on the new pair first
 # (VERSION_IMG=... VERSION_SCIENCE_IMG=... publish-version.sh), then switch, gate it and make it current.
 # START: the components to start (default all; leave out pruner while restart-from iterates); PERISCOPE=0: do not (re)start it.
@@ -18,6 +19,12 @@ grep -qs "\"science_image\": \"$SCI\"" "$CODE_HOME"/versions/*/version.json || {
   echo "no published version records $SCI: its requests would find no worker after the switch;"
   echo "publish one first: VERSION_IMG=$CTL VERSION_SCIENCE_IMG=$SCI bash $OPS/publish-version.sh"; exit 2; }
 n=$(bash $OPS/run.sh control $OPS/count-wf.py 2>&1 | grep -oE 'running executions: [0-9]+'); echo "$n"; [ "$n" = "running executions: 0" ]
+# 2026-12-06: a package the new image dropped (leidenalg) was still in the pool runtime's import check, which failed
+# only after the plane was stopped; check it first
+"$HOSTPY" -c "import json,sys; print(' '.join(json.load(open(sys.argv[1]))['runtime'].get('imports', [])))" "$POOL/config.json" |
+  (cd /tmp && xargs apptainer exec --cleanenv --env PYTHONSAFEPATH=1 --env PYTHONPATH=/opt/eca-rsi:/opt/rsi-control:/opt/rsi-python \
+    "$SCI" /usr/local/bin/python3.12 -c "import importlib,sys; [importlib.import_module(n) for n in sys.argv[1:]]") ||
+  { echo "the new compute image cannot import runtime.imports of $POOL/config.json: fix that list first"; exit 2; }
 echo "== stop worker supervisors"
 for d in $POOL/worker-state/*/; do
   host=$(basename $d); host=${host%-*}; pid=$(python3 -c "import json;print(json.load(open('$d/worker.json')).get('pid',''))" 2>/dev/null || true)
