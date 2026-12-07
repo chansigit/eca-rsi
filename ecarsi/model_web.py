@@ -202,13 +202,14 @@ def settings(data):
     keys = sorted({PROVIDERS[m['harness']][0] for m in data['chain'] if m['harness'] in PROVIDERS})
     instructions = '\n'.join(f"export {key}='PASTE_REAL_KEY_HERE'" for key in keys)
     return ('<section class="block"><h2>Credentials &amp; new runs</h2>'
-            '<p class="lede">Set these variables in <code>~/.bashrc</code> on the driver host. Keep API keys out of model URLs and this page.</p>'
+            '<p class="lede">Set these variables in <code>~/.config/ecarsi/keys.env</code> (mode 600) or <code>~/.bashrc</code>. '
+            'Keep API keys out of model URLs and this page.</p>'
             f'<pre class="model-code">{e(instructions) if instructions else "No API key variables required by the configured adapters."}</pre>'
             '<p class="model-note">vLLM only needs a key if its server enforces authentication.</p>'
             '<p class="model-note">The check reports direct assignments in bashrc and variables inherited by this '
             'web process. It does not run bashrc, follow sourced files, validate credentials with a provider, '
-            'or reveal key values. After editing, run <code>source ~/.bashrc</code> before starting a new driver; '
-            'existing processes keep their old environment.</p>'
+            'or reveal key values. A model turn in the pool reads the key afresh; the resident runners keep the one they '
+            'read: restart them after a change (<code>control-plane.sh restart runners</code>).</p>'
             '</section>'
             '<section id="model-edit" class="block" hidden><h2>Edit calling order</h2>'
             '<p class="lede">First is primary; following entries are fallbacks. '
