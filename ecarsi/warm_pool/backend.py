@@ -323,7 +323,7 @@ def observe(folder, request, record):
 
 # Every request goes to HQ the tick it is seen: HQ orders its queue by hq_priority and, since #1136,
 # reserves cores for a wide task itself. The scheduler-side hold / backlog cap / drain of 2026-09-19..27
-# is gone: replayed on the 09-24 journals it changed no dataset's completion time (replay.py).
+# is gone: replayed on the 09-24 journals it changed no dataset's completion time (an offline replay, since deleted).
 # The timing knobs are fallbacks: the scheduler measures them from the pool's own task journals
 # (pool/measured.json, `warm_pool measure`, refreshed every MEASURE_INTERVAL seconds) and uses the
 # measurement unless the knob is set in pool/config.json, which is an operator's decision and wins.
@@ -886,8 +886,7 @@ def join(root, cpu_ids, memory_mb, work_dir, allocation_profile=None, time_limit
             time.sleep(1)
         if profile:
             from ecarsi.warm_pool.reservation import reserve
-            # Reserve before taking CPU locks so stale legacy entries can prove
-            # their old locks are free. The ledger serializes competing claims.
+            # Reserve before taking CPU locks; the ledger serializes competing claims.
             reserve(profile, "worker:" + str(work_dir), owner_lock, role="worker", worker_directory=work_dir)
         def release_record():
             pending = reconcile_local(backend.root, cpu_ids, gpu_ids)
