@@ -71,4 +71,6 @@ the same for any thread count on one card; end to end about twice as fast (Lymph
 V100S 298 -> 158 ms, RTX 2080 Ti 361 -> 185 ms; 980,000 cells L40S 1.25 -> 0.70 s). When the process's own cupy/RMM
 pool leaves less than 256 MiB of the card free, the first call falls back to the CPU without creating a cuBLAS
 handle and returns to the GPU once memory is freed (0.1.2 could leave cuBLAS broken for the rest of the process: CPU
-from then on, or a RuntimeError on the first call); cuSOLVER's workspace query gets real arrays.
+from then on, or a RuntimeError on the first call); cuSOLVER's workspace query gets real arrays. eca-doublet 0.1.0 with it (per its session): HVGs, PCs, manifold, Scrublet's
+thresholds and calls equal to 0.1.0's on b3k, ln10k, fat14k and liver20k, 1 and 4 threads, Xeon Gold 5118; eca-doublet
+keeps 0.1.0.
