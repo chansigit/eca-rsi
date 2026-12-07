@@ -131,7 +131,9 @@ class ObservatoryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "workers/worker-a/1970-01-01.jsonl"
             path.parent.mkdir(parents=True)
-            path.write_text('{"observed_at": 2, "host": "node-a", "worker_id": "worker-a", "cpu_percent": 25, "memory_used_bytes": 50, "memory_total_bytes": 100, "gpus": [{"utilization_percent": 40, "memory_used_mb": 30, "memory_total_mb": 100}]}\n')
+            path.write_text('{"observed_at": 2, "host": "node-a", "worker_id": "worker-a", "cpu_percent": 25, '
+                            '"memory_used_bytes": 50, "memory_total_bytes": 100, '
+                            '"gpus": [{"utilization_percent": 40, "memory_used_mb": 30, "memory_total_mb": 100}]}\n')
             rows = resource_history(Path(directory), 0, 10)
             self.assertEqual(rows[0]["cpu_percent"], 25)
             summary = summarize_resources(rows, 0, 10)[0]
@@ -230,7 +232,8 @@ def test_token_rows_sum_saved_replies_per_dataset(tmp_path):
     turn("osp-b.turn-0", "TS / B", 30, 3)
     turn("osp-b.turn-1", "TS / B", 999, 99, state="failed")
     rows = token_rows(bridge)
-    assert [(r["run"], r["dataset"], r["turns"], r["tokens_in"], r["tokens_out"]) for r in rows] == [("run-a", "TS / A", 2, 150, 15), ("run-b", "TS / B", 1, 30, 3)]
+    assert [(r["run"], r["dataset"], r["turns"], r["tokens_in"], r["tokens_out"]) for r in rows] == [
+        ("run-a", "TS / A", 2, 150, 15), ("run-b", "TS / B", 1, 30, 3)]
     assert rows[0]["kinds"] == {"osp": 1, "cross": 1} and "TOTAL" in render_tokens(rows) and "180" in render_tokens(rows)
 
     def test_a_capped_worker_view_drops_tasks_but_never_a_worker(self):

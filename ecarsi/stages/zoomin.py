@@ -647,12 +647,14 @@ def agent_spec(spec, evidence, kind, parent):
                             'reason': {'type': 'string'},
                         }
                     ),
-                    'Refine the selected partition only when evidence is inadequate; compute matching DEG and return a new evidence version. Quality refinement preserves accepted types.',
+                    'Refine the selected partition only when evidence is inadequate; compute matching DEG and '
+                    'return a new evidence version. Quality refinement preserves accepted types.',
                     False,
                 ),
                 'annotation_status': (
                     NO_ARGUMENTS,
-                    'Accepted type and quality entries, the pending type clusters and every 2.0 cluster with its type intersections (the prompt already lists them).',
+                    'Accepted type and quality entries, the pending type clusters and every 2.0 cluster with its '
+                    'type intersections (the prompt already lists them).',
                     False,
                 ),
                 'deg_lookup': (deg_lookup_schema(), DEG_TOOL_DOC + LOOKUP_NOTE % ('the type key ' + TYPE_KEY), False),
@@ -671,13 +673,28 @@ def agent_spec(spec, evidence, kind, parent):
                 'check_qc_scores': (schema({}), 'Read QC for resolution 2.0.', False),
                 'submit_types': (
                     schema({'proposal_json': {'type': 'string'}}),
-                    'Save {"cluster_key":"msp_leiden_r1.0","clusters":[entries]}. Use action=keep for identity; quality controls removals/reassignments. Each entry: '
+                    'Save {"cluster_key":"msp_leiden_r1.0","clusters":[entries]}. Use action=keep for identity; '
+                    'quality controls removals/reassignments. Each entry: '
                     + CLUSTER_SCHEMA_DOC,
                     False,
                 ),
                 'submit_quality': (
                     schema({'proposal_json': {'type': 'string'}}),
-                    'Save {"cluster_key":"msp_leiden_r2.0","clusters":[{"cluster_id":"QC id","decisions":[{"type_clusters":["type ids"],"evidence":"specific evidence","rationale":"reason","action":"remove|reassign|keep","confidence":"high|medium|low"}]}]}: list only what you do not simply keep: removals, reassignments, and keeps of low confidence you want reviewed. Every QC group you leave out, and every 1.0 cluster of a listed group that no decision names, is kept (confidence high); "clusters":[] keeps everything. A decision names 1.0 clusters present in its QC group, disjoint from the group\'s other decisions: all of them when the whole group needs the action, else only the part that does. Write evidence and rationale first, then decide. remove needs remove_reason (doublet|low-quality|ambient|stress|dissociation|dying|batch|other); a removal of 10 or more cells stands only when the code check of its reason supports it (see the checklist), else its cells stay, labelled. reassign needs reassign_to and fine_label. Optional "keep_stress":[{"cluster_id":"QC id","evidence":"why its stress cells are this cell type\'s own biology"}] keeps the host\'s stress cells of those clusters. After a budget warning add removal_review explaining evidence and scope. An accepted quality proposal completes the session.',
+                    'Save {"cluster_key":"msp_leiden_r2.0","clusters":[{"cluster_id":"QC id",'
+                    '"decisions":[{"type_clusters":["type ids"],"evidence":"specific evidence","rationale":"reason",'
+                    '"action":"remove|reassign|keep","confidence":"high|medium|low"}]}]}: list only what you do not '
+                    'simply keep: removals, reassignments, and keeps of low confidence you want reviewed. Every QC '
+                    'group you leave out, and every 1.0 cluster of a listed group that no decision names, is kept '
+                    '(confidence high); "clusters":[] keeps everything. A decision names 1.0 clusters present in its '
+                    'QC group, disjoint from the group\'s other decisions: all of them when the whole group needs the '
+                    'action, else only the part that does. Write evidence and rationale first, then decide. remove '
+                    'needs remove_reason (doublet|low-quality|ambient|stress|dissociation|dying|batch|other); a '
+                    'removal of 10 or more cells stands only when the code check of its reason supports it (see the '
+                    'checklist), else its cells stay, labelled. reassign needs reassign_to and fine_label. '
+                    'Optional "keep_stress":[{"cluster_id":"QC id",'
+                    '"evidence":"why its stress cells are this cell type\'s own biology"}] keeps the host\'s stress '
+                    'cells of those clusters. After a budget warning add removal_review explaining evidence and '
+                    'scope. An accepted quality proposal completes the session.',
                     False,
                 ),
             }
@@ -1038,7 +1055,9 @@ def submit_quality(state, args, bundle):
         if not state.get('budget_warning'):
             state['budget_warning'] = True
             raise ValueError(
-                f'Removal review required: {fraction:.1%} beyond numerical exclusions. Review evidence and exact scope under the stress policy in the prompt. Resubmit with a specific removal_review explanation.'
+                f'Removal review required: {fraction:.1%} beyond numerical exclusions. '
+                'Review evidence and exact scope under the stress policy in the prompt. '
+                'Resubmit with a specific removal_review explanation.'
             )
         if not isinstance(proposal.get('removal_review'), str) or not proposal['removal_review'].strip():
             raise ValueError('Explain the reviewed removal evidence and scope in removal_review')

@@ -172,7 +172,8 @@ def execute(packet_path):
                 stream.seek(arguments['offset'])
                 stream.read(len(result['content']))
                 result['next_offset'] = stream.tell()
-        if packet['module'] == 'ecarsi.stages.persample' and name == 'read_evidence' and arguments.get('kind') == 'tables' and isinstance(result.get('text'), str):
+        if (packet['module'] == 'ecarsi.stages.persample' and name == 'read_evidence'
+                and arguments.get('kind') == 'tables' and isinstance(result.get('text'), str)):
             # Pages are 60k-character slices of the raw CSV text; only the whole text can be compacted
             # (a later page has no header line), so the pages are joined and rendered once, below.
             table_pages.append(result['text'])

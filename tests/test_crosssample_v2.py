@@ -56,7 +56,8 @@ def test_agent_tools_have_valid_worker_contracts(tmp_path):
         assert ('deg_sql' in [t['name'] for t in session['tools']])==(phase!='inclusion')
         assert 'Required order' in session['prompt'] and ('Evidence files' in session['prompt'])==(phase!='inclusion')
         assert all(t['parameters']==NO_ARGUMENTS for t in session['tools'] if t['name']=='type_context')
-        assert next(t['parameters'] for t in session['tools'] if t['name']=='list_evidence')=={'type':'object','properties':{'offset':{'type':'integer','minimum':0}},'required':['offset'],'additionalProperties':False}
+        assert next(t['parameters'] for t in session['tools'] if t['name']=='list_evidence')=={'type':'object',
+            'properties':{'offset':{'type':'integer','minimum':0}},'required':['offset'],'additionalProperties':False}
         reads={t['name'] for t in session['tools'] if t.get('read_only')}
         assert {'read_evidence','list_evidence'}<=reads and not any(n.startswith('submit') for n in reads)
         assert ('search_literature' in reads)==(phase!='inclusion')  # type and quality sessions search the literature
@@ -102,7 +103,8 @@ def test_overlapping_removals_count_once_and_mismatched_decisions_fail(tmp_path,
     data=an.AnnData(np.ones((4,2)),obs=pd.DataFrame({BASE:pd.Categorical(['0','0','0','1']),
         'doublet_score':[.9,.8,.1,.2],'standissect_product':['0']*4},index=['c0','c1','c2','c3']))
     data.write_h5ad(source/'integrated.h5ad')
-    pd.DataFrame({'cell_id':['c'+str(i) for i in range(5)],'source_id':['s']*5,'source_cell_id':['orig'+str(i) for i in range(5)]}).to_csv(source/'input_cells.csv.gz',index=False)
+    pd.DataFrame({'cell_id':['c'+str(i) for i in range(5)],'source_id':['s']*5,
+                  'source_cell_id':['orig'+str(i) for i in range(5)]}).to_csv(source/'input_cells.csv.gz',index=False)
     pd.DataFrame({'cell':['c0','c1','c2','c3'],'recommend_removal':[True,False,False,False]}).to_csv(source/'preannotation_removal.csv',index=False)
     pd.DataFrame({'cell':['c0'],'recommend_removal':[True]}).to_csv(source/'cell_outliers.csv',index=False)
     pd.DataFrame(columns=['subcluster','recommend_removal']).to_csv(source/'minor_sibling_qc.csv',index=False)

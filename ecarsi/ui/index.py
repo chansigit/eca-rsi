@@ -284,7 +284,8 @@ def render_unit(unit: Path, dataset: str | None = None) -> str:
     root = L.root_of(unit)
     ds = dataset or (display_name(root) if root else "")
     crumb = f'<div class="crumb"><a href="../../{L.INDEX}">{e(ds)}</a> / {L.UNITS} / {e(s["name"])}</div>' if root else ""
-    hero = _hero(s["stage_class"], s["stage"], s["name"], crumb, (f"analysis unit of <b>{e(ds)}</b> · " if ds else "") + f'<code class="path">{e(str(unit))}</code>',
+    hero = _hero(s["stage_class"], s["stage"], s["name"], crumb,
+                 (f"analysis unit of <b>{e(ds)}</b> · " if ds else "") + f'<code class="path">{e(str(unit))}</code>',
                  _unit_facts(s), "Start with the numbers below, then the final UMAP; Needs review lists what the agents were unsure about.")
     body = _gen2_unit_body(unit, s) if s.get("generation") == 2 else _unit_body(unit, s)
     return _page(f"{s['name']} — {ds} · eca-rsi" if root else f"{s['name']} — eca-rsi unit", unit, hero + body)
@@ -341,7 +342,9 @@ def render_root(root: Path, name: str | None = None) -> str:
         extra.append('<div class="callout tone-warn"><b>organize warnings</b><ul class="warn">'
                      + "".join(f"<li>{e(w)}</li>" for w in om["warnings"]) + "</ul></div>")
     if om:
-        extra.append(f'<p class="muted">Organize plan and cell-conservation audit: <a href="{manifest_path.relative_to(root).as_posix()}">{manifest_path.relative_to(root).as_posix()}</a>'
+        extra.append(f'<p class="muted">Organize plan and cell-conservation audit: '
+                     f'<a href="{manifest_path.relative_to(root).as_posix()}">'
+                     f'{manifest_path.relative_to(root).as_posix()}</a>'
                      + (f' · input units from eca-pp: {e(", ".join(u["name"] for u in om.get("input_units", [])))}' if om.get("input_units") else "") + "</p>")
     return _page(f"{title} — eca-rsi run", root, body + "".join(extra))
 

@@ -379,7 +379,8 @@ def to_markdown(items: list[Item], unit_name: str, n_rounds: int) -> str:
 
 
 # colour of a category's card: bad = irreversible, warn = changed the input set or labels, info = advisory
-KIND_TONE = {"degraded": "warn", "convergence": "bad", "removed": "bad", "stress_retained": "warn", "removal_retained": "warn", "sample_excluded": "warn", "reassigned": "warn",
+KIND_TONE = {"degraded": "warn", "convergence": "bad", "removed": "bad", "stress_retained": "warn",
+             "removal_retained": "warn", "sample_excluded": "warn", "reassigned": "warn",
              "policy_excluded": "warn", "upstream_review": "info", "inspect_flag": "info", "plan_warning": "info"}
 
 

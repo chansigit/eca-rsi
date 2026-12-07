@@ -232,7 +232,9 @@ def test_split_experiment_cannot_run_local_qc(tmp_path):
     a = ad.read_h5ad(step / "standardized.h5ad")
     a.obs["tissue"] = ["liver"] * 3 + ["blood"] * 3
     a.write_h5ad(step / "standardized.h5ad")
-    plan = {"analysis_units": [{"name": tissue, "members": [{"source": "A", "obs_filter": {"column": "tissue", "values": [tissue]}}]} for tissue in ("liver", "blood")]}
+    plan = {"analysis_units": [{"name": tissue,
+                                "members": [{"source": "A", "obs_filter": {"column": "tissue", "values": [tissue]}}]}
+                               for tissue in ("liver", "blood")]}
     path = tmp_path / "plan.json"
     write_json(path, plan)
     organize(root, out, path)

@@ -175,7 +175,9 @@ def render(data):
             f'<dl class="facts"><div><dt>Configured models</dt><dd>{len(data["chain"])}</dd></div>'
             f'<div><dt>Fallbacks</dt><dd>{max(0,len(data["chain"])-1)}</dd></div>'
             f'<div><dt>Previously validated</dt><dd>{data["validated_count"]}</dd></div></dl></header>'
-            '<section class="block"><div class="model-tools"><h2>Model routing</h2><button class="btn plain" data-model-action="edit">Edit models</button><button class="btn plain" data-model-action="keys">Check API keys</button></div>'
+            '<section class="block"><div class="model-tools"><h2>Model routing</h2>'
+            '<button class="btn plain" data-model-action="edit">Edit models</button>'
+            '<button class="btn plain" data-model-action="keys">Check API keys</button></div>'
             + controls() +
             f'<p class="lede">Source: {e(data["source"])}</p><div class="model-chain">{chain}</div>'
             + ('<p class="model-note">No fallback is configured.</p>' if len(data['chain']) == 1 else '') + '</section>'
@@ -189,7 +191,8 @@ def render(data):
 def controls():
     return ('<div id="model-admin" class="callout" hidden><label>Management key <input type="password" id="model-admin-key" autocomplete="off"></label>'
             '<button class="btn plain" data-model-action="unlock">Unlock settings</button>'
-            '<p class="model-note">Public edits require the management key stored on the server in <code>~/.config/ecarsi/models-admin-key</code>. This is not a model API key.</p></div>'
+            '<p class="model-note">Public edits require the management key stored on the server in '
+            '<code>~/.config/ecarsi/models-admin-key</code>. This is not a model API key.</p></div>'
             '<p id="model-message" class="model-note" role="status"></p><div id="model-key-results"></div>')
 
 
@@ -202,11 +205,17 @@ def settings(data):
             '<p class="lede">Set these variables in <code>~/.bashrc</code> on the driver host. Keep API keys out of model URLs and this page.</p>'
             f'<pre class="model-code">{e(instructions) if instructions else "No API key variables required by the configured adapters."}</pre>'
             '<p class="model-note">vLLM only needs a key if its server enforces authentication.</p>'
-            '<p class="model-note">The check reports direct assignments in bashrc and variables inherited by this web process. It does not run bashrc, follow sourced files, validate credentials with a provider, or reveal key values. After editing, run <code>source ~/.bashrc</code> before starting a new driver; existing processes keep their old environment.</p>'
+            '<p class="model-note">The check reports direct assignments in bashrc and variables inherited by this '
+            'web process. It does not run bashrc, follow sourced files, validate credentials with a provider, '
+            'or reveal key values. After editing, run <code>source ~/.bashrc</code> before starting a new driver; '
+            'existing processes keep their old environment.</p>'
             '</section>'
-            '<section id="model-edit" class="block" hidden><h2>Edit calling order</h2><p class="lede">First is primary; following entries are fallbacks. API URLs are shared by models using the same backend.</p>'
+            '<section id="model-edit" class="block" hidden><h2>Edit calling order</h2>'
+            '<p class="lede">First is primary; following entries are fallbacks. '
+            'API URLs are shared by models using the same backend.</p>'
             '<div id="model-rows"></div><div class="model-tools"><button class="btn plain" data-model-action="add">Add model</button>'
-            '<button class="btn" data-model-action="save">Save configuration</button><button class="btn plain" data-model-action="cancel">Cancel</button></div></section>')
+            '<button class="btn" data-model-action="save">Save configuration</button>'
+            '<button class="btn plain" data-model-action="cancel">Cancel</button></div></section>')
 
 
 CSS = """
@@ -220,18 +229,21 @@ CSS = """
 .model-check{border-top:1px solid var(--line);padding-top:14px;font-size:var(--t3);color:var(--muted)}.model-check p{margin:6px 0 0}
 .model-note{color:var(--muted);font-size:var(--t3);margin:16px 0 0}
 .model-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.model-tools h2{margin-right:auto}
-.model-code{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--none-bg);padding:16px;border-radius:var(--r);font:var(--t2)/1.6 var(--mono)}
+.model-code{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--none-bg);padding:16px;\
+border-radius:var(--r);font:var(--t2)/1.6 var(--mono)}
 .model-url{overflow-wrap:anywhere;font:var(--t2) var(--mono);color:var(--muted)}
 .model-edit-row{display:grid;grid-template-columns:180px minmax(0,1fr) minmax(0,1.5fr);gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}
 .model-edit-row label{min-width:0;font-size:var(--t3);color:var(--muted)}
-.model-edit-row input,.model-edit-row select,#model-admin-key{display:block;width:100%;font:var(--t3) var(--sans);background:var(--card);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--r);padding:8px;margin-top:5px}
+.model-edit-row input,.model-edit-row select,#model-admin-key{display:block;width:100%;font:var(--t3) var(--sans);\
+background:var(--card);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--r);padding:8px;\
+margin-top:5px}
 .model-edit-row .model-tools{grid-column:1/-1;margin:0}
 @media(max-width:900px){.model-edit-row{grid-template-columns:1fr}}
 @media(max-width:700px){#model-panel{padding:16px}}
 @media(prefers-reduced-transparency:reduce){.model-card{background:var(--card)}}
 """
 
-JS = r"""
+JS = """
 (function(){
  const panel=document.getElementById('model-panel');let generation=0,timer,state,editing=false,managementKey='',pendingAction;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -250,13 +262,24 @@ JS = r"""
   }
  }
  async function post(action,body={}){
-  const r=await fetch('/_models/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Model-Admin':managementKey},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
-  const data=await r.json();if(r.status===403){clearTimeout(timer);el('model-admin').hidden=false;el('model-admin').scrollIntoView({block:'nearest'});el('model-admin-key').focus({preventScroll:true});throw Error('Unlock model settings with the management key first.');}
+  const r=await fetch('/_models/'+action,{method:'POST',\
+headers:{'Content-Type':'application/json','X-Model-Admin':managementKey},body:JSON.stringify(body),\
+signal:AbortSignal.timeout(10000)});
+  const data=await r.json();if(r.status===403){clearTimeout(timer);el('model-admin').hidden=false;\
+el('model-admin').scrollIntoView({block:'nearest'});el('model-admin-key').focus({preventScroll:true});\
+throw Error('Unlock model settings with the management key first.');}
   if(!r.ok)throw Error(data.error||'Request failed');return data;
  }
  function addRow(model={harness:'openai',model:'',url:''}){
   const row=document.createElement('div');row.className='model-edit-row';
-  row.innerHTML=`<label>Backend<select class="model-harness">${['openai','openai@openrouter','openai@vllm'].map(h=>`<option${h===model.harness?' selected':''}>${h}</option>`).join('')}</select></label><label>Model<input class="model-name" value="${esc(model.model)}" autocomplete="off"></label><label>API base URL<input class="model-endpoint" type="url" value="${esc(model.url)}" placeholder="https://provider.example/v1" autocomplete="off"></label><div class="model-tools"><button class="btn plain" data-model-action="up" aria-label="Move model up">↑</button><button class="btn plain" data-model-action="down" aria-label="Move model down">↓</button><button class="btn plain" data-model-action="remove">Remove</button></div>`;
+  row.innerHTML=`<label>Backend<select class="model-harness">${['openai','openai@openrouter','openai@vllm'].map(\
+h=>`<option${h===model.harness?' selected':''}>${h}</option>`).join('')}</select></label>\
+<label>Model<input class="model-name" value="${esc(model.model)}" autocomplete="off"></label>\
+<label>API base URL<input class="model-endpoint" type="url" value="${esc(model.url)}" \
+placeholder="https://provider.example/v1" autocomplete="off"></label>\
+<div class="model-tools"><button class="btn plain" data-model-action="up" aria-label="Move model up">↑</button>\
+<button class="btn plain" data-model-action="down" aria-label="Move model down">↓</button>\
+<button class="btn plain" data-model-action="remove">Remove</button></div>`;
   el('model-rows').appendChild(row);
  }
  async function action(name,button){
@@ -267,10 +290,14 @@ JS = r"""
   if(name==='cancel'){editing=false;await refresh(token);}
   if(name==='up'||name==='down'||name==='remove'){
    const row=button.closest('.model-edit-row');
-   if(name==='remove')row.remove();else if(name==='up'&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);else if(name==='down'&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
+   if(name==='remove')row.remove();\
+else if(name==='up'&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);\
+else if(name==='down'&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
   }
   if(name==='save'){
-   const models=[...panel.querySelectorAll('.model-edit-row')].map(row=>({harness:row.querySelector('.model-harness').value,model:row.querySelector('.model-name').value.trim(),url:row.querySelector('.model-endpoint').value.trim()}));
+   const models=[...panel.querySelectorAll('.model-edit-row')].map(row=>({\
+harness:row.querySelector('.model-harness').value,model:row.querySelector('.model-name').value.trim(),\
+url:row.querySelector('.model-endpoint').value.trim()}));
    await post('save',{models,revision:state.revision});if(token!==generation)return;
    editing=false;await refresh(token);if(token===generation){el('model-message').textContent='Saved.';el('model-message').scrollIntoView({block:'nearest'});}
   }
@@ -281,8 +308,11 @@ JS = r"""
   }
   if(name==='keys'){
    const result=await post('keys');if(token!==generation)return;
-   const labels={present_literal:'Direct non-placeholder value found',not_found:'No direct assignment found',empty_or_placeholder:'Empty or placeholder',indirect:'Indirect expression — not evaluated'};
-   el('model-key-results').innerHTML=result.keys.map(k=>`<p class="model-note"><b>${esc(k.variable)}</b><br>bashrc: ${labels[k.bashrc]}<br>Web process: ${k.process?'Variable present':'Not inherited'}</p>`).join('')||'<p class="model-note">No models configured.</p>';
+   const labels={present_literal:'Direct non-placeholder value found',not_found:'No direct assignment found',\
+empty_or_placeholder:'Empty or placeholder',indirect:'Indirect expression — not evaluated'};
+   el('model-key-results').innerHTML=result.keys.map(k=>`<p class="model-note"><b>${esc(k.variable)}</b><br>\
+bashrc: ${labels[k.bashrc]}<br>Web process: ${k.process?'Variable present':'Not inherited'}</p>`).join('')\
+||'<p class="model-note">No models configured.</p>';
    el('model-message').textContent='Presence check only; no credential was sent to a provider.';
    el('model-key-results').scrollIntoView({block:'nearest'});
   }
@@ -290,7 +320,9 @@ JS = r"""
  panel.addEventListener('click',async event=>{
   const button=event.target.closest('[data-model-action]');if(!button)return;
   const token=generation;button.disabled=true;
-  try{await action(button.dataset.modelAction,button);}catch(e){if(token===generation&&el('model-message')){el('model-message').textContent=e.message;if(el('model-admin').hidden)el('model-message').scrollIntoView({block:'nearest'});}}
+  try{await action(button.dataset.modelAction,button);}\
+catch(e){if(token===generation&&el('model-message')){el('model-message').textContent=e.message;\
+if(el('model-admin').hidden)el('model-message').scrollIntoView({block:'nearest'});}}
   finally{button.disabled=false;}
  });
  window.modelMonitor={close,isOpen:()=>!panel.hidden,open:()=>{close();return refresh(generation);}};

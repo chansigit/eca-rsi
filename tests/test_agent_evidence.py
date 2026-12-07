@@ -243,7 +243,9 @@ def test_inventory_pages_summaries_by_bytes_and_an_exclusion_needs_the_full_prop
     assert entry['qc'] == {'median_genes': 700}
     assert 'doubts' not in json.dumps(page) and len(json.dumps(page)) < 2400   # the summary, not the prose
     from ecarsi.stages.crosssample import compact_qc
-    assert compact_qc({'median_pct_mt': '2.452605724334717', 'median_counts': '5996.5', 'n_cells': '2110', 'decontx_degenerate': 'False'}) == {'median_pct_mt': 2.45, 'median_counts': 6000, 'n_cells': 2110, 'decontx_degenerate': 'False'}
+    assert (compact_qc({'median_pct_mt': '2.452605724334717', 'median_counts': '5996.5', 'n_cells': '2110',
+                        'decontx_degenerate': 'False'})
+            == {'median_pct_mt': 2.45, 'median_counts': 6000, 'n_cells': 2110, 'decontx_degenerate': 'False'})
     monkeypatch.setattr('ecarsi.stages.crosssample.INVENTORY_PAGE_BYTES', len(json.dumps(page[0])) + 10)
     assert [e['sample'] for e in inventory_page(bundle, 0)[0]] == ['s0'] and inventory_page(bundle, 0)[1] == 1
     assert inventory_page(bundle, 2)[1] is None

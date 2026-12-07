@@ -294,7 +294,8 @@ def _unit_body(unit: Path, s: dict, base: str = "") -> str:
     parts.append(f'<section class="block" id="rounds"><h2>Rounds <span class="count">{len(done_rounds)} finished'
                  + (", 1 running" if running_round else "") + f'</span></h2><p class="lede">{EXPLAIN["rounds"]}</p>'
                  + ('<div class="wrap"><table><thead><tr><th class="r">round</th><th class="r">cells in</th><th class="r">cells out</th>'
-                    '<th class="r">removed</th><th class="r">removed %</th><th>decision</th><th>reason</th><th class="r">wall time</th><th>reports</th></tr></thead>'
+                    '<th class="r">removed</th><th class="r">removed %</th><th>decision</th><th>reason</th>'
+                    '<th class="r">wall time</th><th>reports</th></tr></thead>'
                     f'<tbody>{"".join(rows)}</tbody></table></div>' if rows else '<p class="empty">No round started yet.</p>') + "</section>")
 
     # per-sample
@@ -337,9 +338,12 @@ def _unit_body(unit: Path, s: dict, base: str = "") -> str:
                    f'<figcaption>Every label is shown, nothing pooled. Static version: <a href="{ld}/sankey_coarse.png">sankey_coarse.png</a>'
                    f' · <a href="{ld}/cell_ledger.csv">cell_ledger.csv</a> has one row per input cell with its status and labels per stage.</figcaption>')
         else:
-            fig = (f'<figure><a href="{ld}/sankey_coarse.png"><img src="{ld}/sankey_coarse.png" alt="Sankey diagram of coarse cell labels across steps and rounds"></a>'
-                   f'<figcaption><a href="{ld}/cell_ledger.csv">cell_ledger.csv</a> has one row per input cell with its status and labels per stage.</figcaption></figure>')
-        parts.append(f'<section class="block" id="sankey"><h2>Cell identity across steps and rounds <span class="count">coarse labels · through round {last_done[-1]["n"]}</span></h2>'
+            fig = (f'<figure><a href="{ld}/sankey_coarse.png"><img src="{ld}/sankey_coarse.png" '
+                   'alt="Sankey diagram of coarse cell labels across steps and rounds"></a>'
+                   f'<figcaption><a href="{ld}/cell_ledger.csv">cell_ledger.csv</a> '
+                   'has one row per input cell with its status and labels per stage.</figcaption></figure>')
+        parts.append(f'<section class="block" id="sankey"><h2>Cell identity across steps and rounds '
+                     f'<span class="count">coarse labels · through round {last_done[-1]["n"]}</span></h2>'
                      f'<p class="lede">{EXPLAIN["sankey"]}</p>{fig}</section>')
 
     # final UMAP (interactive) — data extracted at release into release/umap.json
@@ -349,7 +353,8 @@ def _unit_body(unit: Path, s: dict, base: str = "") -> str:
         data = umap_text.replace("<", "\\u003c")
         parts.append(f'<section class="block" id="umap"><h2>Final UMAP <span class="count">every released cell · coarse and fine labels</span></h2>'
                      f'<p class="lede">{EXPLAIN["umap"]}</p>'
-                     f'<div id="umap-vis"><p class="umap-status">loading {base}{e(str(umap_p.relative_to(unit)))}… (JavaScript required)</p><div class="umap-row"></div></div>'
+                     f'<div id="umap-vis"><p class="umap-status">loading {base}{e(str(umap_p.relative_to(unit)))}… '
+                     '(JavaScript required)</p><div class="umap-row"></div></div>'
                      f'<script type="application/json" id="umap-data">{data}</script>'
                      f'<script>{UMAP_JS}</script></section>')
 

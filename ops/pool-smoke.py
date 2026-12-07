@@ -24,7 +24,8 @@ while time.time() - start < 400:
         states[status(str(POOL), rid)['state']] = states.get(status(str(POOL), rid)['state'], 0) + 1
     rel = (read(POOL / 'scheduler.json') or {}).get('release') or {}
     print(f"{time.time()-start:5.0f}s {states} release: candidates={rel.get('candidates')} released={rel.get('released')} "
-          f"hq_waiting={rel.get('hq_waiting')} skipped={rel.get('skipped')} gpu_queue={rel.get('gpu_queue_seconds')} measured_at={rel.get('measured_at')}", flush=True)
+          f"hq_waiting={rel.get('hq_waiting')} skipped={rel.get('skipped')} gpu_queue={rel.get('gpu_queue_seconds')} "
+          f"measured_at={rel.get('measured_at')}", flush=True)
     if states.get('succeeded', 0) + states.get('failed', 0) == n:
         break
     time.sleep(10)

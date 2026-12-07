@@ -96,7 +96,9 @@ def test_settings_http_admin_gate_and_no_secret_echo(tmp_path, monkeypatch):
         revision=model_web.snapshot()['revision']
         assert post('save', {'revision':revision,'models':[{'harness':'openai','model':'new','url':'https://example.test/v1'}]}, token)[0] == 200
         assert post('save', {'revision':revision,'models':[]}, token)[0] == 409
-        assert post('save', {'revision':model_web.snapshot()['revision'],'models':[{'harness':'openai','model':'new','url':'https://secret-value@example.test'}]}, token)[0] == 400
+        assert post('save', {'revision':model_web.snapshot()['revision'],
+                             'models':[{'harness':'openai','model':'new','url':'https://secret-value@example.test'}]},
+                    token)[0] == 400
         assert model_web.snapshot()['chain'][0]['model'] == 'new'
     finally:
         server.shutdown()

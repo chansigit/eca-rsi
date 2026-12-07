@@ -1,5 +1,6 @@
 """The JSON files two subsystems share (decision 0004): the fields a writer must put in and a reader
-may rely on -- only those; a field nobody else reads stays out, so older files keep passing. The writer checks before it writes and the reader after it reads, so a change on one side
+may rely on -- only those; a field nobody else reads stays out, so older files keep passing. \
+The writer checks before it writes and the reader after it reads, so a change on one side
 fails at the other's door with the field named, not stages later as a KeyError.
 
 A file names its version in `schema`; a file without one is version 1, as written before this module

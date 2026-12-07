@@ -1,6 +1,7 @@
 """msp.inspect — the host side of cross-sample inspection: the proposal schema, its validation, the batch guard
 and the mapping of verdicts onto obs["_msp_action"] (keep/flag/drop) in integrated.h5ad, plus the subcluster
-operation zoom-in's agent may call (cross-sample has no refinement since #73). The agent session runs in eca-rsi (ecarsi/stages/crosssample.py, through msp.api);
+operation zoom-in's agent may call (cross-sample has no refinement since #73). \
+The agent session runs in eca-rsi (ecarsi/stages/crosssample.py, through msp.api);
 the standalone agent flow was removed with #28.
 
 Verdicts are proposals only: msp.annotate applies the drops. Cells flagged or dropped per sample

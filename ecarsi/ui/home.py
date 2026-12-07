@@ -89,7 +89,9 @@ def _navigator_html(items: dict[str, Path], registry_path: Path, state=_dataset_
             f'<input class="sel" type="checkbox" value="{e(name)}" aria-label="select {e(name)} for unbind">'
             f'<span class="dot {e(st["cls"])}" title="{e(st["stage"])}"></span>'
             f'<span class="nm">{e(short)}</span>'
-            + (f'<span class="cells {e(st["cls"])}" title="{"cells released" if st["cls"] == "released" else "cells left by the last finished round"}">{cells}</span>'
+            + (f'<span class="cells {e(st["cls"])}" '
+               f'title="{"cells released" if st["cls"] == "released" else "cells left by the last finished round"}"'
+               f'>{cells}</span>'
                if cells else "") + "</a>"
         )
     rows = "".join(
@@ -278,7 +280,8 @@ def _home_html(items: dict[str, Path], state=_dataset_state, verdicts: "ControlV
              (_n(totals["cells_released"]) or "0", "cells released", "", "cells-released"),
              (f'{totals["kept"]:.0f}%' if totals["kept"] is not None else "—", "kept in completed datasets", "", "kept")]
     def stat_html(rows):
-        return "".join(f'<div class="stat" data-stat="{key}"><span class="v{" st " + c if c and int(v) else ""}">{e(v)}</span><span class="k">{e(k)}</span></div>'
+        return "".join(f'<div class="stat" data-stat="{key}"><span class="v{" st " + c if c and int(v) else ""}">'
+                       f'{e(v)}</span><span class="k">{e(k)}</span></div>'
                        for v, k, c, key in rows)
     rank = {cls: i for i, (cls, _) in enumerate(DATASET_STATES)}
     rows = []
@@ -358,13 +361,18 @@ def _home_html(items: dict[str, Path], state=_dataset_state, verdicts: "ControlV
         # Cells in climbs far faster than cells released (organize is cheap, release is the
         # whole loop), so on a shared axis its line dwarfs the released line into a flat
         # smear near zero. Hidden by default; the released curve is the one worth reading.
-        '<button type="button" id="hist-show-in" aria-pressed="false" title="cells in rises much faster than cells released and compresses it on a shared axis">show cells in</button>'
-        '<button type="button" id="hist-log" aria-pressed="false" title="space by age instead of by clock, so the newest hours get most of the width">log time</button></div>'
+        '<button type="button" id="hist-show-in" aria-pressed="false" '
+        'title="cells in rises much faster than cells released and compresses it on a shared axis">'
+        'show cells in</button>'
+        '<button type="button" id="hist-log" aria-pressed="false" '
+        'title="space by age instead of by clock, so the newest hours get most of the width">log time</button></div>'
         '<div id="hist" class="hist"></div><div id="hist-tip" class="sk-tip" style="display:none"></div>'
 '</section>'
         f'<section class="block" id="datasets"><h2>Datasets <span class="count" id="ds-n">{len(rows)} units</span></h2>'
-        '<p class="lede">Input counts include declared queued inputs. Cells out shows the latest output count; kept is out / in. Click a column header to sort.</p>'
-        '<div class="toolbar"><label for="ds-q">Filter</label><input id="ds-q" type="search" placeholder="name, collection, species, status…" autocomplete="off"></div>'
+        '<p class="lede">Input counts include declared queued inputs. '
+        'Cells out shows the latest output count; kept is out / in. Click a column header to sort.</p>'
+        '<div class="toolbar"><label for="ds-q">Filter</label>'
+        '<input id="ds-q" type="search" placeholder="name, collection, species, status…" autocomplete="off"></div>'
         f"{table}</section>"
         f'<footer>rendered {time.strftime("%Y-%m-%d %H:%M:%S")} by {APP} (ecarsi serve) from the registry · reload for the current state</footer>'
         f"</main><script>const HISTORY_DATA = {json.dumps(history)};</script>"

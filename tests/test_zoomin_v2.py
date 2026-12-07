@@ -215,7 +215,8 @@ def test_zoom_handoffs_and_exact_global_conservation(tmp_path):
         names=[t['name'] for t in registered['tools']]
         assert 'finalize_annotation' not in names and 'Required order' in registered['prompt']
         assert all(t['parameters']==NO_ARGUMENTS for t in registered['tools'] if t['name']=='annotation_status')
-        assert next(t['parameters'] for t in registered['tools'] if t['name']=='list_evidence')=={'type':'object','properties':{'offset':{'type':'integer','minimum':0}},'required':['offset'],'additionalProperties':False}
+        assert next(t['parameters'] for t in registered['tools'] if t['name']=='list_evidence')=={'type':'object',
+            'properties':{'offset':{'type':'integer','minimum':0}},'required':['offset'],'additionalProperties':False}
         assert ('Pending type clusters' in registered['prompt'])==(kind=='lineage')
         assert ('Stress policy: remove' in registered['prompt'])==(kind=='lineage')
         reads={t['name'] for t in registered['tools'] if t.get('read_only')}

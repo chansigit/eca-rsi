@@ -504,7 +504,8 @@ async def run_worker(client, task_queue, workflow_slots=None, activity_slots=Non
     # in-flight pool request and model turn of this coordinator's workflows, not just bursts.
     with ThreadPoolExecutor(max_workers=activity_slots) as executor:
         async with Worker(client, task_queue=task_queue, max_concurrent_workflow_tasks=workflow_slots,
-                workflows=[OrganizeWorkflow, AgentWorkflow, PersampleWorkflow, SampleWorkflow, CrosssampleWorkflow, ZoominWorkflow, DatasetWorkflow, AnalysisUnitWorkflow],
+                workflows=[OrganizeWorkflow, AgentWorkflow, PersampleWorkflow, SampleWorkflow, CrosssampleWorkflow,
+                           ZoominWorkflow, DatasetWorkflow, AnalysisUnitWorkflow],
                 activities=ACTIVITIES + [agent_step, sample_step, crosssample_step, zoomin_step, dataset_step],
                 activity_executor=executor, max_concurrent_activities=activity_slots):
             await asyncio.Future()
@@ -556,8 +557,10 @@ async def main():
                         "version's queue (ecarsi.resume_queue), from a checkout to the queue of the run they resume")
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("worker")
-    p.add_argument("--workflow-slots", type=int, help="concurrent workflow activations; default 2 to keep polling responsive and bound Python history replay; activities and Pool tasks remain concurrent")
-    p.add_argument("--activity-slots", type=int, help=f"concurrent activities; default {ACTIVITY_SLOTS}, one per in-flight pool request or model turn because check activities long-poll")
+    p.add_argument("--workflow-slots", type=int, help="concurrent workflow activations; default 2 to keep polling "
+                   "responsive and bound Python history replay; activities and Pool tasks remain concurrent")
+    p.add_argument("--activity-slots", type=int, help=f"concurrent activities; default {ACTIVITY_SLOTS}, one per "
+                   "in-flight pool request or model turn because check activities long-poll")
     p = commands.add_parser("start")
     p.add_argument("spec", type=Path)
     p = commands.add_parser("start-agent")

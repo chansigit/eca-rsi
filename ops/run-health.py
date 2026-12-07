@@ -179,7 +179,8 @@ def model_turns(runs, bridge):
             v = [t[key] for t in turns]
             print(f'  {key:6} median {q(v, .5):9.0f}  p90 {q(v, .9):9.0f}  max {max(v):9.0f}')
         rate = [t['out'] / t['lat'] for t in turns if t['lat'] > 5]
-        print(f"  output tokens/s median {q(rate, .5):.1f}; reasoning share of output {sum(t['reason'] for t in turns)/max(1, sum(t['out'] for t in turns)):.0%}; "
+        print(f"  output tokens/s median {q(rate, .5):.1f}; "
+              f"reasoning share of output {sum(t['reason'] for t in turns)/max(1, sum(t['out'] for t in turns)):.0%}; "
               f"submit turns {sum(t['lat'] for t in turns if t['submit'])/3600:.1f} of {sum(t['lat'] for t in turns)/3600:.1f} model-h")
 
 

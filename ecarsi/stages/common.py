@@ -213,13 +213,16 @@ def assemble(prepared_ref, results, destination, stress=True):
         if r['prepared']!=prepared_ref or r['task']!=task or reference(r['table']['path'])!=r['table']:
             raise ValueError('DEG result belongs to different evidence')
         item=plan['plan'][task['plan_index']]
-        out['results'].append((item['key'],'global' if task['cluster'] is None else 'local',task['cluster'],pd.read_csv(r['table']['path'],dtype={'group':str},keep_default_na=False)))
+        out['results'].append((item['key'],'global' if task['cluster'] is None else 'local',task['cluster'],
+                               pd.read_csv(r['table']['path'],dtype={'group':str},keep_default_na=False)))
     for name in bundle['files']:
         if '/' not in name and name.endswith('.csv') and not name.startswith(('deg_','stress_clusters')):
             shutil.copyfile(artifact(bundle,name),destination/name)
     write_deg_results(out,plan['keys'],str(destination),top_n_de=50,stress=stress)
     with DegTables(destination,BASE) as tables:
-        tables.write_database(destination/'deg.sqlite',provenance={'prepared':prepared_ref,'mask':bundle['files']['preannotation_removal.csv'],'coverage':'top 50 per cluster and view'})
+        tables.write_database(destination/'deg.sqlite',
+                              provenance={'prepared':prepared_ref,'mask':bundle['files']['preannotation_removal.csv'],
+                                          'coverage':'top 50 per cluster and view'})
     publish_bundle(destination,'evidence.json',prepared_ref,**{k:v for k,v in bundle.items() if k!='files'},prepared=prepared_ref,comparisons=results)
 
 

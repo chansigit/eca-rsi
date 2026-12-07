@@ -380,7 +380,9 @@ def agent_spec(spec, evidence_ref, phase, parent, types_ref=None):
         prompt += '\nRead every sample inventory and cluster UMAP before deciding. Sample count: ' + str(len(bundle['samples']))
         props['sample_inventory'] = (
             schema({'offset': {'type': 'integer', 'minimum': 0}}),
-            'Read the next page of sample inventories (cells, QC, cluster count, confidence counts, top coarse labels, verdict) with each sample\'s figure and proposal paths. Follow next_offset until null. The full proposal with per-cluster doubts is read_evidence on <sample>/annotation_proposal.json.',
+            'Read the next page of sample inventories (cells, QC, cluster count, confidence counts, top coarse '
+            'labels, verdict) with each sample\'s figure and proposal paths. Follow next_offset until null. '
+            'The full proposal with per-cluster doubts is read_evidence on <sample>/annotation_proposal.json.',
             False,
         )
     else:
@@ -416,7 +418,8 @@ def agent_spec(spec, evidence_ref, phase, parent, types_ref=None):
         'List evidence paths (the prompt already lists the first ones). Follow next_offset until null.',
         False,
     )
-    prompt += '\nUse worker tools for all evidence. Read figures and use the database before submission. Finish by calling submit_decision; no local execution is available.'
+    prompt += ('\nUse worker tools for all evidence. Read figures and use the database before submission. '
+               'Finish by calling submit_decision; no local execution is available.')
     prompt += '\n\n' + checklist('crosssample-inclusion' if phase == 'inclusion' else 'crosssample-annotation')
     state = immutable(
         Path(spec['output_root']) / f'{phase}-{evidence_ref["sha256"][:12]}-state.json',
@@ -753,7 +756,8 @@ def _drop_check(bundle, data, proposal, typed):
 
     base = data.obs[BASE].astype(str)
     pre = load_removal_mask(artifact(bundle, 'preannotation_removal.csv').parent, data)
-    gone = base.isin([str(e['cluster_id']) for e in typed if e['action'] == 'remove'] + [str(e['cluster']) for e in proposal['clusters'] if e['action'] == 'drop'])
+    gone = base.isin([str(e['cluster_id']) for e in typed if e['action'] == 'remove']
+                     + [str(e['cluster']) for e in proposal['clusters'] if e['action'] == 'drop'])
     rest = ~pre & ~gone.to_numpy()
     counts = data.layers['counts'] if 'counts' in data.layers else data.X
 

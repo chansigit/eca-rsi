@@ -126,7 +126,10 @@ def test_numba_site_names_fast_array_utils_types_so_pickle_finds_them(tmp_path):
     probe = ("import pickle, sys; assert 'fast_array_utils' not in sys.modules; "
              "from fast_array_utils._plugins import numba_sparse as m; t = m.TYPES[0]; "
              "assert pickle.loads(pickle.dumps(t)) is t")
-    run = subprocess.run([sys.executable, "-c", probe], env={"PYTHONPATH": f"{site}:{tmp_path}", **{k: v for k, v in os.environ.items() if k == "LD_LIBRARY_PATH"}}, capture_output=True, text=True)
+    run = subprocess.run([sys.executable, "-c", probe],
+                         env={"PYTHONPATH": f"{site}:{tmp_path}",
+                              **{k: v for k, v in os.environ.items() if k == "LD_LIBRARY_PATH"}},
+                         capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
 
 

@@ -437,6 +437,7 @@ def cmd_reload(args: argparse.Namespace) -> int:
     merged = {**current, **incoming}  # entries from the file win on a name clash
     Registry.write_file(reg_path, merged)
     print(
-        f"[serve] {'replaced with' if args.replace else 'merged'} {len(incoming)} entr{'y' if len(incoming) == 1 else 'ies'} from {src} -> {reg_path} ({len(merged)} total)"
+        f"[serve] {'replaced with' if args.replace else 'merged'} {len(incoming)} "
+        f"entr{'y' if len(incoming) == 1 else 'ies'} from {src} -> {reg_path} ({len(merged)} total)"
     )
     return 0

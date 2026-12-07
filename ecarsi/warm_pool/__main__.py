@@ -104,7 +104,8 @@ def main(argv=None):
     pruning.add_argument("listing", type=Path, help="one request id per line, e.g. the by-workflow/ journals of a finished run")
     pruning.add_argument("--result", type=Path, help="also write the counts here (the pool task's declared output)")
     pruning.add_argument("--threads", type=int, default=16)
-    measuring = commands.add_parser("measure", help="per-operation run times and waits from the workers' task journals -> pool/measured.json (the scheduler runs this every half hour)")
+    measuring = commands.add_parser("measure", help="per-operation run times and waits from the workers' task journals "
+                                    "-> pool/measured.json (the scheduler runs this every half hour)")
     measuring.add_argument("--days", type=int, default=3)
     a = p.parse_args(argv)
     if a.command == "init":

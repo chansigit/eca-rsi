@@ -38,7 +38,8 @@ REMOVE_REASONS = ("doublet", "low-quality", "ambient", "stress", "dissociation",
 _CLUSTER_SCHEMA_DOC = """{
   "cluster_id": "<base cluster id, e.g. "7">",
   "coarse_label": "<lineage-level label in English, e.g. 'Fibroblast' / 'Macrophage' / 'Endothelial'>",
-  "fine_label": "<subtype-level label in English, e.g. 'CTHRC1+ matrix fibroblast'; for removed clusters describe what it is, e.g. 'Fibroblast-immune doublet'>",
+  "fine_label": "<subtype-level label in English, e.g. 'CTHRC1+ matrix fibroblast'; \
+for removed clusters describe what it is, e.g. 'Fibroblast-immune doublet'>",
   "merge_target": null | "<another base cluster id this one is part of — same population, not a distinct entity>",
   "evidence": {
     "distinctness": "<step 1: is it distinct from its r1.0 parent / r2.0 siblings? what separates it (local DEG), or nothing?>",

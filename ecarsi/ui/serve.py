@@ -195,7 +195,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except FileExistsError:
                 return self._json(409, {"error": "Configuration changed. Reload before saving."})
             except ValueError:
-                return self._json(400, {"error": "Invalid configuration. Check model names, duplicate entries and HTTP(S) URLs. Never include credentials in URLs. Models on the same backend must share its URL."})
+                return self._json(400, {"error": "Invalid configuration. Check model names, duplicate entries and "
+                                                 "HTTP(S) URLs. Never include credentials in URLs. "
+                                                 "Models on the same backend must share its URL."})
             except Exception:
                 return self._json(503, {"error": "Model configuration could not be read or saved"})
         if path not in ("/_bind", "/_unbind"):

@@ -229,7 +229,8 @@ def restart_records(root, stage, round_number, reason):
                 for name in [L.GEN2_ZOOM, 'ledger', 'ledger-input.json', L.GEN2_PUBLICATION] + [p.name for p in rd.glob('publication-*.json')]:
                     move(Path(L.ROUNDS) / rd.name / name)
         if not moved:
-            raise ValueError(f"{unit.name}: no {stage.replace('_', '-')} record of round {round_number} to restart from; resume-dataset continues a stopped unit")
+            raise ValueError(f"{unit.name}: no {stage.replace('_', '-')} record of round {round_number} "
+                             "to restart from; resume-dataset continues a stopped unit")
         for name in (L.RELEASE, 'release-input.json', 'release.lock', L.GEN2_PUBLICATION):
             move(Path(name))
         restarts.append(dict(attempt=attempt, stage=stage, round=round_number, reason=reason, at=time.time(), moved=moved))
@@ -369,7 +370,8 @@ def dataset_step(action, args):
         if Path(path).resolve() != (root / 'publication.json').resolve() or unit['state'] != 'complete':
             raise ValueError('Release requires this dataset\'s completed unit')
         from .. import stages
-        programs = [stages.program(name) for name in ('release', 'release_state', 'ledger', 'common')] + [stages.PACKAGE / name for name in ('review.py', 'ui/umapdata.py')]
+        programs = ([stages.program(name) for name in ('release', 'release_state', 'ledger', 'common')]
+                    + [stages.PACKAGE / name for name in ('review.py', 'ui/umapdata.py')])
         packet = immutable(root / 'release-input.json', dict(input=source))
         request_id = spec['run_id'] + '.release-' + digest(source)[:16]
         parent = Path(verified(unit['final'])['result']['path']).relative_to(Path(spec['pool_root']) / 'requests').parts[0]

@@ -294,7 +294,8 @@ def test_a_running_round_shows_the_stage_subtotal_and_the_trend_marks_it_unsettl
     # above the ceiling every point sits on the top edge, and the tooltip still tells the truth
     big = index.sparkline([{'n': 1, 'frac': .36, 'settled': True}, {'n': 2, 'frac': .12, 'settled': True},
                            {'n': 3, 'frac': .009, 'settled': True}])
-    assert big.count('cy="3.0" r="2.6"') == 2 and 'cx="3.0"' in big and 'cx="14.0"' in big and 'round 1: 36.00% removed' in big and 'class="sp band-good"' in big
+    assert (big.count('cy="3.0" r="2.6"') == 2 and 'cx="3.0"' in big and 'cx="14.0"' in big
+            and 'round 1: 36.00% removed' in big and 'class="sp band-good"' in big)
     assert (index.trend_band(0.0099), index.trend_band(0.02), index.trend_band(0.05)) == ('band-good', 'band-watch', 'band-high')
     # a band grades one round; it must not be the class that colours a dataset's lifecycle pill
     assert 'released' not in svg and '.released{--st:var(--done)' in index.CSS

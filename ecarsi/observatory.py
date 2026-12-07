@@ -200,14 +200,17 @@ def render_status(report):
     lines = [f"RSI v2 status  {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(now))}  {report['host']}  {report['root']}",
              '', 'CONTROL PLANE']
     scheduler = report['scheduler']
-    lines.append(f"  scheduler  {scheduler.get('state', 'unknown'):8s} {scheduler.get('host', '?'):16s} scan {scheduler.get('dispatch_scan_seconds', 0):.1f} s  seen {ago(scheduler.get('observed_at'))}")
+    lines.append(f"  scheduler  {scheduler.get('state', 'unknown'):8s} {scheduler.get('host', '?'):16s} "
+                 f"scan {scheduler.get('dispatch_scan_seconds', 0):.1f} s  seen {ago(scheduler.get('observed_at'))}")
     bridge = report['bridge']
     counts = bridge.get('counts', {})
     lines.append(f"  bridge     in flight {bridge.get('running', 0)}/{bridge.get('concurrency', '?')}  queued {counts.get('queued', 0)}  "
-                 f"replies {counts.get('reply_saved', 0)}  failed {counts.get('failed', 0)}  scan {bridge.get('dispatch_scan_seconds', 0):.1f} s  seen {ago(bridge.get('updated_at'))}")
+                 f"replies {counts.get('reply_saved', 0)}  failed {counts.get('failed', 0)}  "
+                 f"scan {bridge.get('dispatch_scan_seconds', 0):.1f} s  seen {ago(bridge.get('updated_at'))}")
     for model in bridge.get('models', []):
         lines.append(f"    {model['model'].get('model', '?'):32s} {model.get('state', '?'):9s} in flight {model.get('in_flight', 0):3d}  "
-                     f"last {model.get('last_latency_seconds') or 0:6.1f} s  ok {model.get('successes', 0)}  fail {model.get('failures', 0)}  timeout {model.get('timeouts', 0)}")
+                     f"last {model.get('last_latency_seconds') or 0:6.1f} s  ok {model.get('successes', 0)}  "
+                     f"fail {model.get('failures', 0)}  timeout {model.get('timeouts', 0)}")
     temporal = report.get('temporal')
     if temporal:
         if 'error' in temporal:
@@ -219,14 +222,17 @@ def render_status(report):
     lines.append('  id   host          job        cpus   used   mem GiB   node mem GiB   tasks  time left  seen          gpu  util  gpu mem GiB')
     for w in report['workers']:
         used = f"{w['cpu_cores_used']:5.1f}" if w['cpu_cores_used'] is not None else '    ?'
-        mem = f"{w['memory_gb']:6.0f}   " + (f"{w['node_memory_used_gb']:5.0f}/{w['node_memory_gb']:<5.0f}" if w['node_memory_used_gb'] is not None else '     ?     ')
+        mem = f"{w['memory_gb']:6.0f}   " + (f"{w['node_memory_used_gb']:5.0f}/{w['node_memory_gb']:<5.0f}"
+                                            if w['node_memory_used_gb'] is not None else '     ?     ')
         left = f"{w['hours_left']:6.1f} h" if w['hours_left'] is not None else '       ?'
         seen = f"{w['seen_seconds_ago']:.0f} s" if w['seen_seconds_ago'] is not None else 'no telemetry'
         gpu = ''
         if w['gpus']:
             gpu = f"  {w['gpus']:3d}  " + (f"{w['gpu_percent']:3.0f} %  {w['gpu_memory_used_gb']:5.1f}/{w['gpu_memory_gb']:<5.1f}"
                                           if w.get('gpu_percent') is not None else 'no telemetry')
-        lines.append(f"  {w['id']:<4} {w['host']:13s} {str(w['slurm_job_id'] or '?'):10s} {w['cpus']:3d}   {used}   {mem}    {str(w['running_tasks'] if w['running_tasks'] is not None else '?'):>5s}  {left}  {seen}{gpu}")
+        lines.append(f"  {w['id']:<4} {w['host']:13s} {str(w['slurm_job_id'] or '?'):10s} {w['cpus']:3d}   "
+                     f"{used}   {mem}    {str(w['running_tasks'] if w['running_tasks'] is not None else '?'):>5s}  "
+                     f"{left}  {seen}{gpu}")
     for state in ('running', 'waiting'):
         jobs = report['jobs'].get(state, {'total': 0, 'by_class': {}, 'by_dataset': {}})
         lines += ['', f"POOL {state.upper()} {jobs['total']}  " + ', '.join(f"{k} {v}" for k, v in sorted(jobs['by_class'].items(), key=lambda kv: -kv[1]))]
@@ -248,7 +254,9 @@ def render_status(report):
     if sessions:
         lines += ['', f"SESSIONS (last {sessions['hours']:g} h)"]
         for kind, v in sorted(sessions['sessions'].items()):
-            lines.append(f"  {kind:6s} started {v['started']:4d}  finished {v['finished']:4d}  turns p50 {v['turns_p50'] if v['turns_p50'] is not None else '-':>3}  max {v['turns_max'] if v['turns_max'] is not None else '-':>3}")
+            lines.append(f"  {kind:6s} started {v['started']:4d}  finished {v['finished']:4d}  "
+                         f"turns p50 {v['turns_p50'] if v['turns_p50'] is not None else '-':>3}  "
+                         f"max {v['turns_max'] if v['turns_max'] is not None else '-':>3}")
         for op, v in sorted(sessions['submissions'].items()):
             total = v['accepted'] + v['rejected']
             lines.append(f"  {op:18s} accepted {v['accepted']:4d}  rejected {v['rejected']:4d}  ({100 * v['rejected'] / max(1, total):.0f} %)")
@@ -282,7 +290,8 @@ def release_rows(roots):
 
 
 def render_releases(rows):
-    lines = [f"{'dataset':<30} {'unit':<14} {'input':>7} {'osp qc':>6} {'rounds':>6}  {'removal % per round':<34} {'final':>7} {'kept':>5}  reason | review kinds"]
+    lines = [f"{'dataset':<30} {'unit':<14} {'input':>7} {'osp qc':>6} {'rounds':>6}  {'removal % per round':<34} "
+             f"{'final':>7} {'kept':>5}  reason | review kinds"]
     for r in rows:
         n = r['n_input'] or 0
         def pct(v):
@@ -290,7 +299,8 @@ def render_releases(rows):
         per = ' '.join(f"{100 * (s['frac'] or 0):.1f}" for s in r['rounds'])
         review = ' '.join(f"{k}={v}" for k, v in sorted(r['review'].items(), key=lambda kv: -kv[1]))
         lines.append(f"{(r['dataset'] or '')[:30]:<30} {r['unit'][:14]:<14} {n:>7} {pct(r['osp_removed']):>6} {len(r['rounds']):>6}  "
-                     f"{per[:34]:<34} {r['n_survived'] or 0:>7} {pct(r['n_survived']):>5}  {'FORCED ' if r['forced'] else ''}{(r['reason'] or '')[:48]} | {review}")
+                     f"{per[:34]:<34} {r['n_survived'] or 0:>7} {pct(r['n_survived']):>5}  "
+                     f"{'FORCED ' if r['forced'] else ''}{(r['reason'] or '')[:48]} | {review}")
     return '\n'.join(lines)
 
 
@@ -329,13 +339,16 @@ def token_rows(bridge_root):
 
 def render_tokens(rows):
     kinds = ("org", "osp", "cross", "zoom")
-    lines = [f"{'run':<26} {'dataset':<26} {'turns':>6} {'tokens in':>12} {'tokens out':>11} {'in/turn':>8}  " + " ".join(f"{k:>5}" for k in kinds) + "  models"]
+    lines = [f"{'run':<26} {'dataset':<26} {'turns':>6} {'tokens in':>12} {'tokens out':>11} {'in/turn':>8}  "
+             + " ".join(f"{k:>5}" for k in kinds) + "  models"]
     total = dict(turns=0, tokens_in=0, tokens_out=0)
     for r in rows:
         for k in total:
             total[k] += r[k]
-        lines.append(f"{r['run'][:26]:<26} {r['dataset'][:26]:<26} {r['turns']:>6} {r['tokens_in']:>12,} {r['tokens_out']:>11,} {r['tokens_in'] // max(1, r['turns']):>8,}  "
-                     + " ".join(f"{r['kinds'].get(k, 0):>5}" for k in kinds) + "  " + ", ".join(f"{m} {n}" for m, n in sorted(r["models"].items(), key=lambda kv: -kv[1])))
+        lines.append(f"{r['run'][:26]:<26} {r['dataset'][:26]:<26} {r['turns']:>6} {r['tokens_in']:>12,} "
+                     f"{r['tokens_out']:>11,} {r['tokens_in'] // max(1, r['turns']):>8,}  "
+                     + " ".join(f"{r['kinds'].get(k, 0):>5}" for k in kinds) + "  "
+                     + ", ".join(f"{m} {n}" for m, n in sorted(r["models"].items(), key=lambda kv: -kv[1])))
     lines.append(f"{'TOTAL':<53} {total['turns']:>6} {total['tokens_in']:>12,} {total['tokens_out']:>11,} {total['tokens_in'] // max(1, total['turns']):>8,}")
     return "\n".join(lines)
 
@@ -362,8 +375,11 @@ def productivity_rows(root, pool_root=None):
 def render_productivity(rows):
     def fmt(v, w=5):
         return f"{v:{w}.0f}" if isinstance(v, (int, float)) else " " * (w - 1) + "-"
-    lines = [f"node productivity  {time.strftime('%Y-%m-%d %H:%M:%S')}  (efficiency %: earned standard core-hours / cores x time on duty; speed: earned / granted, 1 = pool-typical)",
-             f"{'node':14s} {'cores':>5s} {'eff15m':>6s} {'eff4h':>6s} {'spd15m':>6s} {'spd4h':>6s} {'core-h4h':>8s} {'done15m':>7s} {'done4h':>6s} {'fail4h':>6s}"]
+    lines = [f"node productivity  {time.strftime('%Y-%m-%d %H:%M:%S')}  "
+             "(efficiency %: earned standard core-hours / cores x time on duty; "
+             "speed: earned / granted, 1 = pool-typical)",
+             f"{'node':14s} {'cores':>5s} {'eff15m':>6s} {'eff4h':>6s} {'spd15m':>6s} {'spd4h':>6s} "
+             f"{'core-h4h':>8s} {'done15m':>7s} {'done4h':>6s} {'fail4h':>6s}"]
     for r in rows:
         def speed(v):
             return f"{v:6.2f}" if isinstance(v, (int, float)) else "     -"
