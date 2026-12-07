@@ -57,3 +57,9 @@ numbered, a cluster that is not connected (by its edges of positive weight) is s
 every mode on CPU and GPU; only runs that had such a cluster change (3 of 84 on its seven test graphs, modularity
 +0.000001 to +0.000003), the rest give 0.2.0's labels bit for bit, at 1-3 % more CPU time. `eca_leiden.gpu.available()`
 is False on compute capability 6.x cards (TITAN Xp, P100), where 0.2.0 crashed; ECA-RSI does not use the GPU mode.
+Since 2026-12-07 it pins v0.2.2's, `0.2.2+gf42d3bb` (commit f42d3bb, sha256 3a3028fd...32f5; per its session): the
+union-find of 0.2.1's split had a thread race in its last step that now and then left one cell as a cluster of its own
+(seen on an L40S, LiveJournal graph, deterministic mode: 2,492 clusters instead of 2,491 in 1-2 of 8-12 calls; the CPU
+code had the same window, never seen); the last step now only reads up to the root and writes the cell's own entry.
+A call the race did not hit gives 0.2.1's labels bit for bit; one it hit loses only the extra single-cell cluster.
+Interface and defaults unchanged.

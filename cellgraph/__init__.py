@@ -23,7 +23,7 @@ import scipy.sparse as sp
 def threads() -> int:
     """The CPUs this process may use: its affinity mask (the pool pins each task to its own, warm_pool --pin), not the
     node's core count. No engine import or call widens it (checked 2026-12-07 with eca-pca 0.1.4, eca-neighbors 0.0.2,
-    eca-umap 0.1.3, eca-leiden 0.2.1, eca-harmony 0.2.5, eca-deg 0.1.4, eca-doublet 0.1.0, scanpy); brisc's import and
+    eca-umap 0.1.3, eca-leiden 0.2.2, eca-harmony 0.2.5, eca-deg 0.1.4, eca-doublet 0.1.0, scanpy); brisc's import and
     eca-harmony's before 0.2.2 did."""
     return max(1, len(os.sched_getaffinity(0)))
 

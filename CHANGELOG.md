@@ -5,6 +5,8 @@
 - eca-deg 0.1.4 and eca-pca 0.1.4 in the science lock (owner 2026-12-07: "dev上先接入"): both faster on a GPU, CPU
   results unchanged; eca-deg's GPU results unchanged too, eca-pca's GPU bits differ from 0.1.3's. After a GPU DEG call
   `cellgraph` gives eca-deg's kept device memory back. Needs a new compute image.
+- eca-leiden 0.2.2 in the science lock: 0.2.1's split of a cluster into its connected pieces had a thread race that
+  now and then left one cell as a cluster of its own; labels otherwise 0.2.1's bit for bit.
 
 ## 0.5.1 — 2026-12-07
 
