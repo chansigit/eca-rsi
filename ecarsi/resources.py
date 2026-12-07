@@ -1,12 +1,9 @@
-"""What this process may actually use — inside a Slurm allocation the node's
-totals are a lie (os.cpu_count() reports the node's 32 cores while the job
-was given 8; psutil sees 250 GB while --mem was 48G). Nothing here needs the
-caller to pass anything in: CPU comes from the scheduler-set affinity mask,
-memory from the enforced cgroup limit (walking up the hierarchy and taking
-the tightest bound — Slurm's step cgroup can be tighter than the job's).
-Outside a cgroup/affinity-restricted environment both fall back to the
-machine totals. Used for parallelism decisions (integrate's DEG pool, zmip's
-per-lineage concurrency)."""
+"""The memory this process may actually use: inside a Slurm allocation the
+node's total is a lie (psutil sees 250 GB while --mem was 48G). It comes from
+the enforced cgroup limit, walking up the hierarchy and taking the tightest
+bound (Slurm's step cgroup can be tighter than the job's), and falls back to
+the machine's RAM outside one. The warm pool checks a worker's memory budget
+against it (warm_pool/allocation.py, warm_pool/slurm.py)."""
 
 from __future__ import annotations
 
@@ -14,33 +11,6 @@ import contextlib
 import os
 
 _UNLIMITED = 1 << 60  # cgroup v1 reports ~9.2e18 for "no limit"
-
-
-def _env_int(name: str) -> int | None:
-    try:
-        v = int(os.environ.get(name, ""))
-        return v if v > 0 else None
-    except ValueError:
-        return None
-
-
-def available_cpus() -> int:
-    """CPUs this process may use: the scheduler affinity mask (what Slurm /
-    docker --cpuset actually grant), capped by MSP_MAX_THREADS when a parent
-    that runs several of us side by side (zmip's lineage pool) sets it. Never
-    raises: no affinity API (macOS), no /proc, or a container that hides it
-    all fall back to os.cpu_count(), then to 1."""
-    try:
-        n = len(os.sched_getaffinity(0))  # type: ignore[attr-defined]
-    except Exception:
-        n = 0
-    if n <= 0:
-        try:
-            n = os.cpu_count() or 1
-        except Exception:
-            n = 1
-    cap = _env_int("MSP_MAX_THREADS")
-    return max(1, min(n, cap) if cap else n)
 
 
 def _cgroup_memory_limits(proc_cgroup: str = "/proc/self/cgroup", sysfs: str = "/sys/fs/cgroup") -> list[int]:
@@ -97,26 +67,3 @@ def available_memory_bytes() -> int:
         phys = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
     candidates = [v for v in [*limits, phys] if v > 0]
     return min(candidates) if candidates else 8 << 30
-
-
-def current_rss_bytes() -> int:
-    """This process's resident set (0 when /proc is unavailable)."""
-    try:
-        with open("/proc/self/status") as fh:
-            for line in fh:
-                if line.startswith("VmRSS:"):
-                    return int(line.split()[1]) * 1024
-    except Exception:
-        pass
-    return 0
-
-
-def describe() -> str:
-    return (
-        f"{available_cpus()} cpu(s), {available_memory_bytes() / 2**30:.1f} GiB memory available to this "
-        f"process (rss {current_rss_bytes() / 2**30:.1f} GiB)"
-    )
-
-
-if __name__ == "__main__":
-    print(describe())
