@@ -156,7 +156,6 @@ The multinode test requires two Slurm hosts, SSH, and the same mounted paths.
 
 The GPU test uses synthetic GPU descriptors.
 
-Run `warm_pool.replay --root <pool> --day <day>` to replay a day's task journals under a release policy.
 ## History
 
 See [docs/history/WARM_POOL_ACCEPTANCE_20260915.md](../history/WARM_POOL_ACCEPTANCE_20260915.md) for the September 2026 acceptance records.

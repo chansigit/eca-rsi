@@ -70,8 +70,7 @@ Changing models must preserve compatible context and existing accepted decisions
 The [Agent Bridge design](../design/agent-bridge/index.html) specifies per-provider-call
 admission, durable reply/tool boundaries, configuration reload and recovery.
 Start with one asynchronous Bridge dispatcher; adapter subprocesses are internal
-executors. Existing whole-session `run_agent()` wrappers and process-local model
-fallback do not establish this contract. Each eligible backend must demonstrate
+executors. Each eligible backend must demonstrate
 per-call quota control and persisted tool-boundary resumption. Unknown provider
 completion remains explicit; recorded usage and estimated usage remain separate.
 

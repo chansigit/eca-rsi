@@ -32,7 +32,7 @@ control-plane.sh host-code                            # unpack the snapshot to $
 
 - The `start` command logs the active eca-rsi version in `control-logs/identity.log`. Set `CODE=<checkout>` for development. The checkout appears first on `PYTHONPATH` and shadows `/opt/eca-rsi`. Production code reaches the plane as a published version (decision 0019, INSTALL.md A.10); a rebuilt image is needed only for the environments and the shared components.
 - Set directory permissions under `BASE` to mode `0700`. Create `bridge/requests` before the first start.
-- Set `TEMPORAL_PORT`, `DATABASE_PORT`, `UI_PORT`, and `TASK_QUEUE` if another control plane shares the host. The `TEMPORAL_DYNAMIC_CONFIG` variable names a hot-reloaded Temporal dynamic configuration YAML file. The `STAGE_LIMIT_FLOORS` variable raises `max_in_flight_deg` and `max_in_flight_lineages` for every dataset.
+- Set `TEMPORAL_PORT`, `DATABASE_PORT`, `UI_PORT`, and `TASK_QUEUE` if another control plane shares the host. The `TEMPORAL_DYNAMIC_CONFIG` variable names a hot-reloaded Temporal dynamic configuration YAML file. The `STAGE_LIMIT_FLOORS` variable raises `max_in_flight_lineages` for every dataset.
 - The `COORDINATORS` variable sets the number of coordinator processes (default: 4). Allocate 96 GB of memory to the control plane. Each coordinator process uses 6–7 GB.
 
 Start Periscope from the compute image using `ops/start-periscope.sh` from the deployment directory. It listens on `127.0.0.1`; reach it through your own `ssh -L` forward.
@@ -88,7 +88,7 @@ Moving Temporal or PostgreSQL into an image changed the binary bytes because of 
 - **Never change a pinned stage file in place.** Requests pin program files by content; a changed file fails queued requests and active sessions. Published versions never change (decision 0019), which is why new code ships as a new version.
 - **`pandas<3` is pinned.** In pandas 3, Copy-on-Write returns read-only arrays from `Series.values`. This behavior broke OSP quality control actions, even though every test passed.
 - **`scikit-image` is installed explicitly.** eca-doublet and rapids-singlecell require it.
-- **`HARNESS=claude` needs the Claude Code CLI.** The control image includes claude-agent-sdk with the bundled CLI. The default configuration `HARNESS=openai` requires no extra packages.
+- **claude-agent-sdk stays in the control image** (owner 2026-12-06: keep the way back to Claude open), with its bundled CLI and its mcp dependencies, though no code calls it since 0.5.0: the model turns run on the OpenAI Agents SDK.
 - **Run in-image checks from `/tmp` or with `PYTHONSAFEPATH=1`.** A repository checkout in the current directory shadows the image snapshot.
 - **A SIF is never edited in place.** The pool runtime records the SIF sha256 hash. A patched file invalidates every stage that verifies against this hash. To change the image, write a new file.
 

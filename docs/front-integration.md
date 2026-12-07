@@ -106,6 +106,6 @@ bash ops/runsci-dev.sh -m pytest -q tests/test_front_integration.py tests/test_o
 [history/FRONT_VALIDATION.md](history/FRONT_VALIDATION.md) contains the September 2026 validation record. [history/FRONT_COMPATIBILITY.json](history/FRONT_COMPATIBILITY.json) lists the source revisions tested during that validation.
 ## Bridge compatibility layer
 
-eca-rsi imports the agent runtime from `harness_bridge` (in this repository since decision 0018). Its `ecarsi.harness` compatibility shim was removed in 0.4.3 and osp's with #28; no kernel imports the bridge (`tests/test_layers.py`).
+eca-rsi takes the provider settings of its model turns from `harness_bridge` (in this repository since decision 0018; since 0.5.0 nothing else of it). Its `ecarsi.harness` compatibility shim was removed in 0.4.3 and osp's with #28; no kernel imports the bridge (`tests/test_layers.py`).
 
-The CLI calls `configure_logging("ecarsi", stream=sys.stderr)` at entry. Library functions do not reconfigure logging. The bridge's `ensure_logging` respects existing handlers. The bridge's third-party dependencies are the `agent` and `deepseek` extras of `pyproject.toml`.
+The CLI calls `configure_logging("ecarsi", stream=sys.stderr)` at entry. Library functions do not reconfigure logging. The bridge's `ensure_logging` respects existing handlers. The bridge's third-party dependencies are the `agent` extra of `pyproject.toml`.

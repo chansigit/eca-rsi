@@ -30,12 +30,11 @@ The stage starts automatically inside a dataset workflow. For standalone use, ru
 ```bash
 python -m ecarsi.control --service-root <control> --task-queue <queue> start-zoomin spec.json
 python -m ecarsi.control --service-root <control> --task-queue <queue> status-zoomin RUN_ID
-python -m ecarsi.control --service-root <control> set-deg-limit zoom-in RUN_ID 16
 ```
 
-Include `run_id` and `dataset_id` in the spec. Include an SHA-256 `input` reference to the completed cross-sample publication. Set a fresh absolute `output_root`. Include `pool_root`, `bridge_root`, `max_in_flight_lineages` and `max_in_flight_deg`. Set `prepare_budget`, `subset_budget`, `compute_budget`, `deg_budget`, `tool_budget` and `merge_budget`. For each budget, use positive integers for `cpus`, `memory_mb` and `timeout_seconds`. In `config`, include `batch_col`, `species`, `tissue`, `min_cells`, `n_top_genes`, `n_pcs`, `n_neighbors`, `compute_backend`, `gpu_min_cells`, `gpu_memory_mb` and `max_refinements`. Match the species and sample key to the accepted cross-sample run.
+Include `run_id` and `dataset_id` in the spec. Include an SHA-256 `input` reference to the completed cross-sample publication. Set a fresh absolute `output_root`. Include `pool_root`, `bridge_root`, and `max_in_flight_lineages`. Set `prepare_budget`, `subset_budget`, `compute_budget`, `deg_budget`, `tool_budget` and `merge_budget`. For each budget, use positive integers for `cpus`, `memory_mb` and `timeout_seconds`. In `config`, include `batch_col`, `species`, `tissue`, `min_cells`, `n_top_genes`, `n_pcs`, `n_neighbors`, `compute_backend`, `gpu_min_cells`, `gpu_memory_mb` and `max_refinements`. Match the species and sample key to the accepted cross-sample run.
 
-CPU comparisons use the same measured memory estimator as cross-sample. `set-deg-limit` survives coordinator restarts. It preserves dispatched work.
+DEG memory follows the same rule as cross-sample (decision 0037).
 
 Resume accepts only a failed workflow. Its saved spec and input must remain unchanged. Reconcile its external outcomes before resuming. Resume reuses accepted pool and bridge results.
 ## History

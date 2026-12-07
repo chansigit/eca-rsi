@@ -35,7 +35,7 @@ ops/                the deployment scripts ($BASE/ops links here; ops/README.md)
 
 Boundaries (0014, `tests/test_layers.py`): only `ecarsi/stages/` uses the kernels, and only through `osp.api`, `msp.api`, `zmip.api`; a name the stages need goes into that kernel's `api` module first. The pool, agents, stages and Periscope never import orchestration; the shared modules import no part; see the test for the full table.
 
-The kernels are osp, msp, and zmip, top-level packages of this repository (0018). The osp kernel performs per-sample QC, clustering, and annotation. The msp kernel performs cross-sample integration, inspection, and annotation. The zmip kernel performs lineage zoom-in. The zmip kernel reuses the DEG, evidence, and report code from the msp kernel; msp uses `standissect_lite` for fragments; osp and msp share `genesets` (0020: the stress panel and the mitochondrial genes, one rule for every species) and `violins` (their QC violin plots, drawn with matplotlib alone). `harness_bridge` is the agent runtime. Their tests are in `tests/<package>/`; `test_layers` says what each may import (none imports `ecarsi`; since #28 none runs agents or imports `harness_bridge`).
+The kernels are osp, msp, and zmip, top-level packages of this repository (0018). The osp kernel performs per-sample QC, clustering, and annotation. The msp kernel performs cross-sample integration, inspection, and annotation. The zmip kernel performs lineage zoom-in. The zmip kernel reuses the DEG, evidence, and report code from the msp kernel; msp uses `standissect_lite` for fragments; osp and msp share `genesets` (0020: the stress panel and the mitochondrial genes, one rule for every species) and `violins` (their QC violin plots, drawn with matplotlib alone). `harness_bridge` holds the providers of the model turns (the turns run in `ecarsi/agent/session.py` on the OpenAI Agents SDK). Their tests are in `tests/<package>/`; `test_layers` says what each may import (none imports `ecarsi`; since #28 none runs agents or imports `harness_bridge`).
 
 Run directory layout (one run = one dataset):
 
@@ -58,7 +58,7 @@ Layers, module map and mechanisms: [docs/control-plane/ARCHITECTURE.md](docs/con
 - **Scheduling** (0006): HQ priority = class base (agent 1000, tool 800, work 0) + 10 × cpus; `infeasible: <reason>` when no live worker can hold a request. A request of more than one CPU may start on its memory's share of the pool's CPUs when its whole grant is not free (HQ resource variant, 0038). A stage's DEG comparisons are one request on eca-deg (decision 0031, `control/common.py` `deg_batches`).
 - **Pinned files** (0005): pool requests pin their version's stage files (`ecarsi/stages/*`, `ecarsi/agent/session.py`), and a version never changes, so sessions in flight are safe; never edit anything under `versions/`. Switch images only when `ops/count-wf.py` reports 0 running executions.
 - **Workflows** (0003): a version replays only the histories of its own queue, so a changed workflow ships as a new version without `patched` branches or a replay check (the old `deprecate_patch` lines went with 0019). Every child workflow (unit, per-sample, each sample, cross-sample, zoom-in) starts on the current version's queue when that version has a coordinator, else on its parent's (0022: `common.start_child` asks the `before_child` activity; each stage record names its version, a publication lists `versions`); no other workflow code names a task queue (`tests/test_versions.py`), and nothing may read files at workflow-module import (Temporal's sandbox; same test). Cross-sample and zoom-in continue as new past 5,000 history events (`progress['history_limit']` lowers it, for tests). Workflow tests run the real classes on Temporal's time-skipping test server with fake activities and child workflows registered by name (`tests/temporal_env.py`); no test patches `ecarsi.control` or `temporalio.workflow`.
-- **Sessions**: protocol 2 (portable history; legacy protocol-1 restores fill `annotations: []`). A failed session restarts once (`-r2`, same evidence); a second failure skips the sample (label `unannotated`, needs_review `agent_skipped`) or the lineage (keeps cross-sample labels). Cross-sample sessions never skip. A stage fails when skipped cells exceed 10 % of its input (`SKIPPED_CELL_LIMIT`).
+- **Sessions**: protocol 2, the only one (portable history). A failed session restarts once (`-r2`, same evidence); a second failure skips the sample (label `unannotated`, needs_review `agent_skipped`) or the lineage (keeps cross-sample labels). Cross-sample sessions never skip. A stage fails when skipped cells exceed 10 % of its input (`SKIPPED_CELL_LIMIT`).
 - **Two zones** (0009): `start-dataset` fills the spec key `storage` from `results.json`. A `dataset.display` pool task (tool class) syncs the display zone after every stage; the final sync archives the work tree to `<archive_root>/<collection>/<dataset>/<run_id>.tar.gz`. Syncs are not awaited; a failed sync never fails a run. Old runs were normalized into `$OAK/eca-rsi/{display,work}` (`.tar.zst`).
 - **Pruner**: deletes the pool requests of finished runs. Failed runs keep their requests and their Periscope row until a later run of the same dataset completes.
 - **Hard cases** (0021): the `published` sync first freezes every hard agent session (restarted, context reset, 2+ rejected submissions) with its evidence into `<archive_root>/_cases/<collection>/<dataset>/<run>/`, before the pruner can delete the requests; bounds and rules are constants in `ecarsi/stages/cases.py`.
@@ -83,15 +83,13 @@ Layers, module map and mechanisms: [docs/control-plane/ARCHITECTURE.md](docs/con
 
 ## Environment variables
 
-Agent models come from the catalog `~/.config/ecarsi/models.json` (`ECA_MODEL_CATALOG` for another file). For every call the model-turn service sets the bridge's selection variables itself (`AGENT_MODEL_POOL`, the provider URL; `ecarsi/agent/dispatch.py`). What remains for the owner:
+Agent models come from the catalog `~/.config/ecarsi/models.json` (the bridge's `init --catalog`; `ECA_MODEL_CATALOG` for Periscope's editor): provider (`openai`, `openai@ark`, `openai@openrouter`, `openai@vllm`), model and URL, in calling order. The services and pool tasks run under `--cleanenv`, so the owner's shell variables do not reach them; what remains:
 
 | Variable | Meaning |
 |---|---|
 | `ARK_API_KEY`, `OPENROUTER_API_KEY`, `VLLM_API_KEY` | Provider keys, in `~/.config/ecarsi/keys.env` (mode 600; `ECA_KEYS_FILE` for another file) or `~/.bashrc`; the runners and pool turns read them there. A catalog entry with its own `url` and `key_env` (e.g. `ARK_PLAN_API_KEY`) uses that variable (#54). |
-| `OPENAI_AGENTS_API` | The options are `responses` and `chat_completions`. The default value is `responses`. |
-| `OPENAI_AGENTS_MAX_NUDGES`, `OPENAI_AGENTS_MAX_CONTEXT_RESETS` | The default value is 2 for each variable. |
-| `OPENAI_AGENTS_SERVER_STATE` | The default value is 1. This value enables incremental Responses continuation. |
-| `MSP_COMPUTE_ENDPOINT` | The control-plane path pins `local`. |
+
+The rest is code: Responses (`OPENAI_AGENTS_API`, read when a session is created, defaults to `responses`), two fresh conversations after the provider rejects a transcript (`MAX_CONTEXT_RESETS`, `control/coordinator.py`).
 
 ## Versions
 

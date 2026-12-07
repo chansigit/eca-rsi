@@ -1,6 +1,6 @@
 # Model-turn service (`ecarsi.agent`)
 
-`ecarsi.agent` manages the durable inbox for model turns, model health, routing, and admission. The run directory that stores its state is named `bridge`. The external package agent-harness-bridge (`harness_bridge`) executes each turn as the model runtime. This document refers to `harness_bridge` as "the bridge" only where the code does.
+`ecarsi.agent` manages the durable inbox for model turns, model health, routing, and admission. The run directory that stores its state is named `bridge`. Each turn runs in `ecarsi/agent/session.py` on the OpenAI Agents SDK; `harness_bridge` only supplies the provider (endpoint, key, client, model) of a catalog entry. This document refers to `harness_bridge` as "the bridge" only where the code does.
 
 Every model call runs as a bounded task. It runs on a warm pool worker or in a resident runner. The coordinator validates tool requests. Then, the coordinator submits the registered programs as separate pool tasks.
 
@@ -10,8 +10,7 @@ A model wait uses a small worker budget. Heavy programs keep their own budgets f
 
 A stage program creates a session. The session includes a prompt, a tool list, a completion tool, and an evidence reference. The coordinator drives the session turn by turn through `run_agent`.
 
-- **Protocol 2 (default).** The session keeps a portable conversation record. This record contains public messages, tool calls, and verified tool results. When you switch the model, the coordinator resends only the pending turn with this record. Completed tools never run again.
-- **Protocol 1 (legacy).** Older sessions restore the SDK run state. The restore procedure fills empty `annotations` lists for text blocks. The OpenAI Agents SDK from 0.22.1 validates restored messages, but Doubao replies do not include annotations. The repair procedure runs for every SDK version and increments a counter in `sdk-restore.json`. These sessions keep their pinned model and SDK version.
+- **Protocol 2 (the only one since 0.5.0).** The session keeps a portable conversation record. This record contains public messages, tool calls, and verified tool results. When you switch the model, the coordinator resends only the pending turn with this record. Completed tools never run again.
 
 A session with a completion tool cannot finish with free text. The executor rejects premature final text as `incomplete_submission`. The executor then nudges the model within a configured bound. The completion tool runs full scientific validation. A rejected completion returns to the conversation for correction. The session stops after repeated identical rejections (`REPEAT_LIMIT`).
 
@@ -94,7 +93,6 @@ python -m ecarsi.agent submit <bridge> request.json
 python -m ecarsi.agent status <bridge> REQUEST_ID
 python -m ecarsi.agent cancel <bridge> REQUEST_ID
 python -m ecarsi.agent retry-turn <bridge> REQUEST_ID --reason '…'      # a failed tool-free turn, after the cause is fixed
-python -m ecarsi.agent confirm-stopped <bridge> REQUEST_ID --reason '…' # a legacy call whose remote outcome is confirmed stopped
 ```
 
 The submission command saves the request to disk before acknowledging it. If a submission matches an existing ID and content, the system returns the existing record. If the content conflicts, the command fails.
@@ -105,9 +103,7 @@ Replies include the submitted result, transcript, and reported usage. Unreported
 
 The `cancel` command records a terminal cancellation. It requests the pool to cancel active attempts. A cancelled call cannot publish a late reply.
 
-The `retry-turn` command records a recovery while preserving earlier failure and attempt records. It rejects uncertain attempts and legacy sessions that can run tools.
-
-The `confirm-stopped` command marks an uncertain legacy call as failed. Run this command only after a person confirms that remote execution stopped. Elapsed time alone does not confirm that execution stopped.
+The `retry-turn` command records a recovery while preserving earlier failure and attempt records. It rejects uncertain attempts.
 
 ## Service interruption
 

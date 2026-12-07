@@ -13,4 +13,4 @@ Workers are Slurm jobs the owner requests; there is no autoscaler.
 
 **Consequences.** Class-first priority cut the p90 agent/tool wait from 95 s to 2 s. Priorities need the
 owner's patched HQ (upstream bug It4innovations/hyperqueue#1135). Capacity is planned by hand.
-Code: `ecarsi/warm_pool/backend.py` (`hq_priority`, `infeasible`), `ecarsi/warm_pool/replay.py`.
+Code: `ecarsi/warm_pool/backend.py` (`hq_priority`, `infeasible`); the journal replay (`warm_pool/replay.py`) was deleted in 0.5.0.

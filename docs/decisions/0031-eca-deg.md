@@ -20,7 +20,7 @@ sorted, multithreaded, the same result for any number of threads.
   tools (`deg_frame`), the parent-core DEG of the fragment heatmap, the global and local tables of cross-sample and
   zoom-in (`compute_deg`: every resolution's tables in one call, below), zoom-in's stress test and lineage markers.
 - A stage's comparisons are one pool request (`control.common.deg_batches`), on the stage's `deg_budget` CPUs; the
-  1-CPU cap on DEG requests is gone. `max_in_flight_deg` stays a valid spec key and holds nothing back.
+  1-CPU cap on DEG requests is gone. `max_in_flight_deg` stays a valid spec key and holds nothing back; since 0.5.0 it is optional and ignored, and `set-deg-limit` is gone.
 - `msp.deg_logging` (the numba rank sums and scanpy's warning summary) is deleted, and so is the GPU path's
   rapids-singlecell DEG, which failed in every image since rapids-singlecell 0.17 (it needs `cupy.put_along_axis`):
   a GPU task runs eca-deg on its CPUs.

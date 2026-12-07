@@ -20,7 +20,7 @@ Stage programs    ecarsi.stages      organize / persample / crosssample / zoomin
                                      compute image, wrap the kernels and validate every model proposal on the host.
                                      contract is the shared model contract. evidence / execution plan the tool work.
 ──────────────────────────────────────────────────────────────────────────────────────
-Kernels           osp · msp · zmip · standissect-lite        Model runtime: agent-harness-bridge (`harness_bridge`)
+Kernels           osp · msp · zmip · standissect-lite        Model providers: `harness_bridge`
 ──────────────────────────────────────────────────────────────────────────────────────
 Observation       Periscope (`ecarsi.ui.serve`), with the control-plane page at `/_control/`;
                   `ecarsi.observatory` provides that page and the `status` / `tokens` reports
@@ -47,7 +47,7 @@ Set `CODE=<checkout>` in the launcher to put a checkout first on `PYTHONPATH`. T
 | | `temporal` | hosts Temporal Server and PostgreSQL from the control image; publishes `service.json` |
 | | `dataset` `persample` `crosssample` `zoomin` | stage workflows |
 | | `common` | what the stage workflows share: activity calls, `await_pool`, the stage query, `HISTORY_LIMIT`, the DEG fan-out |
-| `ecarsi.agent` | `__init__` | handles submit, status, serve, and reconcile of turn requests; `adapter_path` names the pinned host code |
+| `ecarsi.agent` | `__init__` | handles submit, status and serve of turn requests; `adapter_sha256` names the pinned `session.py` |
 | | `dispatch` | sends a turn to the pool or to a resident runner; finished-cache keyed by inode |
 | | `runner` | resident model-turn runners, one process per catalog model |
 | | `session` | session contract: create, reset, validate_turn, and continuation; stops after repeated rejections |
@@ -93,7 +93,7 @@ The owner requests the nodes. The system has no autoscaler and no keeper.
 
 ## Invariants
 
-- **Pin by content.** Every request lists the program files that it depends on in `inputs` (`stages.program()`). A session records the hash of `agent/session.py` as `adapter_path`. Do not change these files while a session is in flight. Change the contract only when no session is in flight.
+- **Pin by content.** Every request lists the program files that it depends on in `inputs` (`stages.program()`). A session records the hash of `agent/session.py` as `adapter_sha256`. Do not change these files while a session is in flight. Change the contract only when no session is in flight.
 - **The request id is the replay key.** A request id that already exists in the pool or the bridge replays the stored content. The system records differences only in `resubmitted.json`.
 - **Polling only.** The pool and the bridge use file protocols. The coordinator polls through activities and tolerates about 35 minutes of poll failures. Do not scan the request directories without pacing on the control-plane node. The control-plane node shares the Lustre client with the coordinators.
 - **Deployment parameters stay out of the package.** `~/.config/ecarsi/deployment.env`, the dataset specs and the service configs define nodes, images, paths, and concurrency limits ([decision 0011](../decisions/0011-settings-in-one-directory.md)).
@@ -105,7 +105,7 @@ The owner requests the nodes. The system has no autoscaler and no keeper.
 | HQ priority | Every request receives a native HQ priority. This priority equals the class base (agent 1000, tool 800, work 0) plus 10 × cpus. HQ orders the queue. The system has no hold, drain, or backlog layer. | `warm_pool/backend.py`: `PRIORITY_BASE`, `hq_priority` |
 | CPU fallback | A request of more than one CPU offers HQ a second variant: its memory's share of the live workers' CPUs, at least one (0038). HQ takes the whole grant whenever it is free. | `warm_pool/backend.py`: `fallback_cpus`, `jobfile` |
 | Feasibility gate | The gate does not submit a request that no live worker can hold. The gate checks cpus, memory, a required GPU, and the worker's remaining time against `time_request_seconds`. The system marks the request as `infeasible: <reason>`. The system retries the request every tick. | `warm_pool/backend.py`: `worker_capacity`, `infeasible` |
-| DEG batching | One pool request (`deg-batch`) runs every DEG comparison of a cross-sample stage or a zoom-in lineage on eca-deg (decision 0031; until 0.4.29 up to 8 per request with `max_in_flight_deg` in flight). The request timeout is twice the DEG budget's. | `control/common.py`: `deg_batches`, `run_degs`; `stages/common.py`: `deg_batch` |
+| DEG batching | One pool request (`deg-batch`) runs every DEG comparison of a cross-sample stage or a zoom-in lineage on eca-deg (decision 0031; until 0.4.29 up to 8 per request with `max_in_flight_deg` in flight). The request timeout is twice the DEG budget's. | `control/common.py`: `deg_batches`; `stages/common.py`: `deg_batch` |
 | Session restart and skip | A failed agent session restarts once as a new session (`-r2`, same evidence). A second failure skips the sample or lineage. A stage fails when skipped cells exceed 10 % of its input. | `control/coordinator.py`: `run_agent`; `control/common.py`: `SKIPPED_CELL_LIMIT` |
 | Continue-as-new | Cross-sample and zoom-in workflows continue as new past 5,000 history events. These workflows carry finished results. | `control/common.py`: `HISTORY_LIMIT`; `control/zoomin.py`, `control/crosssample.py` |
 | Resident runners | One process per catalog model keeps many turns in flight in one event loop. The bridge configuration `service.models` lists the models. An empty list disables runners. | `agent/runner.py`, `agent/dispatch.py`: `runner_ready` |

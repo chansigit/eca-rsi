@@ -30,7 +30,6 @@ Datasets advance independently. A model wait holds no compute grant. Failed oper
   "deg_budget": {"cpus": 1, "memory_mb": 4096, "timeout_seconds": 1800},
   "tool_budget": {"cpus": 1, "memory_mb": 8192, "timeout_seconds": 600},
   "finalize_budget": {"cpus": 2, "memory_mb": 16384, "timeout_seconds": 1800},
-  "max_in_flight_deg": 16,
   "config": {
     "batch_col": "eca_sample_id", "species": "human", "tissue": "prostate",
     "n_top_genes": 3000, "n_pcs": 30, "n_neighbors": 15,
@@ -39,19 +38,13 @@ Datasets advance independently. A model wait holds no compute grant. Failed oper
 }
 ```
 
-Budgets are examples. Size them for the input and the workers. The output directory must be fresh. Species and sample key must match the accepted Organize mapping. For `compute_backend`, `auto` prefers a GPU above `gpu_min_cells` and allows CPU fallback. The setting `rapids` requires a GPU. The setting `cpu` uses Scanpy. `max_in_flight_deg` bounds the dispatched DEG requests of the dataset. Worker resources decide real concurrency.
+Budgets are examples. Size them for the input and the workers. The output directory must be fresh. Species and sample key must match the accepted Organize mapping. For `compute_backend`, `auto` prefers a GPU above `gpu_min_cells` and allows CPU fallback. The setting `rapids` requires a GPU. The setting `cpu` uses Scanpy.
 
 `config.stress_policy` (remove or keep) is set only when the dataset spec sets it ([decision 0017](../decisions/0017-stress-population-policy.md)). The type phase checks each stress removal of 10 or more cells against `stress_clusters.csv` and keeps the unsupported ones under the agent's labels; finalize marks retained cells in obs `retained_state`.
 
 Memory rules size inspect, compute, DEG and finalize from their inputs ([decision 0037](../decisions/0037-memory-rules.md), `MEMORY_RULES` in `ecarsi/stages/resources.py`): the `memory_mb` of `compute_budget`, `deg_budget` and `finalize_budget` may be left out and is ignored when given. Round 1's compute and finalize follow the samples' cells times median genes; later rounds, which have no sample table, the cell count; DEG the deg_input buffers. A DEG request with an unknown buffer layout keeps its declared budget. Existing requests never change.
 
-Change the DEG window of a running workflow without restarting it:
-
-```bash
-python -m ecarsi.control --service-root <control> set-deg-limit cross-sample RUN_ID 16
-```
-
-Lowering the window lets dispatched work finish before refilling. Sparse global DEG requires a private normalized-expression workspace. Scanpy edits sparse storage in place. Include this workspace in the memory budget.
+Sparse global DEG requires a private normalized-expression workspace. Scanpy edits sparse storage in place. Include this workspace in the memory budget.
 
 ## Commands
 

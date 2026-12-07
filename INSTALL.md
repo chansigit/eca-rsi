@@ -12,7 +12,7 @@ See [README.md](README.md) to learn what the system does and how to read its res
 - Reserve one long-running Slurm allocation for the control plane (the "plane node"). Reserve approximately 13 CPUs and 96 GB. The four coordinators use 6–7 GB each.
 - The owner must request Slurm allocations for workers. Nothing requests nodes automatically.
 - Use host Python 3.11 or newer. Only the worker launcher uses host Python. The host runs `scontrol`, `nvidia-smi`, and `ssh`.
-- Set model credentials in the shell environment of the plane node. For example, set `ARK_API_KEY` for Doubao through Volcengine Ark.
+- Put model credentials in `~/.config/ecarsi/keys.env` (mode 600), for example `ARK_API_KEY` for Doubao through Volcengine Ark (C).
 
 ### A.2 Images
 
@@ -373,9 +373,6 @@ eca-harmony ([chansigit/eca-harmony](https://github.com/chansigit/eca-harmony), 
 comes as the owner's release wheel since 0.2.1: release [`v0.2.5`](https://github.com/chansigit/eca-harmony/releases/tag/v0.2.5)
 (commit d3347d9) has a cp312 wheel built in manylinux_2_28 (gcc 14, x86-64-v3, AVX-512 kernels chosen at run time),
 its GPU part with CUDA 12.8 (static cudart, sm_60 to sm_90 and PTX), and the science lock pins its sha256.
-`OUT=<dir> bash ops/build-eca-harmony.sh [commit]` still builds one wheel from the checkout `$CODE_HOME/src/eca-harmony`
-(CUDA 12.4 and the image's compiler); the 0.1.0 and 0.2.0 wheels of the images before came from it. Built so, 0.2.0
-and earlier miss NaN input (`-Ofast`); `cellgraph` checks the input first.
 
 eca-umap ([chansigit/eca-umap](https://github.com/chansigit/eca-umap), the owner's own UMAP layout, decision 0029):
 release [`v0.1.3`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.3) (commit 22f3874) carries general
@@ -407,17 +404,13 @@ which its metadata does not name: install it with the lock's.
 
 ## C. Run-time configuration
 
-Agent models come from the catalog `~/.config/ecarsi/models.json` (A.4): harness, model and URL, in calling order. The model-turn service sets the bridge's selection for every call itself. The variables left to you:
+Agent models come from the catalog `~/.config/ecarsi/models.json` (A.4): provider, model and URL, in calling order. The services and pool tasks run under `--cleanenv`: the keys below are read from `~/.config/ecarsi/keys.env`, other shell variables do not reach them. The variables left to you:
 
 | Variable | Meaning / default |
 |---|---|
-| `ARK_API_KEY` | Ark key (`openai`, `openai@ark`). Endpoint from the catalog URL, else `DOUBAO_BASE_URL`, else the Beijing region `/api/v3`. |
+| `ARK_API_KEY` | Ark key (`openai`, `openai@ark`). Endpoint from the catalog URL, else the Beijing region `/api/v3`. |
 | `OPENROUTER_API_KEY` | OpenRouter key (`openai@openrouter`). Default endpoint `https://openrouter.ai/api/v1`. |
 | `VLLM_API_KEY` | vLLM key (`openai@vllm`). Default endpoint `http://127.0.0.1:8000/v1`. |
-| `OPENAI_AGENTS_API` | API type: `responses` (default) or `chat_completions` (text only). |
-| `OPENAI_AGENTS_MAX_NUDGES` | Reminders in the same history when the agent does not submit. The default is 2. |
-| `OPENAI_AGENTS_MAX_CONTEXT_RESETS` | Recoveries from an over-long context. The default is 2. |
-| `OPENAI_AGENTS_SERVER_STATE` | The default is 1. When set to 1, Responses continues with `previous_response_id`. |
 
 Put the keys in `~/.config/ecarsi/keys.env` (or `~/.bashrc`). **Another endpoint or key of a provider** (#54): give the catalog entry its own `url` and `key_env`, e.g. `{"harness": "openai", "model": "glm-5-3-flash-260828", "url": "https://ark.cn-beijing.volces.com/api/plan/v3", "key_env": "ARK_PLAN_API_KEY"}` (Ark Agent Plan; its key works only on `/api/plan/v3`). **A different calling order for some datasets:** a second bridge with its own catalog, `bash ops/new-bridge.sh plan-bridge <catalog.json>`, started with `BRIDGE=$STATE/plan-bridge INFRA=<version> bash ops/control-plane.sh start bridge` (and `VERSION=<version> ... start runners` for resident runners); a dataset spec whose `bridge_root` names it sends its model turns there, a gate with `ops/gate.py start --bridge=$STATE/plan-bridge`. Entries with `key_env` need the version of #54 or later wherever the catalog is read: keep them out of the main catalog until every running version and INFRA have it. A session is bounded by `max_turns` × the per-turn response timeout (bridge `routing.response_timeout_seconds`, 900 s). Kernel settings (for example `resolution`, `n_pcs`, `n_top_genes`, `n_neighbors`, the zoom-in `min_cells`) are keys of each stage's `config` in the dataset spec, not environment variables; see [docs/control-plane/DATASET_V2.md](docs/control-plane/DATASET_V2.md).
 

@@ -17,7 +17,7 @@ eca-harmony's own parameters now (theta, sigma, alpha, tau, num_clusters, max_it
 harmonypy and rapids-singlecell's Harmony are no longer called (harmonypy stays in the image, eca-harmony's tests
 compare with it).
 
-**Build.** `ops/build-eca-harmony.sh` builds one wheel from a commit of the checkout `$CODE_HOME/src/eca-harmony`
+**Build.** `ops/build-eca-harmony.sh` (deleted in 0.5.0) built one wheel from a commit of the checkout `$CODE_HOME/src/eca-harmony`
 (the version names it: 0.1.0+g2bf6b9c): the CUDA library with Sherlock's CUDA 12.4, the release of the image's
 cuBLAS and cuSOLVER wheels, for sm_60 to sm_90; the CPU part for x86-64-v3 (AVX2), not the build machine's own CPU.
 The wheel is a release of the repository and the science lock pins its sha256. Since 0.2.1 the image takes the
