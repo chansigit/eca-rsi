@@ -30,7 +30,7 @@ LOGS=$BASE/control-logs; mkdir -p "$LOGS"
 BRIDGE_TAG=; [ "$(basename "$BRIDGE")" = bridge ] || BRIDGE_TAG=-$(basename "$BRIDGE")   # a second bridge logs apart (#54)
 COORDINATORS=${COORDINATORS:-4}; TASK_QUEUE=${TASK_QUEUE:-ecarsi-durable-v2}
 [ -n "$VERSION" ] && TASK_QUEUE=ecarsi-$VERSION
-STAGE_LIMIT_FLOORS=${STAGE_LIMIT_FLOORS:-}                # e.g. '{"max_in_flight_deg": 12, "max_in_flight_lineages": 6}'
+STAGE_LIMIT_FLOORS=${STAGE_LIMIT_FLOORS:-}                # e.g. '{"max_in_flight_lineages": 6}'
 # TEMPORAL_PORT / DATABASE_PORT / UI_PORT: set them when another control plane shares the host.
 # TEMPORAL_DYNAMIC_CONFIG: a Temporal dynamic-config YAML (hot-reloaded), e.g. a longer default workflow task timeout.
 : "${BINDS:?host directories the containers see, comma-separated, e.g. /scratch,/home}"

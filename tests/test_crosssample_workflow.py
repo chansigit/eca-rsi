@@ -217,7 +217,7 @@ def stage_fakes(tasks, events, requests, prepared=None):
     return step
 
 
-def overlapping_pool(live, on_first=None):
+def overlapping_pool(live):
     """check_pool that keeps each DEG request waiting for two polls, counting the requests in flight."""
     polls = {}
     async def check_pool(pool_root, request_id, output):
@@ -226,8 +226,6 @@ def overlapping_pool(live, on_first=None):
             if polls[request_id] == 1:
                 live["active"] += 1
                 live["peak"] = max(live["peak"], live["active"])
-                if on_first:
-                    await on_first(request_id)
             if polls[request_id] < 3:
                 return {"state": "waiting"}
             if polls[request_id] == 3:
@@ -236,25 +234,19 @@ def overlapping_pool(live, on_first=None):
     return check_pool
 
 
-SPEC = {"max_in_flight_deg": 3, "max_refinements": 0, "pool_root": "pool"}
+SPEC = {"max_refinements": 0, "pool_root": "pool"}
 
 
-@pytest.mark.parametrize("change_limit", [False, True])
-def test_workflow_fanout_and_annotation_order(change_limit):
-    events, requests, live, client = [], {}, {"active": 0, "peak": 0}, {}
-    async def raise_the_limit(request_id):
-        if change_limit and request_id == "deg-0":
-            handle = client["client"].get_workflow_handle("cross-sample/test")
-            assert await handle.execute_update(CrosssampleWorkflow.set_deg_limit, 5) == 5
+def test_workflow_fanout_and_annotation_order():
+    events, requests, live = [], {}, {"active": 0, "peak": 0}
     async def scenario():
-        activities = fakes(crosssample_step=stage_fakes(80, events, requests),
-                           check_pool=overlapping_pool(live, raise_the_limit))
-        async with temporal([CrosssampleWorkflow, Agent], activities) as client["client"]:
-            handle = await client["client"].start_workflow(CrosssampleWorkflow.run, SPEC, id="cross-sample/test", task_queue=QUEUE)
+        activities = fakes(crosssample_step=stage_fakes(80, events, requests), check_pool=overlapping_pool(live))
+        async with temporal([CrosssampleWorkflow, Agent], activities) as client:
+            handle = await client.start_workflow(CrosssampleWorkflow.run, SPEC, id="cross-sample/test", task_queue=QUEUE)
             assert await handle.result() == "publication"
             return await handle.query(CrosssampleWorkflow.stage)
     assert asyncio.run(scenario()) == "complete"
-    # decision 0031: the 80 comparisons are one request; the limit still takes updates and holds nothing back
+    # decision 0031: the 80 comparisons are one request
     assert live["peak"] == 1 and events.index("assemble") > events.index("deg-0")
     assert events.index("agent-type") < events.index("agent-quality") < events.index("finalize")
     assert requests["deg-0"][0]["indices"] == list(range(80)) and len(requests["assemble"][1]) == 2
@@ -311,7 +303,7 @@ def test_a_long_history_continues_as_new_once_the_comparisons_are_in():
         activities = fakes(crosssample_step=stage_fakes(4, events, requests), check_pool=overlapping_pool({"active": 0, "peak": 0}))
         async with temporal([CrosssampleWorkflow, Agent], activities) as client:
             # A history budget of one event: the first run continues as new right after its comparisons and
-            # carries only the DEG window, so the continued run has the normal budget and finishes.
+            # carries nothing, so the continued run has the normal budget and finishes.
             return await client.execute_workflow(CrosssampleWorkflow.run, args=[SPEC, {"history_limit": 1}],
                                                  id="cross-sample/test", task_queue=QUEUE)
     assert asyncio.run(scenario()) == "publication"
@@ -327,7 +319,7 @@ def test_every_comparison_is_one_request_whatever_the_size(cells):
         activities = fakes(crosssample_step=stage_fakes(20, events, requests, {"n_selected": cells} if cells else None),
                            check_pool=overlapping_pool(live))
         async with temporal([CrosssampleWorkflow, Agent], activities) as client:
-            return await client.execute_workflow(CrosssampleWorkflow.run, dict(SPEC, max_in_flight_deg=2),
+            return await client.execute_workflow(CrosssampleWorkflow.run, SPEC,
                                                  id="cross-sample/test", task_queue=QUEUE)
     assert asyncio.run(scenario()) == "publication"
     assert [e for e in events if e.startswith("deg-")] == ["deg-0"] and live["peak"] == 1

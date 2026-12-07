@@ -90,7 +90,7 @@ def run_zoom(activities, progress=None, spec=None):
     return asyncio.run(scenario())
 
 
-SPEC = dict(max_in_flight_lineages=1, max_in_flight_deg=2, pool_root="pool")
+SPEC = dict(max_in_flight_lineages=1, pool_root="pool")
 
 
 @pytest.mark.parametrize("fail_first", [False, True])

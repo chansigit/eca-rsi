@@ -59,3 +59,18 @@ def test_resumed_stage_keeps_the_saved_spec(tmp_path, monkeypatch):
     assert stage_spec_on_disk(root, fresh, False) == fresh
     with pytest.raises(ValueError, match='Saved stage specification changed'):
         stage_spec_on_disk(root, dict(input='b', max_in_flight_deg=12), True)
+
+
+def test_older_stage_specs_may_still_carry_max_in_flight_deg():
+    # decision 0031: saved stage specs and dataset specs still hold it; the validators accept and ignore it,
+    # so these specs get past the key check and stop at the run ID.
+    from ecarsi.control import crosssample, zoomin
+    cross = dict.fromkeys(['run_id', 'dataset_id', 'input', 'output_root', 'pool_root', 'bridge_root', 'inspect_budget',
+                           'compute_budget', 'deg_budget', 'tool_budget', 'finalize_budget', 'config'], {})
+    zoom = dict.fromkeys(['run_id', 'dataset_id', 'input', 'output_root', 'pool_root', 'bridge_root', 'config',
+                          'max_in_flight_lineages', 'prepare_budget', 'subset_budget', 'compute_budget', 'deg_budget',
+                          'tool_budget', 'merge_budget'], {})
+    for module, spec in ((crosssample, cross), (zoomin, zoom)):
+        for extra in ({}, {'max_in_flight_deg': 16}):
+            with pytest.raises(ValueError, match='IDs must be'):
+                module.validate_spec({**spec, **extra, 'run_id': 'not an id'})

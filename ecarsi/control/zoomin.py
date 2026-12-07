@@ -6,7 +6,7 @@ from temporalio import activity, workflow
 from temporalio.exceptions import ApplicationError
 
 from ..contracts import check
-from .common import HISTORY_LIMIT, SKIPPED_CELL_LIMIT, await_pool, call, deg_batches, handoff, run_degs, stage_with_waits
+from .common import HISTORY_LIMIT, SKIPPED_CELL_LIMIT, await_pool, call, deg_batches, handoff, stage_with_waits
 
 
 def validate_spec(spec, *, resume=False):
@@ -15,8 +15,9 @@ def validate_spec(spec, *, resume=False):
     from ..agent import root_path
     budgets = {'prepare_budget','subset_budget','compute_budget','deg_budget','tool_budget','merge_budget'}
     required = {'run_id','dataset_id','input','output_root','pool_root','bridge_root','config',
-                'max_in_flight_lineages','max_in_flight_deg'} | budgets
-    if not isinstance(spec, dict) or set(spec) - {'depends_on'} != required:
+                'max_in_flight_lineages'} | budgets
+    # max_in_flight_deg: older specs still carry it, accepted and ignored (a lineage's comparisons are one request, 0031)
+    if not isinstance(spec, dict) or set(spec) - {'depends_on', 'max_in_flight_deg'} != required:
         raise ValueError('Zoom-in needs explicit input, services and operation budgets')
     identifier(spec['run_id'])
     if 'depends_on' in spec:
@@ -39,9 +40,8 @@ def validate_spec(spec, *, resume=False):
         budget=spec[key]
         if not isinstance(budget,dict) or set(budget)-{'memory_mb'}!={'cpus','timeout_seconds'} or any(type(v) is not int or v<1 for v in budget.values()):
             raise ValueError('Budgets require positive CPU, MiB and timeout integers')
-    for key in ('max_in_flight_lineages','max_in_flight_deg'):
-        if type(spec[key]) is not int or spec[key]<1:
-            raise ValueError('Concurrency limits must be positive integers')
+    if type(spec['max_in_flight_lineages']) is not int or spec['max_in_flight_lineages']<1:
+        raise ValueError('Concurrency limits must be positive integers')
     cfg=spec['config']
     required={'batch_col','species','tissue','min_cells','n_top_genes','n_pcs','n_neighbors','compute_backend','gpu_min_cells','gpu_memory_mb','max_refinements'}
     if not isinstance(cfg,dict) or set(cfg)-{'stress_policy'}!=required:
@@ -142,21 +142,6 @@ def zoomin_step(action,args):
 
 @workflow.defn
 class ZoominWorkflow:
-    @workflow.update
-    def set_deg_limit(self, limit: int) -> int:
-        self.validate_deg_limit(limit)
-        self._deg_limit = limit
-        return limit
-
-    @set_deg_limit.validator
-    def validate_deg_limit(self, limit: int):
-        if type(limit) is not int or not 1 <= limit <= 256:
-            raise ValueError('DEG submission window must be an integer from 1 to 256')
-
-    @workflow.query
-    def deg_limit(self):
-        return getattr(self, '_deg_limit', None)
-
     @workflow.query
     def stage(self):
         return stage_with_waits(self)
@@ -164,9 +149,8 @@ class ZoominWorkflow:
     @workflow.run
     async def run(self,spec,progress=None):
         from .coordinator import run_agent
-        progress=progress or {}  # from continue_as_new: finished lineages and the DEG window
+        progress=progress or {}  # from continue_as_new: finished lineages
         history_limit=progress.get('history_limit',HISTORY_LIMIT)  # a caller (a test) may lower it; never carried on
-        self._deg_limit=progress.get('deg_limit') or getattr(self,'_deg_limit',spec['max_in_flight_deg'])
         async def run(action,paths,parents,**details):
             request=await call(zoomin_step,action,[spec,dict(paths=paths,**details),parents])
             return await await_pool(spec,request),request['id']
@@ -194,10 +178,8 @@ class ZoominWorkflow:
                     markers,marker_parent=await shared
                     computed,compute_parent=await run('compute',[part,markers],[part_parent,marker_parent])
                     bundle=await call(zoomin_step,'read',[computed])
-                    n=len(bundle['tasks'])
-                    batches=deg_batches(n)
-                    start=lambda k:run('deg-batch',[computed],[compute_parent],indices=batches[k])
-                    ordered=await run_degs(len(batches),start,lambda:self._deg_limit)
+                    ordered=[await run('deg-batch',[computed],[compute_parent],indices=batch)
+                             for batch in deg_batches(len(bundle['tasks']))]
                     evidence,evidence_parent=await run('assemble',[computed]+[v[0] for v in ordered],[compute_parent]+[v[1] for v in ordered])
                 # Free numerical admission before the model session, across every lineage.
                 try:
@@ -222,7 +204,7 @@ class ZoominWorkflow:
                         running[asyncio.create_task(lineage(index))]=index
                     if not running:
                         await shared
-                        workflow.continue_as_new(args=[spec,dict(lineages={str(k):v for k,v in done.items()},deg_limit=self._deg_limit)])
+                        workflow.continue_as_new(args=[spec,dict(lineages={str(k):v for k,v in done.items()})])
                     finished,_=await workflow.wait(list(running),return_when=asyncio.FIRST_COMPLETED)
                     for task in finished:
                         index=running.pop(task)

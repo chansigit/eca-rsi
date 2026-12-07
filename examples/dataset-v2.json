@@ -68,7 +68,6 @@
       "cpus": 1,
       "timeout_seconds": 600
     },
-    "max_in_flight_deg": 16,
     "config": {
       "tissue": "prostate",
       "n_top_genes": 3000,
@@ -92,7 +91,6 @@
       "max_refinements": 2
     },
     "max_in_flight_lineages": 2,
-    "max_in_flight_deg": 16,
     "prepare_budget": {
       "cpus": 1,
       "memory_mb": 4096,

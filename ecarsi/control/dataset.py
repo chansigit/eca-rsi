@@ -318,10 +318,11 @@ async def resume_dataset(client, identity, task_queue, reason, restart=None):
 
 def stage_limit_floors():
     """Operator floors for stage concurrency: ECA_RSI_STAGE_LIMIT_FLOORS, a JSON object such as
-    {"max_in_flight_deg": 12, "max_in_flight_lineages": 6}. Empty by default: the dataset
-    spec's own values stand. The spec is a Temporal workflow input and cannot change mid-run,
-    so this is how an operator widens the windows for every stage started from now on (the
-    workflows' set_deg_limit update covers stages already running). Resume ignores these keys."""
+    {"max_in_flight_lineages": 6}. Empty by default: the dataset spec's own values stand. The
+    spec is a Temporal workflow input and cannot change mid-run, so this is how an operator
+    widens the windows for every stage started from now on. A floor applies only to a key the
+    stage's settings carry; one on max_in_flight_deg changes nothing (decision 0031). Resume
+    ignores these keys."""
     raw = os.environ.get('ECA_RSI_STAGE_LIMIT_FLOORS', '').strip()
     floors = json.loads(raw) if raw else {}
     if not isinstance(floors, dict) or any(type(v) is not int or v < 1 for v in floors.values()):
@@ -343,8 +344,8 @@ def same_stage_spec(saved, result, floors=None):
 
 def stage_spec_on_disk(root, result, resume):
     """On resume a stage keeps the spec it was saved with: operator floors widen new stages only,
-    a running stage is widened through set_deg_limit, and the stage workflow re-writes spec.json
-    immutably (Eye, 2026-09-17: 'Conflicting durable content' with a floored resume spec)."""
+    and the stage workflow re-writes spec.json immutably (Eye, 2026-09-17: 'Conflicting durable
+    content' with a floored resume spec)."""
     from ..files import read
     if not resume or not root.exists():
         return result

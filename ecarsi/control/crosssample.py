@@ -1,10 +1,10 @@
-"""Durable cross-sample integration, bounded DEG fan-out, then type and quality."""
+"""Durable cross-sample integration, its DEG request, then type and quality."""
 from pathlib import Path
 
 from temporalio import activity, workflow
 
 from ..contracts import check
-from .common import HISTORY_LIMIT, await_pool, call, deg_batches, handoff, run_degs, stage_with_waits
+from .common import HISTORY_LIMIT, await_pool, call, deg_batches, handoff, stage_with_waits
 
 
 def validate_spec(spec, *, resume=False):
@@ -13,9 +13,10 @@ def validate_spec(spec, *, resume=False):
     from ..agent import root_path
     required = {'run_id', 'dataset_id', 'input', 'output_root', 'pool_root', 'bridge_root',
                 'inspect_budget', 'compute_budget', 'deg_budget', 'tool_budget', 'finalize_budget',
-                'config', 'max_in_flight_deg'}
-    # max_refinements: cross-sample refinement was removed (#73); older specs still carry it, accepted and ignored
-    if not isinstance(spec, dict) or set(spec) - {'previous_round', 'depends_on', 'max_refinements'} != required:
+                'config'}
+    # Older specs still carry these, accepted and ignored: max_refinements (cross-sample refinement was removed, #73)
+    # and max_in_flight_deg (a stage's comparisons are one DEG request, decision 0031)
+    if not isinstance(spec, dict) or set(spec) - {'previous_round', 'depends_on', 'max_refinements', 'max_in_flight_deg'} != required:
         raise ValueError('Cross-sample needs explicit published input, services and operation budgets')
     identifier(spec['run_id'])
     if 'depends_on' in spec:
@@ -50,8 +51,6 @@ def validate_spec(spec, *, resume=False):
         budget = spec[name]
         if set(budget) - {'memory_mb'} != {'cpus', 'timeout_seconds'} or any(type(v) is not int or v < 1 for v in budget.values()):
             raise ValueError('Budgets must specify positive CPU, MiB and timeout integers')
-    if type(spec['max_in_flight_deg']) is not int or spec['max_in_flight_deg'] < 1:
-        raise ValueError('max_in_flight_deg must be positive')
     cfg = spec['config']
     if set(cfg) - {'stress_policy'} != {'batch_col', 'species', 'tissue', 'n_top_genes', 'n_pcs', 'n_neighbors',
                                         'compute_backend', 'gpu_min_cells', 'gpu_memory_mb'}:
@@ -188,30 +187,14 @@ def crosssample_step(action, args):
 
 @workflow.defn
 class CrosssampleWorkflow:
-    @workflow.update
-    def set_deg_limit(self, limit: int) -> int:
-        self.validate_deg_limit(limit)
-        self._deg_limit = limit
-        return limit
-
-    @set_deg_limit.validator
-    def validate_deg_limit(self, limit: int):
-        if type(limit) is not int or not 1 <= limit <= 256:
-            raise ValueError('DEG submission window must be an integer from 1 to 256')
-
-    @workflow.query
-    def deg_limit(self):
-        return getattr(self, '_deg_limit', None)
-
     @workflow.query
     def stage(self):
         return stage_with_waits(self)
 
     @workflow.run
     async def run(self, spec, progress=None):
-        progress = progress or {}  # from continue_as_new: the DEG window
+        progress = progress or {}
         history_limit = progress.get('history_limit', HISTORY_LIMIT)  # a caller (a test) may lower it; never carried on
-        self._deg_limit = progress.get('deg_limit') or getattr(self, '_deg_limit', spec['max_in_flight_deg'])
 
         async def run_operation(action, paths, parents, **details):
             request = await call(crosssample_step, action, [spec, dict(paths=paths, **details), parents])
@@ -242,14 +225,12 @@ class CrosssampleWorkflow:
             prepared, parent = await run_operation('compute', [inspected, inclusion], [inclusion_parent])
         self._stage = 'DEG comparisons'
         plan = await call(crosssample_step, 'read', [prepared])
-        n = len(plan['tasks'])
-        batches = deg_batches(n)
-        start = lambda k: run_operation('deg-batch', [prepared], [parent], indices=batches[k])
-        ordered = await run_degs(len(batches), start, lambda: self._deg_limit)
+        ordered = [await run_operation('deg-batch', [prepared], [parent], indices=batch)
+                   for batch in deg_batches(len(plan['tasks']))]
         if workflow.info().get_current_history_length() > history_limit:
-            # Nothing is in flight here. A fresh execution re-drives inspection, inclusion and every
-            # comparison from their saved results in a few events each, then carries on.
-            workflow.continue_as_new(args=[spec, dict(deg_limit=self._deg_limit)])
+            # Nothing is in flight here. A fresh execution re-drives inspection, inclusion and the
+            # comparisons from their saved results in a few events each, then carries on.
+            workflow.continue_as_new(args=[spec])
         evidence, evidence_parent = await run_operation('assemble', [prepared] + [r[0] for r in ordered],
             [parent] + [r[1] for r in ordered])
         types, type_parent = await judge('type', evidence, evidence_parent)

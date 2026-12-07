@@ -1,7 +1,5 @@
 """What the stage workflows share: activity calls, waiting on pool requests, the stage query, the history
-budget and the DEG fan-out of cross-sample and zoom-in. Workflows import from here, never from each other."""
-import asyncio
-
+budget and the DEG requests of cross-sample and zoom-in. Workflows import from here, never from each other."""
 from temporalio import workflow
 from temporalio.exceptions import ApplicationError
 
@@ -17,24 +15,9 @@ def deg_batches(n):
     """The DEG requests of n comparisons: one request for all of them (decision 0031). eca-deg computes every
     comparison of a resolution in one pass over the matrix (seconds at 400,000 cells), so a second request would
     only pay a second process start and a second SHA pass over the shared buffers. Until 0.4.29 a request ran 8
-    comparisons, fewer above 50,000 cells, with max_in_flight_deg of them in flight; that limit now has nothing
-    to hold back."""
+    comparisons, fewer above 50,000 cells, with max_in_flight_deg of them in flight; specs may still carry that
+    key, which the stage validators accept and ignore."""
     return [list(range(n))] if n else []
-
-
-async def run_degs(count, start, limit):
-    """Cross-sample's and zoom-in's DEG fan-out: start(k) for k < count in order with at most limit()
-    in flight (read at every start, so set_deg_limit applies at once); the results in k order."""
-    pending, results, next_index = {}, {}, 0
-    while next_index < count or pending:
-        while next_index < count and len(pending) < limit():
-            pending[asyncio.create_task(start(next_index))] = next_index
-            next_index += 1
-        done, _ = await workflow.wait(pending, return_when=asyncio.FIRST_COMPLETED)
-        for task in sorted(done, key=lambda t: pending[t]):
-            index = pending.pop(task)
-            results[index] = await task
-    return [results[i] for i in sorted(results)]
 
 
 def handoff(path):
