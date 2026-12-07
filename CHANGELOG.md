@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-06
+
 - **Code production never runs is gone** (2026-12-06, owner: "删了就完、零风险"):
   - agent side: harness_bridge's whole-session `run_agent` with the claude, deepseek and host-tool adapters, its
     control, telemetry and log-time modules; the legacy organize request path, protocol 1 (every session is protocol
