@@ -99,3 +99,20 @@ def test_clustered_output_is_slim(tmp_path):
         # 2026-12-05: the corrected counts serve the contamination table in memory only
         assert "decontX_counts" not in h["layers"]
     assert "decontX_counts" in result.layers and decontx is not None and len(decontx)
+
+
+def test_clusters_no_edge_joins_get_a_zero_paga_table(tmp_path):
+    """Populations of their own genes: no graph edge joins two clusters, where scanpy's PAGA fails (found 2026-12-08);
+    the table says every connectivity is 0 and no PAGA figure is drawn."""
+    counts = np.zeros((48, 90), np.float32)
+    for i in range(3):
+        counts[16 * i:16 * (i + 1), 30 * i:30 * (i + 1)] = np.random.default_rng(i).poisson(20.0, (16, 30)) + 1
+    data = ad.AnnData(counts.copy(), obs=pd.DataFrame(index=[f"c{i}" for i in range(48)]),
+                      var=pd.DataFrame(index=[f"g{i}" for i in range(90)]))
+    data.layers["counts"] = counts
+    result = cluster_and_deg(data, resolutions=(1.0,), primary_resolution=1.0, make_plots=True, outdir=str(tmp_path))[0]
+    key = "leiden_r1.0"
+    assert result.obs[key].nunique() > 1
+    table = pd.read_csv(tmp_path / f"paga_connectivities_{key}.csv", index_col=0)
+    assert table.shape == (result.obs[key].nunique(),) * 2 and (table.to_numpy() == 0).all()
+    assert not (tmp_path / "figures" / "paga.png").exists() and (tmp_path / "figures" / f"umap_clusters_{key}.png").exists()

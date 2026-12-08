@@ -44,6 +44,18 @@ def test_no_de_when_reference_population_is_empty():
     assert plan['plan']==[] and plan['skipped']=={'key':['only']}
 
 
+
+def test_clusters_no_edge_joins_have_no_paga_neighbours():
+    """Far groups: no graph edge joins two clusters, where scanpy's PAGA fails (2026-12-08); no neighbours listed."""
+    from msp.integrate.deg import prepare_deg
+    from scipy.sparse import csr_matrix
+    rng = np.random.default_rng(0)
+    codes = np.repeat([0, 1, 2], 40)
+    rep = (rng.normal(0, 1, (120, 5)) + 100 * codes[:, None]).astype(np.float32)
+    _, out = prepare_deg(csr_matrix(rng.poisson(1.0, (120, 6)).astype(np.float32)), list('abcdef'),
+                         {'key': (codes, ['0', '1', '2'])}, {}, rep, ['key'])
+    assert out['paga'] == {'key': []} and len(out['plan']) > 0
+
 def test_empty_deg_key_survives_database_publication(tmp_path):
     pd.DataFrame(columns=['group','names','logfoldchanges','pvals_adj','pct1','pct2']).to_csv(
         tmp_path/'deg_global_msp_leiden_r2.0.csv',index=False)

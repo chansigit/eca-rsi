@@ -176,6 +176,14 @@ def _communities(adjacency, resolutions, seed) -> dict:
     return eca_leiden.leiden_many(a, rs, **kw) if rs else {}
 
 
+def clusters_touch(adjacency, codes) -> bool:
+    """Whether an edge of the graph joins two clusters (codes: one cluster code per cell). scanpy's tl.paga fails when
+    none does (1.12.6: "mismatching number of index arrays"); every pair's PAGA connectivity is 0 then."""
+    a = sp.coo_matrix(adjacency)
+    codes = np.asarray(codes)
+    return bool((codes[a.row] != codes[a.col]).any())
+
+
 def leiden(ad, keys, *, adjacency=None, seed=0, restrict_to=None):
     """Leiden at each resolution of `keys` ({resolution: obs key}) on one graph (ad.obsp["connectivities"] unless
     `adjacency`; _communities), written as scanpy's tl.leiden writes it: obs[key] categorical with natsorted string

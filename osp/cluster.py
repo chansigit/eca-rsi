@@ -279,8 +279,13 @@ def cluster_and_deg(
 
     cluster_summary = _cluster_summary_table(ad, primary_key)
 
+    paga = not single_cluster and cellgraph.clusters_touch(ad.obsp["connectivities"], ad.obs[primary_key].cat.codes)
     if single_cluster:
         paga_df = pd.DataFrame(columns=["group1", "group2", "connectivity"])
+    elif not paga:  # no edge between two clusters: every connectivity 0 (scanpy's PAGA fails on that graph)
+        labels = ad.obs[primary_key].cat.categories.astype(str)
+        paga_df = pd.DataFrame(0.0, index=labels, columns=labels)
+        paga_df.index.name = primary_key
     else:
         log.info(f"== paga on {primary_key}")
         sc.tl.paga(ad, groups=primary_key)
@@ -315,7 +320,7 @@ def cluster_and_deg(
     if make_plots:
         os.makedirs(resolved_figdir, exist_ok=True)
         _plot_cluster_overview(ad, leiden_keys, resolved_figdir)
-        if not single_cluster:
+        if paga:
             _plot_paga(ad, resolved_figdir)
         _plot_qc_violin(ad, primary_key, resolved_figdir)
         if decontx_by_cluster is not None:

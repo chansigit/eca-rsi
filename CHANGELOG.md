@@ -7,6 +7,9 @@
 - Per-sample normalises a sample once: QC's dissociation score and coarse clusters share one normalize_total + log1p,
   and the clustering takes the passing cells' rows of it (the same bits); two of three normalisations gone, 0.39-0.59 s
   each on a Lymph_Node sample (owner 2026-12-08).
+- PAGA no longer fails a sample or a cross-sample stage when no graph edge joins two clusters (each cluster a component of
+  its own; scanpy 1.12.6 raises "mismatching number of index arrays" there): OSP writes a PAGA table of zeros and no
+  PAGA figure, MSP lists no PAGA neighbours (`cellgraph.clusters_touch`; zoom-in already caught it). Found 2026-12-08.
 - One neighbour search everywhere (owner 2026-12-08: "3也做统一"): a GPU task's graphs (OSP's clustering, MSP's
   integration and DEG plan) are `cellgraph.graph`'s, no longer RAPIDS'; standissect-lite's fragments search their UMAP
   coordinates with eca-neighbors instead of scikit-learn, the same graph (shi-2024-disc-cep, 8,027 cells: every entry

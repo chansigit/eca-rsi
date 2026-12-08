@@ -99,7 +99,8 @@ def prepare_deg(X, var_names, labels, log1p, rep, keys):
     for key in keys:
         log.info(f"== cluster annotations on {key}")
         cats = list(ad_excl.obs[key].cat.categories)
-        if ad_excl.n_obs > 2 and len(cats) > 1:
+        if ad_excl.n_obs > 2 and len(cats) > 1 and cellgraph.clusters_touch(ad_excl.obsp["connectivities"],
+                                                                            ad_excl.obs[key].cat.codes):
             sc.tl.paga(ad_excl, groups=key)
             conn = ad_excl.uns["paga"]["connectivities"].toarray()
         else:
