@@ -20,7 +20,7 @@ def sealed(directory, destination, **metadata):
 def check_bundle(ref):
     bundle = verified(ref)
     items = list(bundle["files"].values())
-    if references([item["path"] for item in items]) != items:
+    if references([item["path"] for item in items], keep=True) != items:  # pool files: digests kept beside them
         raise ValueError("Sample artifact changed")
     return bundle
 

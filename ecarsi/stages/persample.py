@@ -138,21 +138,54 @@ def compute(bundle_ref, destination):
             "validation": {"n_input": request["n_cells"], "n_survived": 0, "n_removed": request["n_cells"]}
                           if empty else validate_outputs(folder, False)}
     if not empty:
+        import anndata
         from osp.api import detect_primary_key, system_prompt, PROPOSAL_SCHEMA_DOC
-        from .h5ad import open_counts
         key = detect_primary_key(str(folder))
-        data = open_counts(folder / "clustered.h5ad")
-        try:
-            clusters = sorted(set(data.obs[key].astype(str)))
-        finally:
-            data.file.close()
+        data = anndata.read_h5ad(folder / "clustered.h5ad")
+        clusters = sorted(set(data.obs[key].astype(str)))
         info.update(key=key, proposal_schema=PROPOSAL_SCHEMA_DOC, prompt=system_prompt(str(folder), key, clusters,
             request["config"]["species"], request["config"]["tissue"], "English"))
     result = sealed(folder, destination / "computed.json", **info)
     if not empty:
         immutable(destination / "annotation-state.json", {"bundle": result,
             "data": verified(result)["files"]["clustered.h5ad"], "key": key, "version": 0,
+            "tables": save_tables(data, key, destination),
             "seen": {"figures": [], "tables": [], "genes": False, "qc": False}})
+
+
+TABLES = "annotation_tables.npz"
+
+
+def save_tables(data, key, destination):
+    """What check_genes, check_qc_scores and submit_annotation read of the clustering `data` (its state's "data"):
+    msp's gene_summary, the QC table's text and the numeric obs columns. Each tool call was a process that imported
+    anndata and read the whole clustered.h5ad, 89 % of the call (docs/history/PERF_20261208.md); from this it
+    imports neither."""
+    import numpy as np
+    import pandas as pd
+    from msp.api import gene_summary
+    from osp.api import qc_table
+    numeric = [str(c) for c in data.obs.columns if pd.api.types.is_numeric_dtype(data.obs[c])]
+    np.savez_compressed(destination / TABLES, qc=np.asarray(qc_table(data, key)),
+                        numeric=np.asarray(numeric, dtype=str), **gene_summary(data, [key]))
+    return reference(destination / TABLES)
+
+
+def answer(name, state, arguments):
+    """check_genes, check_qc_scores and submit_annotation from the state's tables, without anndata."""
+    import numpy as np
+    import pandas as pd
+    if reference(state["tables"]["path"], keep=True) != state["tables"]:
+        raise ValueError("Annotation tables changed")
+    with np.load(state["tables"]["path"]) as tables:
+        if name == "check_genes":
+            from msp.api import gene_table_summary
+            return gene_table_summary(tables, arguments["genes"], state["key"])
+        if name == "check_qc_scores":
+            return str(tables["qc"])
+        from osp.api import validate_proposal
+        obs = pd.DataFrame({c: np.empty(0) for c in tables["numeric"]})  # validation asks only which are numeric
+        return validate_proposal(arguments["proposal"], sorted(str(c) for c in tables["0.clusters"]), obs)
 
 
 def annotation_spec(spec, computed_ref, compute_request):
@@ -203,7 +236,7 @@ def evidence_files(bundle):
 def tool(name, state_path, arguments_path, destination):
     state, arguments = read(state_path), read(arguments_path)
     bundle = check_bundle(state["bundle"])
-    if reference(state["data"]["path"]) != state["data"]:
+    if reference(state["data"]["path"], keep=True) != state["data"]:
         raise ValueError("Annotation clustering changed")
     figures, tables = evidence_files(bundle)
     response = {"version": state["version"]}
@@ -238,7 +271,20 @@ def tool(name, state_path, arguments_path, destination):
                 response.update(text=tables[offset:offset + 60000],
                     next_offset=offset + 60000 if offset + 60000 < len(tables) else None)
                 state["seen"]["tables"] = sorted(set(state["seen"]["tables"]) | {offset})
-        else:
+        elif name in ("check_genes", "check_qc_scores") and "tables" in state:
+            response["text"] = answer(name, state, arguments)
+            state["seen"]["genes" if name == "check_genes" else "qc"] = True
+        elif name == "submit_annotation" and "tables" in state:
+            if arguments["version"] != state["version"]:
+                raise ValueError("Proposal targets an obsolete clustering version")
+            submit(state, figures, tables)
+            proposal = json.loads(arguments["proposal_json"])
+            problems = answer(name, state, {"proposal": proposal})
+            if problems:
+                raise ValueError("; ".join(problems))
+            proposal["cluster_key"] = state["key"]
+            response.update(accepted=True, proposal=proposal)
+        else:  # subcluster; and the states written before the tables (0.5.3 and earlier)
             import anndata
             from osp.api import gene_table, qc_table, subcluster_once, validate_proposal
             data = anndata.read_h5ad(state["data"]["path"])
@@ -258,15 +304,14 @@ def tool(name, state_path, arguments_path, destination):
                 if n >= 2:
                     data.write_h5ad(destination / "clustered.h5ad")
                     state.update(data=reference(destination / "clustered.h5ad"), key=new_key, version=state["version"] + 1)
+                    if "tables" in state:
+                        state["tables"] = save_tables(data, new_key, destination)
                     state["seen"].update(genes=False, qc=False)
                     response["version"] = state["version"]
             elif name == "submit_annotation":
                 if arguments["version"] != state["version"]:
                     raise ValueError("Proposal targets an obsolete clustering version")
-                seen = state["seen"]
-                if (not seen["genes"] or not seen["qc"] or set(figures) - set(seen["figures"]) or
-                        set(range(0, max(1, len(tables)), 60000)) - set(seen["tables"])):
-                    raise ValueError("Read all required figures/tables and verify current markers and QC before submitting")
+                submit(state, figures, tables)
                 proposal = json.loads(arguments["proposal_json"])
                 problems = validate_proposal(proposal, clusters, data.obs)
                 if problems:
@@ -282,6 +327,13 @@ def tool(name, state_path, arguments_path, destination):
             data.file.close()
     response["state"] = immutable(destination / "state.json", state)
     save(destination / "result.json", response)
+
+
+def submit(state, figures, tables):
+    seen = state["seen"]
+    if (not seen["genes"] or not seen["qc"] or set(figures) - set(seen["figures"]) or
+            set(range(0, max(1, len(tables)), 60000)) - set(seen["tables"])):
+        raise ValueError("Read all required figures/tables and verify current markers and QC before submitting")
 
 
 def finalize(computed_ref, annotation_ref, destination):
@@ -311,7 +363,7 @@ def finalize(computed_ref, annotation_ref, destination):
         state = verified(accepted["state"])
         if state["bundle"] != computed_ref or accepted.get("accepted") is not True:
             raise ValueError("Annotation belongs to another computation or was not accepted")
-        if reference(state["data"]["path"]) != state["data"]:
+        if reference(state["data"]["path"], keep=True) != state["data"]:
             raise ValueError("Refined clustering changed before finalization")
         data = anndata.read_h5ad(state["data"]["path"])
         proposal = accepted["proposal"]

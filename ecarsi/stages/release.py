@@ -414,7 +414,7 @@ def publish(unit_ref):
                 forced=unit['forced_release'], reason=unit['reason'], final_h5ad='final.h5ad',
                 input_cells=unit['n_input'], final_cells=unit['n_survived'], removed_cells=unit['n_removed']))
             save(destination / 'receipt.json', dict(state='complete', input=unit_ref,
-                files={p.name: reference(p)['sha256'] for p in sorted(destination.iterdir()) if p.is_file()}))
+                files={p.name: reference(p)['sha256'] for p in sorted(destination.iterdir()) if p.is_file() and not p.name.startswith('.')}))
         return reference(target / 'receipt.json')
 
 

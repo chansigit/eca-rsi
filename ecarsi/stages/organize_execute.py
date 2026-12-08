@@ -429,7 +429,7 @@ def execute_plan(units: list[dict], profiles: list[dict], plan: dict, out_root: 
                     "standardize": record["standardize"],
                     "identify_columns": record.get("identify_columns", {}),
                     "source_obs_identity": file_identity(target / "source_obs.csv.gz"),
-                    "snapshot_files": {p.name: file_identity(p) for p in sorted(target.iterdir()) if p.is_file()},
+                    "snapshot_files": {p.name: file_identity(p) for p in sorted(target.iterdir()) if p.is_file() and not p.name.startswith(".")},
                 }
         unit_manifest["identity"] = file_identity(L.input_h5ad(unit))
         write_json(L.input_manifest(unit), unit_manifest)

@@ -76,31 +76,61 @@ class _Fd:
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
-def file_digest(path):
-    """SHA-256 of a file. A process hashes a file once: the digest is kept under the file's inode, size and mtime when
+KEPT_BYTES = 8 << 20  # a file this big keeps its digest on disk beside it, for the next process (owner 2026-12-08)
+
+
+def file_digest(path, keep=False):
+    """SHA-256 of a file. A file is hashed once: the digest is kept under the file's inode, size, mtime and ctime when
     the mtime is over 3 s old, so a later write changes the key even where mtimes keep whole seconds (Lustre) and
-    the writer's clock is a second off."""
+    the writer's clock is a second off. Within a process in memory; with `keep` and a file of KEPT_BYTES or more also
+    on disk, in `.<name>.sha256` beside it (a dot name, so no bundle lists it), for the processes after: each
+    per-sample agent tool call re-hashed its whole sample, 0.65-2.1 s a call (docs/history/PERF_20261208.md). Only
+    the bundle checks ask for `keep`: their files are ours, in the pool's request folders; inputs, images and
+    binaries get no file beside them. A write changes the mtime or the ctime (which no user can set back) or the
+    inode; what it no longer sees is bytes changed by the storage itself with the metadata unchanged."""
     s = os.stat(path)
-    digest_of = _kept_digest if time.time() - s.st_mtime > 3 else _kept_digest.__wrapped__
-    return digest_of(str(path), s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns)
+    if time.time() - s.st_mtime <= 3:
+        return _sha256(path)
+    return _kept_digest(str(path), s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns,
+                        bool(keep) and s.st_size >= KEPT_BYTES)
+
 
 @functools.lru_cache(maxsize=4096)
-def _kept_digest(path, *stat):
+def _kept_digest(path, dev, ino, size, mtime_ns, ctime_ns, keep):
+    if not keep:
+        return _sha256(path)
+    key = [ino, size, mtime_ns, ctime_ns]  # not dev: a Lustre client may number the mount its own way
+    kept = Path(path).with_name("." + Path(path).name + ".sha256")
+    try:
+        record = json.loads(kept.read_text())
+        if record["stat"] == key:
+            return record["sha256"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    digest = _sha256(path)
+    try:
+        save(kept, {"stat": key, "sha256": digest})
+    except OSError:  # a read-only directory (a published version, a display zone): hashed again next time
+        pass
+    return digest
+
+
+def _sha256(path):
     result = hashlib.sha256()
     with open(path, "rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             result.update(chunk)
     return result.hexdigest()
 
-def reference(path):
+def reference(path, keep=False):
     path = Path(path).resolve(strict=True)
-    return {"path": str(path), "sha256": file_digest(path)}
+    return {"path": str(path), "sha256": file_digest(path, keep)}
 
-def references(paths):
+def references(paths, keep=False):
     """reference() of several files, hashed side by side on the task's CPUs (reads and hashlib release the GIL)."""
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(len(os.sched_getaffinity(0))) as pool:
-        return list(pool.map(reference, paths))
+        return list(pool.map(lambda path: reference(path, keep), paths))
 
 def verified(ref):
     if set(ref) != {"path", "sha256"} or not Path(ref["path"]).is_absolute():

@@ -5,11 +5,12 @@ import json
 import anndata as ad
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import sparse
 
 from ecarsi.agent.session import reference, verified
 from ecarsi.stages.common import sealed
-from ecarsi.stages.persample import partition, tool
+from ecarsi.stages.persample import answer, partition, save_tables, tool
 from ecarsi.run_state import file_identity
 from ecarsi.sample_mapping import mapping_identity
 from ecarsi.files import read, save
@@ -47,7 +48,8 @@ def test_partition_preserves_confirmed_string_ids_and_batch_bound(tmp_path, monk
     assert found == ["001", "002", "003", "004"]
 
 
-def test_annotation_evidence_and_refinement_are_immutable_versions(tmp_path, monkeypatch):
+@pytest.mark.parametrize("tables", [False, True])  # True: the tables of 0.5.4; False: a state written before them
+def test_annotation_evidence_and_refinement_are_immutable_versions(tmp_path, monkeypatch, tables):
     from osp import annotate
     folder = tmp_path / "computed"
     folder.mkdir()
@@ -66,6 +68,11 @@ def test_annotation_evidence_and_refinement_are_immutable_versions(tmp_path, mon
     original = reference(folder / "clustered.h5ad")
     state = {"bundle": bundle, "data": original, "key": "leiden_r1", "version": 0,
              "seen": {"figures": [], "tables": [], "genes": False, "qc": False}}
+    if tables:
+        (tmp_path / "compute").mkdir()
+        state["tables"] = save_tables(data, "leiden_r1", tmp_path / "compute")
+    reads, read_h5ad = [], ad.read_h5ad
+    monkeypatch.setattr(ad, "read_h5ad", lambda *a, **k: reads.append(a) or read_h5ad(*a, **k))
     counter = 0
 
     def invoke(name, arguments):
@@ -112,6 +119,30 @@ def test_annotation_evidence_and_refinement_are_immutable_versions(tmp_path, mon
                               "evidence_genes": ["CD3D"], "doubts": "test"} for c in ("0,0", "0,1")], "qc_actions": []}
     result = invoke("submit_annotation", {"proposal_json": json.dumps(proposal), "version": 1})
     assert result["accepted"] and result["proposal"]["cluster_key"] == "ann_sub1"
+    assert len(reads) == (2 if tables else 9)  # with tables only the two subcluster calls read the clustering
+
+
+def test_tables_answer_as_the_clustering_does(tmp_path):
+    from osp.api import gene_table, qc_table, validate_proposal
+    rng = np.random.default_rng(0)
+    X = sparse.random(60, 5, density=0.4, format="csr", random_state=1, dtype=np.float32)
+    X.data = np.round(X.data * 8) / 4  # quarters: float32 and float64 means agree to the last digit
+    obs = pd.DataFrame({"leiden_r1": pd.Categorical(rng.choice(["0", "1", "10", "2"], 60)),
+                        "total_counts": rng.integers(500, 5000, 60).astype(float),
+                        "n_genes_by_counts": rng.integers(200, 2000, 60), "pct_counts_mt": rng.random(60) * 10,
+                        "batch": pd.Categorical(["b"] * 60)}, index=[f"c{i}" for i in range(60)])
+    data = ad.AnnData(X, obs=obs, var=pd.DataFrame(index=["CD3D", "MS4A1", "LYZ", "Nkg7", "GNLY"]))
+    state = {"key": "leiden_r1", "tables": save_tables(data, "leiden_r1", tmp_path)}
+    genes = ["cd3d", "NKG7", "LYZ", "NOPE"]
+    assert answer("check_genes", state, {"genes": genes}) == gene_table(data, genes, "leiden_r1")
+    assert answer("check_genes", state, {"genes": ["NOPE"]}) == gene_table(data, ["NOPE"], "leiden_r1")
+    assert answer("check_qc_scores", state, {}) == qc_table(data, "leiden_r1")
+    action = {"cluster": "1", "scope": "cells", "action": "flag", "reason": "low_quality", "note": ""}
+    proposal = {"clusters": [{"cluster": "0", "label_coarse": "T", "label_fine": "T", "confidence": "low",
+                              "evidence_genes": ["CD3D"], "doubts": ""}, {"cluster": "9"}],
+                "qc_actions": [{**action, "metric": m} for m in ("total_counts", "batch", "absent", "n_genes_by_counts")]}
+    problems = answer("submit_annotation", state, {"proposal": proposal})
+    assert problems and problems == validate_proposal(proposal, sorted(set(obs["leiden_r1"].astype(str))), obs)
 
 
 def test_large_figures_reach_the_model_as_a_palette_png(tmp_path):
