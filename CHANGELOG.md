@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.3 — 2026-12-08
+
+Images 20261208-2: 20261208-1 without the RAPIDS stack, with eca-neighbors 0.0.4.
 
 - rapids-singlecell leaves the compute image (owner 2026-12-08: "要从镜像里去掉 rapids-singlecell"), with the RAPIDS
   libraries only it needed: cudf, cuml, cuvs, pylibraft, rmm and their libraries, dask, pyarrow, fsspec, numba-cuda,
