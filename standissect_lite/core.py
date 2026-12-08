@@ -97,10 +97,15 @@ def umap_leiden_partition(
     import os
 
     import eca_leiden
-    from sklearn.neighbors import kneighbors_graph
+    import eca_neighbors
+    import scipy.sparse as sp
     threads = int(num_threads) if num_threads else len(os.sched_getaffinity(0))
-    k = min(n_neighbors, max(2, len(umap_xy) - 1))
-    knn = kneighbors_graph(umap_xy, n_neighbors=k, mode='connectivity', include_self=False, n_jobs=threads)
+    n = len(umap_xy)
+    k = min(n_neighbors, max(2, n - 1))
+    # each cell's k nearest other cells, exact, ties by index: sklearn's kneighbors_graph(include_self=False) before
+    # 2026-12-08 (owner: one neighbour search everywhere; the same graph but where distances tie)
+    idx, _ = eca_neighbors.knn(np.asarray(umap_xy, dtype=np.float32), k, num_threads=threads)
+    knn = sp.csr_matrix((np.ones(n * k), idx.ravel(), np.arange(0, n * k + 1, k)), shape=(n, n))
     knn = knn.maximum(knn.T)
     work = eca_leiden.Workspace()  # the runs of the search share their working memory
 

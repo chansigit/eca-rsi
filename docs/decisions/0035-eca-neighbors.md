@@ -17,8 +17,14 @@ exact neighbours it found 99.927-99.959 % of them on cell embeddings, 99.56-99.6
   - Its record says `"knn": "eca-neighbors"`.
 - Every graph `cellgraph.graph` builds goes through it: OSP's clustering and its DecontX coarse clusters (on a GPU
   task too), MSP's integration and the graph of its DEG plan (`prepare_deg`, the cells left after removals), zoom-in's
-  lineages. Below `cellgraph.MIN_CELLS` cells scanpy's search stays; the clustering graph of a GPU task stays RAPIDS'.
-  (standissect-lite's fragments search their UMAP coordinates with scikit-learn, as before.)
+  lineages. Below `cellgraph.MIN_CELLS` cells scanpy's search stays; the clustering graph of a GPU task stayed RAPIDS'
+  and standissect-lite's fragments searched their UMAP coordinates with scikit-learn, until 2026-12-08 (below).
+- 2026-12-08 (owner: "3也做统一"): a GPU task's graphs are `cellgraph.graph`'s too (OSP's clustering, MSP's
+  integration and its DEG plan), and standissect-lite's fragment search is `eca_neighbors.knn` on the UMAP coordinates
+  (k nearest others, symmetrised, weights 1, as scikit-learn's `kneighbors_graph` gave). On the 0.5.1 gate's release
+  (shi-2024-disc-cep, 8,027 cells, k 30) the two graphs are the same, every entry, on all cells and on samples of 50
+  and 2,000; 1 and 4 threads give the same graph; 0.09 s against scikit-learn's 0.23 s
+  (`runs/standissect-knn-20261208/knn_check.out`). No neighbour search of RSI goes through RAPIDS any more.
 - Scrublet kept brisc's search until eca-doublet replaced the whole doublet detection (2026-12-06): its neighbour
   counts come from eca-neighbors' `knn_counts` since; cxds is gone ([0036](0036-doublets-scrublet-only.md)).
 - eca-neighbors also has `snn(indices)` (Seurat's shared-nearest-neighbour graph). It is not used: the graph stays

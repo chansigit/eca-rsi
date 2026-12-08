@@ -9,9 +9,9 @@ belong in this module.
 
 Standard scRNA-seq clustering flow:
   HVG(seurat) → PCA(50) of the scaled HVGs, clipped at 10 → neighbors →
-  leiden (adjustable resolution) → umap; on the CPU the PCA (eca-pca), the neighbour search (eca-neighbors, exact)
+  leiden (adjustable resolution) → umap; the PCA (eca-pca), the neighbour search (eca-neighbors, exact)
   and the UMAP layout (eca-umap) run through cellgraph (decision 0027; scanpy's graph on those neighbours built by
-  eca-umap, eca-leiden through cellgraph.leiden), on a GPU RAPIDS finds the neighbours → cellgraph.wilcoxon
+  eca-umap, eca-leiden through cellgraph.leiden), on a GPU task too (2026-12-08) → cellgraph.wilcoxon
   (our own eca-deg on the log-normalized X, decision 0031) → per-cluster top-N DE gene table → PAGA
   (cluster-cluster connectivity over the neighbors graph).
 
@@ -124,8 +124,8 @@ def cluster_and_deg(
 
     The PCA, the neighbour search and the UMAP run through cellgraph (decision 0027: eca-pca of the scaled HVGs clipped
     at 10, scanpy's graph on eca-neighbors' exact neighbours, cellgraph.leiden).
-    ``compute_backend="rapids"`` finds the neighbours with RAPIDS on one visible GPU (PCA eca-pca, Leiden eca-leiden,
-    layout eca-umap). QC, HVG
+    ``compute_backend="rapids"`` checks for one visible GPU, which eca-pca and eca-deg use; the neighbours are
+    cellgraph's there too (owner 2026-12-08: one graph whether or not the task holds a GPU). QC, HVG
     selection, DEG, plotting and output contracts are shared. QC metrics are no longer appended to the PCA input
     (decision 0027).
 
@@ -228,10 +228,8 @@ def cluster_and_deg(
     log.info("== normalize/log1p")
     if compute_backend not in {"cpu", "rapids"}:
         raise ValueError("compute_backend must be cpu or rapids")
-    rsc = None
     if compute_backend == "rapids":
         import cupy as cp
-        import rapids_singlecell as rsc
         if cp.cuda.runtime.getDeviceCount() != 1:
             raise ValueError("RAPIDS OSP requires exactly one visible, reserved GPU")
     ad.uns["osp_compute_backend"] = compute_backend
@@ -258,17 +256,8 @@ def cluster_and_deg(
     k = min(n_neighbors, ad.n_obs - 1)
     log.info("== PCA (eca-pca)")
     ad.obsm["X_pca"] = cellgraph.pca(ad.X, ad.var.highly_variable.to_numpy(), n_comps)
-    if rsc is None:
-        log.info(f"== neighbors / leiden {leiden_keys} / umap (cellgraph)")
-        cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
-    else:  # a GPU task: RAPIDS for the neighbours
-        log.info("== neighbors (use_rep=X_pca, RAPIDS)")
-        rsc.pp.neighbors(ad, use_rep="X_pca", n_neighbors=k)
-        log.info(f"== leiden {leiden_keys}")
-        cellgraph.leiden(ad, {float(res): key for res, key in zip(resolutions, leiden_keys, strict=True)})
-        log.info("== umap (eca-umap)")
-        conn = ad.obsp["connectivities"]
-        ad.obsm["X_umap"] = cellgraph.umap_layout(ad.obsm["X_pca"], conn.get() if hasattr(conn, "get") else conn)
+    log.info(f"== neighbors / leiden {leiden_keys} / umap (cellgraph)")
+    cellgraph.store(ad, cellgraph.graph(ad.obsm["X_pca"], k, resolutions), dict(zip(resolutions, leiden_keys, strict=True)))
 
     # A single leiden community is a legitimate outcome for a small/homogeneous
     # sample — DEG and PAGA compare clusters against each other, so with only

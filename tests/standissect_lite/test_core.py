@@ -63,6 +63,22 @@ def test_umap_leiden_partition_threads_and_mode_reach_eca_leiden(monkeypatch):
     assert set(seen) == {(len(os.sched_getaffinity(0)), False)}
 
 
+
+def test_umap_leiden_partition_graph_is_sklearns_knn_graph(monkeypatch):
+    """eca-neighbors' kNN graph (2026-12-08) is the one sklearn's kneighbors_graph gave: each cell's 30 nearest
+    others, symmetrised, weights 1."""
+    import eca_leiden
+    from sklearn.neighbors import kneighbors_graph
+
+    rng = np.random.default_rng(3)
+    xy = np.vstack([_blob((0, 0), 300, rng), _blob((6, 0), 200, rng)])
+    graphs, real = [], eca_leiden.leiden
+    monkeypatch.setattr(eca_leiden, "leiden", lambda a, r, **kw: graphs.append(a) or real(a, r, **kw))
+    umap_leiden_partition(xy, resolution=0.5, num_threads=2)
+    want = kneighbors_graph(xy, n_neighbors=30, mode="connectivity", include_self=False)
+    want = want.maximum(want.T)
+    assert (graphs[0] != want).nnz == 0 and graphs[0].dtype == want.dtype
+
 # ---------------------------------------------------------------- happy path
 def test_planted_minor_is_found():
     a = _planted_adata(n_minor=60)

@@ -5,7 +5,7 @@ graph is scanpy's UMAP-weighted graph (as before 0.4.23), built by eca-umap; Lei
 0030) through leiden() / leiden_search(), Harmony our own eca-harmony on the CPU and on a GPU (decision 0028), the UMAP
 layout our own eca-umap on that same graph (umap_layout, decision 0029), the Wilcoxon DEG our own eca-deg (wilcoxon,
 decision 0031). Each of them gets a thread per CPU of the task (threads()). Arrays in, arrays out. osp and msp import it
-(zmip through msp); a GPU worker keeps RAPIDS for its graph. The PCA, the graph, Harmony and the layout are the same for
+(zmip through msp), on a GPU task too (2026-12-08). The PCA, the graph, Harmony and the layout are the same for
 any number of threads; the Leiden labels are when LEIDEN_DETERMINISTIC.
 
 pca() clips each scaled gene at 10, as sc.pp.scale(max_value=10) did before 0.4.23 and eca-pp's probe does: unclipped, a

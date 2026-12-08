@@ -78,7 +78,7 @@ def load_deg_input(directory):
     return an.AnnData(X=matrix, obs=meta.obs, var=meta.var, uns=meta.uns)
 
 
-def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
+def prepare_deg(X, var_names, labels, log1p, rep, keys):
     """Freeze the eligible population, rebuild its graph and define comparisons."""
     import anndata as an
     import scanpy as sc  # here, not at the top: a DEG request (compute_deg, load_deg_input) needs no scanpy
@@ -88,15 +88,11 @@ def prepare_deg(X, var_names, labels, log1p, rep, keys, gpu=False):
     )
     ad_excl = an.AnnData(X=X, obs=obs, var=pd.DataFrame(index=pd.Index(var_names)), uns={"log1p": dict(log1p)})
     ad_excl.obsm["X_pca_harmony"] = rep
-    log.info("== cluster annotations: neighbors on the excluded subset" + (" [gpu]" if gpu else " [cellgraph]"))
-    if ad_excl.n_obs > 2:  # as PAGA below
-        if gpu:
-            import rapids_singlecell as rsc
-            rsc.pp.neighbors(ad_excl, use_rep="X_pca_harmony")
-        else:  # cellgraph, decision 0027
-            g = cellgraph.graph(rep, 15, umap=False)
-            ad_excl.obsp["distances"], ad_excl.obsp["connectivities"] = g["distances"], g["connectivities"]
-            ad_excl.uns["neighbors"] = g["neighbors"]
+    log.info("== cluster annotations: neighbors on the excluded subset [cellgraph]")
+    if ad_excl.n_obs > 2:  # as PAGA below; cellgraph (decision 0027) on a GPU task too (owner 2026-12-08)
+        g = cellgraph.graph(rep, 15, umap=False)
+        ad_excl.obsp["distances"], ad_excl.obsp["connectivities"] = g["distances"], g["connectivities"]
+        ad_excl.uns["neighbors"] = g["neighbors"]
 
     # phase 1 (sequential, cheap): PAGA + neighbour tables + the task list
     plan, paga, skipped = [], {}, {}  # per key: dict(key, cats, valid_groups, top3)

@@ -254,8 +254,8 @@ def _embed(ad, batch_col, n_pcs, n_samples):
 def _run_cluster_cellgraph(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
     """Neighbours, Leiden at every resolution and UMAP through cellgraph (decision 0027): eca-neighbors' exact search
     (0035), scanpy's UMAP-weighted graph on those neighbours, eca-leiden's partitions (0030) with the parameters it ran
-    (cellgraph.store's record) and eca-umap's layout of that graph (0029); the same return structure as
-    :func:`_run_cluster_gpu`."""
+    (cellgraph.store's record) and eca-umap's layout of that graph (0029), on a GPU task too (owner 2026-12-08: one
+    graph whether or not the task holds a GPU; RAPIDS' neighbours were used there before)."""
     g = cellgraph.graph(rep, n_neighbors, resolutions)
     return {
         "obsp": {"distances": g["distances"], "connectivities": g["connectivities"]},
@@ -265,42 +265,11 @@ def _run_cluster_cellgraph(rep: np.ndarray, n_neighbors: int, resolutions: tuple
     }
 
 
-def _to_host(x):
-    """cupy / cupyx.sparse -> numpy / scipy; anything else unchanged."""
-    return x.get() if hasattr(x, "get") and not isinstance(x, dict) else x
-
-
-def _run_cluster_gpu(rep: np.ndarray, n_neighbors: int, resolutions: tuple) -> dict:
-    """GPU counterpart of :func:`_run_cluster_cellgraph` on rapids-singlecell: same
-    inputs, same return structure, everything moved back to host arrays
-    before it leaves the worker. Leiden is cellgraph.leiden (eca-leiden) as
-    on the CPU; RAPIDS' neighbours, and therefore the clusters, can differ."""
-    import anndata as an
-    import rapids_singlecell as rsc
-
-    tmp = an.AnnData(
-        obs=pd.DataFrame(index=pd.RangeIndex(rep.shape[0]).astype(str)),
-        obsm={"X_pca_harmony": np.asarray(rep, dtype=np.float32)},
-    )
-    rsc.pp.neighbors(tmp, use_rep="X_pca_harmony", n_neighbors=n_neighbors, rng=0)
-    keys = {r: f"msp_leiden_r{r}" for r in resolutions}
-    cellgraph.leiden(tmp, keys, adjacency=_to_host(tmp.obsp["connectivities"]))
-    leiden = {key: (tmp.obs[key].cat.codes.to_numpy(), list(tmp.obs[key].cat.categories)) for key in keys.values()}
-    tmp.obsm["X_umap"] = cellgraph.umap_layout(rep, _to_host(tmp.obsp["connectivities"]))  # on the CPU (0029)
-    return {
-        "obsp": {k: _to_host(tmp.obsp[k]) for k in tmp.obsp},
-        "uns": {k: tmp.uns[k] for k in tmp.uns},
-        "leiden": leiden,
-        "umap": np.asarray(_to_host(tmp.obsm["X_umap"])),
-    }
-
-
 def _cluster(ad, resolutions, n_neighbors):
     """Neighbors on X_pca_harmony, leiden at every resolution, UMAP. Returns the leiden keys in resolution order."""
     leiden_keys = [f"msp_leiden_r{r}" for r in resolutions]
-    gpu = gpu_requested()
-    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap)" + (" [gpu]" if gpu else " [cellgraph]"))
-    out = (_run_cluster_gpu if gpu else _run_cluster_cellgraph)(ad.obsm["X_pca_harmony"], n_neighbors, tuple(resolutions))
+    log.info(f"== neighbors (use_rep=X_pca_harmony) / leiden {leiden_keys} / umap (eca-umap) [cellgraph]")
+    out = _run_cluster_cellgraph(ad.obsm["X_pca_harmony"], n_neighbors, tuple(resolutions))
     for k, v in out["obsp"].items():
         ad.obsp[k] = v
     for k, v in out["uns"].items():
@@ -381,7 +350,7 @@ def _deg_input(ad, remove_mask, leiden_keys, resolutions, outdir, top_n_de):
     labels = {k: (eligible.obs[k].cat.codes.to_numpy(), list(eligible.obs[k].cat.categories)) for k in keys}
     log.info("== DEG input and plan (PAGA neighbours, global/local comparisons)")
     deg_data, plan = prepare_deg(eligible.X, list(ad.var_names), labels,
-        dict(ad.uns.get("log1p", {})), eligible.obsm["X_pca_harmony"], keys, gpu=gpu_requested())
+        dict(ad.uns.get("log1p", {})), eligible.obsm["X_pca_harmony"], keys)
     deg_data.obs_names = eligible.obs_names.copy()
     save_deg_input(deg_data, os.path.join(outdir, "deg_input"))
     with open(os.path.join(outdir, "deg_plan.json"), "w") as stream:

@@ -424,12 +424,15 @@ def test_qc_overview_of_a_two_cell_sample_writes_null_for_what_two_cells_cannot_
     assert overview["median_total_counts"] > 0
 
 
-def test_clustering_reuses_qcs_normalisation_bit_for_bit():
+def test_clustering_reuses_qcs_normalisation_bit_for_bit(monkeypatch):
     """run_one_sample_pipeline normalises a sample once (QC's dissociation score and coarse clusters); cluster_and_deg
     takes the passing cells' rows of it. The same result as normalising the passing cells again, and the layer stays
     out of the outputs."""
+    import cellgraph
     from genesets import is_stress
     from osp.qc import LOGNORM_LAYER
+
+    monkeypatch.setattr(cellgraph, "LEIDEN_DETERMINISTIC", True)  # the two runs' clusterings (decontX's too) compared
 
     rng = np.random.default_rng(3)
     genes = ["FOS", "JUN", "EGR1", "IER2", "HSPA1A", "MT-CO1", "MT-ND1"] + [f"G{i}" for i in range(293)]

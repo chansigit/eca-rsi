@@ -21,8 +21,8 @@ Every GPU task with a PCA failed (OSP per-sample, cross-sample, zoom-in; measure
 - 0.0.x are stand-ins with that API: the CPU runs brisc's IRLBA (0.0.1 moved the code `cellgraph` had; Lymph_Node's
   30 PCs identical to before, every bit), `pca_gpu` forwards to the CPU. The engines of our own replace the bodies.
 - `cellgraph.pca` calls `pca_gpu` in a task the pool gave a GPU (`CUDA_VISIBLE_DEVICES` not empty), `pca` otherwise;
-  Scrublet's PCA is `pcs`. OSP's and MSP's GPU branches no longer call rapids-singlecell's PCA; a GPU task keeps RAPIDS
-  for its neighbour graph. Below 100 cells the PCA stays scikit-learn's, as before.
+  Scrublet's PCA is `pcs`. OSP's and MSP's GPU branches no longer call rapids-singlecell's PCA; a GPU task kept RAPIDS
+  for its neighbour graph until 2026-12-08 ([0035](0035-eca-neighbors.md)). Below 100 cells the PCA stays scikit-learn's, as before.
 - The science lock pinned the wheel `eca_pca-0.0.2-py3-none-any.whl` of release v0.0.2 (commit 849d5a0; pure Python,
   brisc imported); since 2026-12-06 it pins 0.1.0 (below).
 

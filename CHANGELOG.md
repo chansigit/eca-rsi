@@ -7,6 +7,10 @@
 - Per-sample normalises a sample once: QC's dissociation score and coarse clusters share one normalize_total + log1p,
   and the clustering takes the passing cells' rows of it (the same bits); two of three normalisations gone, 0.39-0.59 s
   each on a Lymph_Node sample (owner 2026-12-08).
+- One neighbour search everywhere (owner 2026-12-08: "3也做统一"): a GPU task's graphs (OSP's clustering, MSP's
+  integration and DEG plan) are `cellgraph.graph`'s, no longer RAPIDS'; standissect-lite's fragments search their UMAP
+  coordinates with eca-neighbors instead of scikit-learn, the same graph (shi-2024-disc-cep, 8,027 cells: every entry
+  equal; 0.09 against 0.23 s). Nothing computes with rapids-singlecell any more.
 - Per-sample partition reads only its own samples' rows of the unit's organized.h5ad, not the whole file per request:
   TS-clean Lymph_Node (126,016 cells, 2.5 GB), a request of 2 samples 9.8 -> 3.9 s, peak memory 3.12 -> 0.76 GiB;
   subset.h5ad identical (owner 2026-12-08).
