@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A GPU DEG call runs eca-deg on at most 8 threads (eca-deg's session, 2026-12-08): on an L40S node 16 threads
+  sometimes doubled a call (0.1 -> 0.2 s, in the host page touch and copies); 8 were as fast and steady on L40S and
+  H100 (eca-deg docs/experiments.md, "GPU at 16 threads"). CPU calls keep every CPU of the task.
+
 ## 0.5.2 — 2026-12-08
 
 Images 20261208-1: the five engine wheels below replace the 0.5.0 ones.

@@ -152,6 +152,7 @@ def store(ad, g, keys):
 # 2); one thread repeats. True: the seed fixes the labels for any number of threads, 0.05-0.1 s more per call at
 # 67,588 cells. No step computes a clustering twice and expects the same labels: each is written where it is made.
 LEIDEN_DETERMINISTIC = False
+GPU_DEG_THREADS = 8  # wilcoxon_sets
 
 
 def _leiden_params(resolution, seed):
@@ -307,7 +308,10 @@ def wilcoxon_sets(X, sets, *, names, keep=None, top_n=None):
     if sp.issparse(X) and X.format == "csr" and not X.has_sorted_indices:
         X = X.sorted_indices()  # eca-deg reads each row's genes in order
     device = "gpu" if os.environ.get("CUDA_VISIBLE_DEVICES") else "cpu"  # the pool sets it, empty on a CPU task
-    results = eca_deg.wilcoxon(X, codes, pairs, tie_correct=False, n_threads=threads(), device=device)
+    # a GPU call on at most 8 threads (eca-deg's session, 2026-12-08): the engine needs few, and on an L40S node 16
+    # threads sometimes doubled a call (0.1 -> 0.2 s, host page touch and copies); 8 are as fast on L40S and H100
+    n = min(threads(), GPU_DEG_THREADS) if device == "gpu" else threads()
+    results = eca_deg.wilcoxon(X, codes, pairs, tie_correct=False, n_threads=n, device=device)
     if device == "gpu":  # eca-deg (0.1.4 on) keeps a call's device memory for its next call: give it back to the
         eca_deg.release_gpu_memory()  # PCA, Harmony and UMAP that may follow in this task (the table is built on the CPU)
     names, out = np.asarray(names, dtype=object), []
