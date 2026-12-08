@@ -53,8 +53,9 @@ def test_large_files_keep_their_digest_beside_them_when_asked(tmp_path, monkeypa
     kept.write_text(json.dumps({**record, "sha256": "from-disk"}))  # a new process reads the record, not the file
     _kept_digest.cache_clear()
     assert file_digest(path, keep=True) == "from-disk"
-    path.write_bytes(b"y" * 8192)  # a rewrite with the old mtime set back still changes the ctime
-    os.utime(path, (old, old))
+    path.write_bytes(b"y" * 8192)  # a rewrite, its mtime then set to another old time: another key
+    os.utime(path, (old - 10, old - 10))  # (the same mtime set back would differ only in the ctime, which two calls
+                                          # inside one tick of the kernel's coarse clock share; found under xdist)
     _kept_digest.cache_clear()
     assert file_digest(path, keep=True) == hashlib.sha256(b"y" * 8192).hexdigest()
     assert json.loads(kept.read_text())["sha256"] == hashlib.sha256(b"y" * 8192).hexdigest()
