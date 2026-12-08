@@ -7,6 +7,9 @@
   `cellgraph` gives eca-deg's kept device memory back. Needs a new compute image.
 - eca-leiden 0.2.2 in the science lock: 0.2.1's split of a cluster into its connected pieces had a thread race that
   now and then left one cell as a cluster of its own; labels otherwise 0.2.1's bit for bit.
+- eca-neighbors 0.0.3 in the science lock: the exact search ECA-RSI uses gives 0.0.2's bits (new, unused: an
+  approximate mode); an AVX-512 VNNI build is chosen at import; importing it under OMP_PROC_BIND no longer shrinks
+  the process's CPU set to one.
 - eca-harmony 0.2.6 in the science lock: its CPU output moves once (more of its arithmetic in double; 1e-7 relative
   on a 20,000-cell test), its threads are pinned during the iterations; interface, defaults and the GPU code unchanged.
 

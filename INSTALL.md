@@ -33,7 +33,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.2+gf42d3bb (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.4+g6ce7735 (the owner's image wheel, see the science lock) |
 | eca-pca (compute image; `cellgraph.pca`, every PCA on the CPU, decision 0033) | 0.1.4 (its own block Lanczos in C++, `pca_gpu` on the GPU; its release wheel, see the science lock) |
-| eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.2 (C, AVX2; our cp312 wheel, see the science lock) |
+| eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.3 (C, AVX2 or AVX-512 VNNI; our cp312 wheel, see the science lock) |
 | eca-doublet (compute image; `cellgraph.scrublet`, OSP's Scrublet, decision 0036) | 0.1.0 (its release wheel, see the science lock) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
@@ -349,7 +349,7 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.2 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4 \
   --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.4 \
-  --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.2 \
+  --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.3 \
   --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.0
 ```
 
@@ -393,9 +393,9 @@ block Lanczos in C++ (0.0.x ran brisc's IRLBA); release `v0.1.4` (commit bd8f6fe
 digest).
 
 eca-neighbors ([chansigit/eca-neighbors](https://github.com/chansigit/eca-neighbors), our own exact neighbour search,
-decision 0035): C with AVX2 and OpenMP (x86-64-v3); release `v0.0.2` (commit f15ad3d) carries its wheel
-`eca_neighbors-0.0.2-cp312-cp312-manylinux_2_38_x86_64.whl`, built in python:3.12-trixie by its `build-wheel.sh`,
-which the science lock pins (sha256 = the asset digest).
+decision 0035): C with AVX2 and OpenMP (x86-64-v3), an AVX-512 VNNI build chosen at import where the CPU has it;
+release `v0.0.3` (commit 31ff444, also on PyPI) carries its wheel
+`eca_neighbors-0.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl`, which the science lock pins (sha256 = the asset digest).
 
 eca-doublet ([chansigit/eca-doublet](https://github.com/chansigit/eca-doublet), our own Scrublet, decision 0036):
 release `v0.1.0` (commit 7ad0fd3) carries its wheel `eca_doublet-0.1.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl` (libgomp

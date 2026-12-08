@@ -75,3 +75,12 @@ eca-neighbors"; 0.0.1 was a numba search with Voronoi bounds).
   count the simulated doublets with it.
 
 **Amended 2026-12-06 (0.5.0).** No size floor: below 100 cells the search is eca-neighbors' too (`cellgraph.MIN_CELLS` is gone, see 0027).
+
+**0.0.3** (2026-12-07, release v0.0.3, commit 31ff444, cp312 wheel sha256 bc5a574a...2112, also on PyPI; per its
+session, built by umap-dev): the exact search is the default and gives 0.0.2's bits. New and not used by ECA-RSI:
+`approx=True, recall=0.95` (approximate neighbours, sorted by exact distance, independent of the thread count) and
+`compact=True` (int32 / float32 results). An AVX-512 VNNI build (Zen 4, Sapphire Rapids, Ice Lake, Cascade Lake) is
+chosen at import, the same results per its session (`ECA_NEIGHBORS_ARCH=v3|v4` forces one). Importing it under
+`OMP_PROC_BIND` no longer shrinks the calling process's CPU set to one CPU. Checked here (Xeon Gold 5118, so the AVX2
+build; `runs/eca-neighbors-20261207/bits_check.py`, 30,000 cells x 30 dims): `knn` k 14 and `knn_counts` k 211 as
+cellgraph and eca-doublet call them, at 1 and 4 threads, equal to 0.0.2's bit for bit.

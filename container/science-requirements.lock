@@ -15,8 +15,8 @@
 # wheel of its release v0.1.4 (commit bd8f6fe; cp311-abi3, manylinux_2_34, x86-64-v3):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.4
 # eca-neighbors is our own exact neighbour search (github.com/chansigit/eca-neighbors; decision 0035), the cp312 wheel
-# of its release v0.0.2 (commit f15ad3d, C and AVX2, built in python:3.12-trixie):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.2
+# of its release v0.0.3 (commit 31ff444, C with AVX2 and AVX-512 VNNI chosen at import, manylinux2014):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.3
 # eca-doublet is our own Scrublet (github.com/chansigit/eca-doublet; decision 0036), the wheel of its release v0.1.0
 # (commit 7ad0fd3; it needs eca-pca and eca-neighbors, which its metadata does not name):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.0
@@ -47,7 +47,7 @@ eca-deg==0.1.4+g6ce7735 --hash=sha256:775a988708fc61eb279893bf42d6f4c12df1756e57
 eca-doublet==0.1.0 --hash=sha256:9d80a8c6146ed17a294c00ababf7d6abbba946e78840ed192ff782c1bbf5464f
 eca-harmony==0.2.6 --hash=sha256:19e63fe6f10ac316d43a209e5e1851a052d458b99bb5bf6c2ed07eea9071b0a8
 eca-leiden==0.2.2+gf42d3bb --hash=sha256:3a3028fd2348b6f09db196ace6bb7fde349dc7d3c4bbd823d21074b834f232f5
-eca-neighbors==0.0.2 --hash=sha256:7ae5aaeb0f08795e7e2e1c6d1bd12562996625f65e4cfcd7b45719cc811dc36c
+eca-neighbors==0.0.3 --hash=sha256:bc5a574a5ec60f4037a0be25c90875cb53d637c7bb1b5aa16defbb01214c2112
 eca-pca==0.1.4 --hash=sha256:ec37d22964f0ec879a41a9464569ebcdcb629c359effad579f63d3b8cd5855b6
 eca-umap==0.1.3+g22f3874 --hash=sha256:a96f66e6497d7069d8a33ae69efb2e3ba1dcabc0e7512d3877fc16de480c5cca
 fast-array-utils==1.5 --hash=sha256:08a349dc9cbcfaa59b98bf00e7aa36ef11ddef91128784a65d2eb63c4681b282
