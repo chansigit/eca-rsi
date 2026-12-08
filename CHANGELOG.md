@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 — 2026-12-08
+
+Images 20261208-1: the five engine wheels below replace the 0.5.0 ones.
 
 - Every highly variable gene selection runs in one pass over X (`cellgraph.hvg`): osp's two and msp's global one
   joined the per-batch vote; scanpy's result bit for bit, 0.26-0.47 -> 0.07-0.12 s per sample on 4 CPUs.
