@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Per-sample agent tools no longer hash the whole sample and load it for each call (owner 2026-12-08: "做！";
+  docs/history/PERF_20261208.md part C). The bundle checks keep the digest of a file of 8 MiB or more in
+  `.<name>.sha256` beside it, keyed by inode, size, mtime and ctime (`file_digest(..., keep=True)`; other callers keep
+  nothing on disk). Compute and each subcluster write `annotation_tables.npz` (gene sums, the QC table, the numeric obs
+  columns): check_genes, check_qc_scores and submit_annotation answer from it without anndata, with the same text.
+  One CPU, gate S2 / fat14k: check_genes 1.20 -> 0.48 s / 2.39 -> 0.51 s, check_qc_scores 1.19 -> 0.35 / 2.43 -> 0.34,
+  submit_annotation 1.17 -> 0.47 / 2.29 -> 0.48, read_evidence 0.29 -> 0.15 / 0.58 -> 0.13.
+
 ## 0.5.3 — 2026-12-08
 
 Images 20261208-2: 20261208-1 without the RAPIDS stack, with eca-neighbors 0.0.4.
