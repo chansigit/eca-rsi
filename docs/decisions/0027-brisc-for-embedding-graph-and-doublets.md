@@ -99,3 +99,12 @@ twice the fragments on brisc's, also at lower resolutions).
   2026-12-06: "好，去掉"); `build-images-update.sh DROP=` takes them out of the images. ECA-PP's probe keeps our build.
 
 **Amended 2026-12-06 (0.5.0).** `cellgraph.MIN_CELLS` is gone: inputs of any size take the cellgraph path on the CPU. Measured on 3-99 cells: the same cells, clusters and DEG as the scanpy path (docs/history/SMALL_INPUTS_20261206.md).
+
+**Amended 2026-12-08: every HVG in one pass** (owner: "_hvg_batched 你都写好了为啥不用？"). msp's one-pass seurat HVG
+(2026-12-05) served only the per-batch vote; osp's two calls (clustering, decontX's coarse clusters) and msp's global
+one still ran scanpy. It is now `cellgraph.hvg(X, n_top_genes, batch=None)` (`cellgraph/_hvg.py`, imported on first
+use) at all four places. Without a batch scanpy keeps the genes no cell expresses (mean set to 1e-12, in the bins),
+with one it drops them per batch; both are reproduced. Equal to scanpy bit for bit: frame and var columns, order,
+dtypes and `uns["hvg"]` (tests/cellgraph/test_cellgraph.py, tests/msp/test_hvg_batched.py; 4 Tabula Sapiens Lymph_Node
+samples, 5,555-9,018 cells x 42,128 genes). Time per call after a warm-up: scanpy 0.26-0.47 s, one pass 0.07-0.12 s on
+4 CPUs (0.05-0.07 s on 16); scanpy's first call in a process took 3.8 s (`runs/hvg-20261208`).

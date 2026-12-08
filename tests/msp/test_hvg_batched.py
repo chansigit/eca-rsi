@@ -1,4 +1,5 @@
-"""msp's batched seurat HVG (_hvg_batched) gives scanpy's var bit for bit: columns, order, dtypes, values."""
+"""msp's seurat HVG (cellgraph.hvg, per batch or global) gives scanpy's var bit for bit: columns, order, dtypes,
+values."""
 
 import anndata as ad
 import numba
@@ -8,6 +9,7 @@ import pytest
 import scanpy as sc
 import scipy.sparse as sp
 
+import cellgraph._hvg
 from msp.integrate import pipeline
 
 
@@ -75,12 +77,14 @@ def test_same_var_as_scanpy(case, n_top_genes):
 def test_thread_counts(threads, monkeypatch):
     if threads > numba.config.NUMBA_NUM_THREADS:
         pytest.skip(f"numba has {numba.config.NUMBA_NUM_THREADS} threads")
-    monkeypatch.setattr(pipeline, "HVG_CHUNK_ROWS", 37)  # chunks across batches, values not a multiple of threads
+    monkeypatch.setattr(cellgraph._hvg, "CHUNK_ROWS", 37)  # chunks across batches, values not a multiple of threads
     before = numba.get_num_threads()
     numba.set_num_threads(threads)
     try:
         test_same_var_as_scanpy("all batches vote", 50)
         test_same_var_as_scanpy("one batch below the minimum", 330)
+        test_same_var_as_scanpy("one eligible batch: global", 50)
+        test_no_batch_is_scanpy_global()
     finally:
         numba.set_num_threads(before)
 

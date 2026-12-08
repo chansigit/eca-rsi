@@ -355,3 +355,35 @@ def test_harmony_on_the_gpu_agrees_with_the_cpu():
     gpu, cpu = cellgraph.harmony_gpu(rep, batch), cellgraph.harmony(rep, batch)
     assert corrected(gpu, rep, batch, pop)
     assert np.linalg.norm(gpu - cpu) / np.linalg.norm(cpu) < 0.05, "the same model; they differ like two seeds"
+
+
+@pytest.mark.parametrize("threads", [1, 3])  # numba's threads: mean_var's partition of the rows
+def test_hvg_is_scanpys_seurat_frame_without_batch(threads, monkeypatch):
+    """cellgraph.hvg(X, n) is scanpy's highly_variable_genes(flavor="seurat", inplace=False) frame bit for bit (osp's
+    two calls, msp's global one): genes no cell expresses (mean 1e-12, in the bins), a gene with stored zeros only,
+    tied dispersions, chunks of rows ending inside the matrix, CSR or dense X, more top genes than genes."""
+    import numba
+
+    import cellgraph._hvg
+
+    if threads > numba.config.NUMBA_NUM_THREADS:
+        pytest.skip(f"numba has {numba.config.NUMBA_NUM_THREADS} threads")
+    rng = np.random.default_rng(1)
+    X = rng.poisson(rng.gamma(0.3, 2.0, size=300), size=(250, 300)).astype(np.float32)
+    X[:, :15] = 0
+    X[:, 50:60] = X[:, 30:40]
+    X = sp.csr_matrix(X)
+    X.data[X.indices == 20] = 0
+    a = ad.AnnData(X)
+    sc.pp.normalize_total(a, target_sum=1e4)
+    sc.pp.log1p(a)
+    monkeypatch.setattr(cellgraph._hvg, "CHUNK_ROWS", 37)
+    before = numba.get_num_threads()
+    numba.set_num_threads(threads)
+    try:
+        for n_top in (40, 400):
+            ref = sc.pp.highly_variable_genes(a, n_top_genes=n_top, flavor="seurat", inplace=False)
+            for x in (a.X, a.X.toarray()):
+                pd.testing.assert_frame_equal(cellgraph.hvg(x, n_top).set_axis(ref.index), ref, check_exact=True)
+    finally:
+        numba.set_num_threads(before)

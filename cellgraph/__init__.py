@@ -28,6 +28,19 @@ def threads() -> int:
     return max(1, len(os.sched_getaffinity(0)))
 
 
+def hvg(X, n_top_genes, batch=None):
+    """scanpy's highly_variable_genes(flavor="seurat", n_top_genes=..., batch_key=..., inplace=False) frame, bit for
+    bit, by gene position, on log1p (natural base) X and the batch column (categorical; NaN: in no batch; None: no
+    batch_key). scanpy copies X (per batch it also subsets and copies the AnnData, filters the genes and copies X twice
+    more) and calls fast_array_utils' mean_var; here one pass over X (cellgraph/_hvg.py) on numba's threads: 18 / 45
+    batches 25 / 48 s -> 2.4 / 4.1 s on one thread, one 9,018-cell sample 0.50 -> 0.19 s on 16 (2026-12-05/08).
+    Columns: means, dispersions, mean_bin, dispersions_norm, highly_variable without batch; means, dispersions,
+    dispersions_norm, highly_variable, highly_variable_nbatches, highly_variable_intersection with it."""
+    from cellgraph._hvg import hvg as frame
+
+    return frame(X, n_top_genes, batch)
+
+
 def pca(X, hvg, n_comps) -> np.ndarray:
     """PCs of the highly variable genes `hvg` (boolean per gene) of the log-normalised X (normalize_total and log1p,
     which the caller has already): each gene of `hvg` scaled to zero mean and unit variance and clipped at 10, then

@@ -241,7 +241,10 @@ def cluster_and_deg(
     # kept (0.1.6 -- it was a byte-identical duplicate in every clustered.h5ad)
 
     log.info("== HVG")
-    sc.pp.highly_variable_genes(ad, n_top_genes=n_top_genes, flavor="seurat")
+    hv = cellgraph.hvg(ad.X, n_top_genes)  # scanpy's seurat HVG bit for bit, written as scanpy inplace writes it
+    ad.uns["hvg"] = {"flavor": "seurat"}
+    for col in ("highly_variable", "means", "dispersions", "dispersions_norm"):
+        ad.var[col] = hv[col].to_numpy(np.float32 if col == "dispersions_norm" else None)
 
     n_hvg = int(ad.var.highly_variable.sum())
     if n_hvg < 2:

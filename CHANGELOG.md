@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Every highly variable gene selection runs in one pass over X (`cellgraph.hvg`): osp's two and msp's global one
+  joined the per-batch vote; scanpy's result bit for bit, 0.26-0.47 -> 0.07-0.12 s per sample on 4 CPUs.
 - eca-deg 0.1.4 and eca-pca 0.1.5 in the science lock (owner 2026-12-07: "dev上先接入"): both faster on a GPU, CPU
   results unchanged; eca-deg's GPU results unchanged too, eca-pca's GPU bits differ from 0.1.3's. After a GPU DEG call
   `cellgraph` gives eca-deg's kept device memory back. Needs a new compute image.
