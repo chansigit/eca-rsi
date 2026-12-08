@@ -67,6 +67,14 @@ against 0.2.5 at 4 threads max abs 4.8e-6 (relative norm 1.25e-7); the same thre
 but 2, 4 or 8 threads against 1 differ by up to 3.8e-6 (0.2.5: up to 5.7e-6), short of the owner's rule of the same
 bits at any thread count (reported to its session 2026-12-07).
 
+**0.2.7** (2026-12-08, release v0.2.7, commit b631546, cp312 wheel sha256 adf78c6f...0c82; per its session): the CPU
+sums run in groups fixed independently of the thread count, merged in a fixed order, in its main loop and its k-means:
+the same bits for any `num_threads` on one machine (its session: 1-16 threads, Intel and AMD; here
+`runs/eca-harmony-20261207/threads_check.py`: 1, 2, 4 and 8 threads equal). The CPU output moves once against 0.2.6
+(per its session 1e-7 to 2.3e-6 relative, the same iterations; here at 4 threads max abs 5.7e-6, relative norm
+1.7e-7); 0-9 % more CPU time at 440,000 cells, 15-27 %
+(0.01-0.02 s) at 50,000. Interface, defaults and the GPU code unchanged.
+
 **Iterations** (owner 2026-12-05, with ECA-PP 0.6.6): eca-harmony's 10 iterations leave some sources unconverged
 (baietal/SCP259's 83 SampleIDs converge at 11, SCP1884 at 14). ECA-PP runs 10 and, without convergence, 100; msp runs
 up to `cellgraph.HARMONY_MAX_ITERATIONS` = 100 at once, which is that rule's result: eca-harmony stops at convergence

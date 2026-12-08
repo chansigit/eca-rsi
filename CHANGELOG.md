@@ -18,8 +18,10 @@
 - eca-neighbors 0.0.3 in the science lock: the exact search ECA-RSI uses gives 0.0.2's bits (new, unused: an
   approximate mode); an AVX-512 VNNI build is chosen at import; importing it under OMP_PROC_BIND no longer shrinks
   the process's CPU set to one.
-- eca-harmony 0.2.6 in the science lock: its CPU output moves once (more of its arithmetic in double; 1e-7 relative
-  on a 20,000-cell test), its threads are pinned during the iterations; interface, defaults and the GPU code unchanged.
+- eca-harmony 0.2.7 in the science lock: its CPU output is now the same for any thread count (0.2.6 and before
+  differed in the last bits between thread counts); it moved twice since 0.2.5 (0.2.6: more of its arithmetic in
+  double; 0.2.7: fixed groups instead of per-thread sums), each about 1e-7 relative; interface, defaults and the GPU
+  code unchanged.
 
 ## 0.5.1 — 2026-12-07
 
