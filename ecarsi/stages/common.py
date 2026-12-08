@@ -13,7 +13,7 @@ BASE = 'msp_leiden_r2.0'  # the cross-sample annotation resolution
 
 def sealed(directory, destination, **metadata):
     paths = [p for p in sorted(directory.rglob("*")) if p.is_file() and not p.name.startswith(".")]
-    files = {str(p.relative_to(directory)): ref for p, ref in zip(paths, references(paths))}
+    files = {str(p.relative_to(directory)): ref for p, ref in zip(paths, references(paths, keep=True))}
     return immutable(destination, {**metadata, "files": files})
 
 
@@ -55,7 +55,7 @@ def _pixels(png):
 
 def artifact(bundle, name):
     ref = bundle['files'][name]
-    if reference(ref['path']) != ref:
+    if reference(ref['path'], keep=True) != ref:  # pool files, as check_bundle's: one digest key per process
         raise ValueError('Evidence artifact changed: ' + name)
     return Path(ref['path'])
 
@@ -71,7 +71,7 @@ def save_gene_summary(data, keys, destination):
     # the path, and since #65 the digest: a restored or moved evidence folder (a replay, #14) still matches by content
     summary = gene_summary(data, keys)  # first: the file is then old enough for sealed() to reuse its digest
     np.savez_compressed(Path(destination) / GENE_SUMMARY, source=np.asarray(str(source)),
-                        source_sha256=np.asarray(file_digest(source)), **summary)
+                        source_sha256=np.asarray(file_digest(source, keep=True)), **summary)
 
 
 def gene_answer(bundle, genes, key, cluster_ids, load):
@@ -117,7 +117,7 @@ def leave():
 
 def publish_bundle(destination, name, parent=None, **metadata):
     files = {k:v for k,v in verified(parent)['files'].items() if not any(p.startswith('.') for p in Path(k).parts)} if parent else {}
-    files.update({str(p.relative_to(destination)): reference(p) for p in sorted(destination.rglob('*'))
+    files.update({str(p.relative_to(destination)): reference(p, keep=True) for p in sorted(destination.rglob('*'))
                   if p.is_file() and p.name != name and not any(part.startswith('.') for part in p.relative_to(destination).parts)})
     return immutable(destination / name, {**metadata, 'files': files})
 

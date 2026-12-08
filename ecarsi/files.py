@@ -85,7 +85,8 @@ def file_digest(path, keep=False):
     the writer's clock is a second off. Within a process in memory; with `keep` and a file of KEPT_BYTES or more also
     on disk, in `.<name>.sha256` beside it (a dot name, so no bundle lists it), for the processes after: each
     per-sample agent tool call re-hashed its whole sample, 0.65-2.1 s a call (docs/history/PERF_20261208.md). Only
-    the bundle checks ask for `keep`: their files are ours, in the pool's request folders; inputs, images and
+    the bundles ask for `keep` (stages/common.py: sealed, publish_bundle, check_bundle, artifact), all alike, since
+    the in-process memo keys on it: their files are ours, in the pool's request folders; inputs, images and
     binaries get no file beside them. A write changes the mtime or the ctime (which no user can set back) or the
     inode; what it no longer sees is bytes changed by the storage itself with the metadata unchanged."""
     s = os.stat(path)

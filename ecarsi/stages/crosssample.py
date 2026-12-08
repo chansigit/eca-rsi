@@ -191,7 +191,7 @@ def compute(inspected_ref, inclusion_ref, destination):
     # check there finds its digest in file_digest's cache instead of hashing one file after another. The cache
     # keeps only files older than 3 s; these were written by the per-sample tasks long before.
     references([b['files'][n]['path'] for b in bundles for n in ('clustered.h5ad', 'annotation_proposal.json', 'input_cells.csv.gz')
-                if n in b['files']], keep=True)  # keep=True as check_bundle's, or the cache would miss
+                if n in b['files']], keep=True)  # keep=True as check_bundle's and artifact()'s, or the cache would miss
     for sample, bundle in zip(inspected['samples'], bundles):
         import h5py
         from anndata.io import read_elem

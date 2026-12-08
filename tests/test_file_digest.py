@@ -72,3 +72,23 @@ def test_an_unwritable_directory_only_costs_a_hash(tmp_path, monkeypatch):
     os.utime(path, (old, old))
     assert file_digest(path, keep=True) == hashlib.sha256(b"z" * 8192).hexdigest()
     assert not (tmp_path / ".d.h5ad.sha256").exists()
+
+
+def test_artifact_keeps_the_digest_of_a_large_bundle_file(tmp_path, monkeypatch):
+    from ecarsi.stages.common import artifact
+    monkeypatch.setattr(files, "KEPT_BYTES", 4096)
+    path, kept = tmp_path / "integrated.h5ad", tmp_path / ".integrated.h5ad.sha256"
+    path.write_bytes(b"x" * 8192)
+    old = time.time() - 60
+    os.utime(path, (old, old))
+    bundle = {"files": {"integrated.h5ad": {"path": str(path), "sha256": hashlib.sha256(b"x" * 8192).hexdigest()}}}
+    assert artifact(bundle, "integrated.h5ad") == path
+    assert json.loads(kept.read_text())["sha256"] == bundle["files"]["integrated.h5ad"]["sha256"]
+    path.write_bytes(b"y" * 8192)
+    os.utime(path, (old - 10, old - 10))  # another old mtime, not the same one (see above)
+    try:
+        artifact(bundle, "integrated.h5ad")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a rewritten artifact passed its check")

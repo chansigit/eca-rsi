@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `artifact()` (every file the cross-sample and zoom-in agent tools read: integrated.h5ad, deg.sqlite, figures) keeps
+  its digest beside large files too, so each tool-call process no longer re-hashes them; `sealed`, `publish_bundle` and
+  `save_gene_summary` hash with `keep` as well, since the in-process memo keys on it (zoom-in's refine published the
+  DEG inputs, then checked them again through `artifact()`).
 - Per-sample agent tools no longer hash the whole sample and load it for each call (owner 2026-12-08: "做！";
   docs/history/PERF_20261208.md part C). The bundle checks keep the digest of a file of 8 MiB or more in
   `.<name>.sha256` beside it, keyed by inode, size, mtime and ctime (`file_digest(..., keep=True)`; other callers keep
