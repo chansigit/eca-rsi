@@ -56,6 +56,17 @@ contiguous int32 batch codes 0..B-1 are used without a copy. Per its session: in
 the gate, kidney 50k and 440k inputs (2 seeds, half and float32) the CPU output equals 0.2.4's bit for bit, the GPU
 output within 1e-5, as two runs of one version differ.
 
+**0.2.6** (2026-12-07, release v0.2.6, commit f5f255d, cp312 wheel sha256 19e63fe6...b0a8; per its session): interface
+and defaults unchanged. The CPU output moves once: 1/sqrt, row norms and the e-means centroid norms and updates are
+computed in double (against 0.2.5 on one CPU, relative: 7,652 cells 6e-3 to 1.2e-2, 50,000 cells 2e-7 to 2.3e-5,
+440,000 cells 5e-7 to 2.8e-4; another seed moves it 2e-2 to 5e-2; the same iterations); across CPU types and its two
+wheel builds it now differs by at most 6.7e-7. The GPU code is unchanged. When `num_threads` equals the CPUs of the
+affinity mask (as cellgraph calls it) each thread is pinned to one CPU during the iterations and the mask restored
+after. Checked here (`runs/eca-harmony-20261207`, 20,000 synthetic cells x 30 dims, 8 batches, sh02-08n56): 0.2.6
+against 0.2.5 at 4 threads max abs 4.8e-6 (relative norm 1.25e-7); the same thread count twice gives the same bits,
+but 2, 4 or 8 threads against 1 differ by up to 3.8e-6 (0.2.5: up to 5.7e-6), short of the owner's rule of the same
+bits at any thread count (reported to its session 2026-12-07).
+
 **Iterations** (owner 2026-12-05, with ECA-PP 0.6.6): eca-harmony's 10 iterations leave some sources unconverged
 (baietal/SCP259's 83 SampleIDs converge at 11, SCP1884 at 14). ECA-PP runs 10 and, without convergence, 100; msp runs
 up to `cellgraph.HARMONY_MAX_ITERATIONS` = 100 at once, which is that rule's result: eca-harmony stops at convergence

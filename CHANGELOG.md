@@ -7,6 +7,8 @@
   `cellgraph` gives eca-deg's kept device memory back. Needs a new compute image.
 - eca-leiden 0.2.2 in the science lock: 0.2.1's split of a cluster into its connected pieces had a thread race that
   now and then left one cell as a cluster of its own; labels otherwise 0.2.1's bit for bit.
+- eca-harmony 0.2.6 in the science lock: its CPU output moves once (more of its arithmetic in double; 1e-7 relative
+  on a 20,000-cell test), its threads are pinned during the iterations; interface, defaults and the GPU code unchanged.
 
 ## 0.5.1 — 2026-12-07
 

@@ -28,7 +28,7 @@ The files `container/control-requirements.lock` and `container/science-requireme
 | Package | Version |
 |---|---|
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.5.1 |
-| eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.5 (the owner's release wheel, see the science lock) |
+| eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.6 (the owner's release wheel, see the science lock) |
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.3+g22f3874 (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.2+gf42d3bb (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.4+g6ce7735 (the owner's image wheel, see the science lock) |
@@ -344,7 +344,7 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 ```bash
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
-  --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.5 \
+  --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.6 \
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.3 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.2 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4 \
@@ -370,8 +370,8 @@ left with it. ECA-PP's probe still uses our build of brisc in its own environmen
 `OUT=<dir> bash ops/build-brisc-main.sh` builds a new commit's wheel from `$CODE_HOME/src/brisc`.
 
 eca-harmony ([chansigit/eca-harmony](https://github.com/chansigit/eca-harmony), the owner's own Harmony, decision 0028)
-comes as the owner's release wheel since 0.2.1: release [`v0.2.5`](https://github.com/chansigit/eca-harmony/releases/tag/v0.2.5)
-(commit d3347d9) has a cp312 wheel built in manylinux_2_28 (gcc 14, x86-64-v3, AVX-512 kernels chosen at run time),
+comes as the owner's release wheel since 0.2.1: release [`v0.2.6`](https://github.com/chansigit/eca-harmony/releases/tag/v0.2.6)
+(commit f5f255d) has a cp312 wheel built in manylinux_2_28 (gcc 14, x86-64-v3, AVX-512 kernels chosen at run time),
 its GPU part with CUDA 12.8 (static cudart, sm_60 to sm_90 and PTX), and the science lock pins its sha256.
 
 eca-umap ([chansigit/eca-umap](https://github.com/chansigit/eca-umap), the owner's own UMAP layout, decision 0029):
