@@ -82,3 +82,14 @@ thread count on one card (45 precision cases on L40S, V100, RTX 2080 Ti and RTX 
 (4 threads: Lymph_Node HVGs 30 PCs L40S 94 -> 55 ms, RTX 2080 Ti 183 -> 103 ms; pbmc68k 10 PCs L40S 60 -> 22 ms;
 980,000 cells 30 PCs L40S 708 -> 498 ms), at 13-40 % more device memory per call; with too little free it still
 falls back to the CPU. Not on PyPI yet: the lock pins the release asset.
+
+**0.1.5** (2026-12-07, release v0.1.5, commit 2eeae38, wheel sha256 f8c6f460...e5a3; per its session): interface and
+routing unchanged; on the CPU 0.1.4's bits (33 edge cases, 1-8 threads, Xeon Gold 5118 and EPYC 7502; checked here
+too: `cellgraph.pca`, 20,000 x 3,000 sparse, 2,000 HVGs, 30 PCs, 1 and 4 threads, equal to 0.1.4's,
+`runs/eca-pca-20261207/bits_check.py`). On the GPU the small eigenproblems (Rayleigh-Ritz inside the Chebyshev
+iteration and the final one in fp64) are solved on the host by numpy's OpenBLAS on one thread, and the filter's degree
+adapts: 1.0-1.4 times as fast as 0.1.4 (L40S: Lymph_Node 30 PCs 57 -> 50 ms, pbmc68k 50 PCs 48 -> 34 ms), the same
+device memory, other bits than 0.1.4's, the same for any thread count on one card (45 precision cases on L40S, V100,
+H100, RTX 2080 Ti and TITAN Xp). The GPU bits now depend on numpy's OpenBLAS too (version and the kernel it picks
+for the CPU), as the CPU path's always did; the lock pins numpy. A GPU call raises RuntimeError when another thread
+changes OpenBLAS's thread count during it, as a CPU call does; no ECA-RSI code does.
