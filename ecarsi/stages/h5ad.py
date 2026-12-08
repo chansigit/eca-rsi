@@ -63,6 +63,18 @@ def read_obs(h5ad):
         return read_elem(f["obs"])
 
 
+def without_matrices(h5ad):
+    """The AnnData of the file without its expression (X None, no layers) and the layer names: subsetting it as anndata
+    subsets the whole file (obs categories, uns colours) costs nothing; rows() then reads each matrix's rows alone."""
+    import anndata as ad
+    import h5py
+    from anndata.io import read_elem
+
+    with h5py.File(h5ad, "r") as f:
+        parts = {k: read_elem(f[k]) for k in ("obs", "var", "uns", "obsm", "varm", "obsp", "varp") if k in f}
+        return ad.AnnData(**parts), list(f["layers"]) if "layers" in f else [], "X" in f
+
+
 def rows(h5ad, key, names, chunk=1 << 24):
     """The rows of cells `names` (obs names, in that order) of the matrix at `key` ('X', 'layers/counts'). A CSR
     matrix is read in pieces of about `chunk` values, so neither the file's matrix nor its other layers come into

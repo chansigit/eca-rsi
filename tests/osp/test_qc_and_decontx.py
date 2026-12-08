@@ -422,3 +422,39 @@ def test_qc_overview_of_a_two_cell_sample_writes_null_for_what_two_cells_cannot_
     qc_one_sample(data, sample_label="A", run_scrublet=False, run_dissociation_score=False, figdir=str(tmp_path))
     overview = json.loads((tmp_path / "A_qc_overview.json").read_text())
     assert overview["median_total_counts"] > 0
+
+
+def test_clustering_reuses_qcs_normalisation_bit_for_bit():
+    """run_one_sample_pipeline normalises a sample once (QC's dissociation score and coarse clusters); cluster_and_deg
+    takes the passing cells' rows of it. The same result as normalising the passing cells again, and the layer stays
+    out of the outputs."""
+    from genesets import is_stress
+    from osp.qc import LOGNORM_LAYER
+
+    rng = np.random.default_rng(3)
+    genes = ["FOS", "JUN", "EGR1", "IER2", "HSPA1A", "MT-CO1", "MT-ND1"] + [f"G{i}" for i in range(293)]
+    assert sum(map(is_stress, genes)) >= 4
+    # overlapping populations: PAGA needs edges between clusters
+    centers = rng.gamma(0.4, 3.0, size=len(genes)) * rng.uniform(0.5, 1.5, size=(3, len(genes)))
+    rows = rng.integers(0, 3, 420)
+    counts = rng.poisson(centers[rows] * rng.uniform(0.5, 2.0, size=(420, 1))).astype(np.int32)
+    counts[:15] = 0  # cells QC drops
+    counts[:15, :3] = 1
+    data = ad.AnnData(sp.csr_matrix(counts).astype(np.float32), var=pd.DataFrame(index=genes),
+                      obs=pd.DataFrame({"sample": "A"}, index=[f"c{i}" for i in range(420)]))
+    data.layers["counts"] = sp.csr_matrix(counts)
+    runs = []
+    for keep in (True, False):
+        qc_kwargs = {"run_scrublet": False, "make_plots": False, "hard_min_genes": 10, "hard_min_counts": 20,
+                     "keep_lognorm": keep}
+        runs.append(run_one_sample_pipeline(data.copy(), sample_label="A", qc_kwargs=qc_kwargs, cluster_kwargs={
+            "make_plots": False, "resolutions": (1.0,), "primary_resolution": 1.0}))
+    (a, de_a, *_), (b, de_b, *_) = runs
+    assert "dissociation_score" in a.obs and "decontX_contamination" in a.obs and a.n_obs < 420
+    assert LOGNORM_LAYER not in a.layers and list(a.layers) == list(b.layers) and list(a.uns) == list(b.uns)
+    assert a.X.dtype == b.X.dtype and (a.X != b.X).nnz == 0
+    pd.testing.assert_frame_equal(a.obs, b.obs, check_exact=True)
+    pd.testing.assert_frame_equal(a.var, b.var, check_exact=True)
+    for key in b.obsm:
+        assert np.array_equal(a.obsm[key], b.obsm[key])
+    pd.testing.assert_frame_equal(de_a, de_b, check_exact=True)

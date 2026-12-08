@@ -4,6 +4,12 @@
 
 - Every highly variable gene selection runs in one pass over X (`cellgraph.hvg`): osp's two and msp's global one
   joined the per-batch vote; scanpy's result bit for bit, 0.26-0.47 -> 0.07-0.12 s per sample on 4 CPUs.
+- Per-sample normalises a sample once: QC's dissociation score and coarse clusters share one normalize_total + log1p,
+  and the clustering takes the passing cells' rows of it (the same bits); two of three normalisations gone, 0.39-0.59 s
+  each on a Lymph_Node sample (owner 2026-12-08).
+- Per-sample partition reads only its own samples' rows of the unit's organized.h5ad, not the whole file per request:
+  TS-clean Lymph_Node (126,016 cells, 2.5 GB), a request of 2 samples 9.8 -> 3.9 s, peak memory 3.12 -> 0.76 GiB;
+  subset.h5ad identical (owner 2026-12-08).
 - eca-deg 0.1.4 and eca-pca 0.1.5 in the science lock (owner 2026-12-07: "dev上先接入"): both faster on a GPU, CPU
   results unchanged; eca-deg's GPU results unchanged too, eca-pca's GPU bits differ from 0.1.3's. After a GPU DEG call
   `cellgraph` gives eca-deg's kept device memory back. Needs a new compute image.

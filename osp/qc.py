@@ -314,6 +314,24 @@ def _decontx_degenerate(obs):
     return None
 
 
+LOGNORM_LAYER = "_osp_lognorm"
+
+
+def _lognorm(ad):
+    """normalize_total(1e4) and log1p of ad.X (the counts) on an X-only copy, once per QC: kept in
+    ad.layers[LOGNORM_LAYER] for the dissociation score, the coarse clusters and, through the passing cells,
+    cluster_and_deg (run_one_sample_pipeline). A cell's values depend on its own counts only, so the passing cells' rows
+    are their own normalisation bit for bit (4 Tabula Sapiens Lymph_Node samples, 2026-12-08: 0.39-0.59 s a call)."""
+    import scanpy as sc
+
+    if LOGNORM_LAYER not in ad.layers:
+        tmp = sc.AnnData(ad.X.copy(), var=pd.DataFrame(index=ad.var_names))
+        sc.pp.normalize_total(tmp, target_sum=1e4)
+        sc.pp.log1p(tmp)
+        ad.layers[LOGNORM_LAYER] = tmp.X
+    return ad.layers[LOGNORM_LAYER]
+
+
 def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0):
     """Quick Leiden labels to hand DecontX as an explicit ``z``.
 
@@ -322,20 +340,17 @@ def _coarse_clusters_for_decontx(ad, n_top_genes=2000, n_pcs=30, resolution=1.0)
     mega-cluster (its profile then matches the ambient profile and the split
     is unidentifiable), so err on the side of more clusters.
     """
-    import scanpy as sc
     if ad.n_obs < 3 or ad.n_vars < 2:
         raise ValueError(
             f"DecontX needs at least 3 cells and 2 genes to derive a coarse clustering, got "
             f"{ad.shape}; pass run_decontx=False"
         )
-    tmp = sc.AnnData(ad.X.copy(), var=pd.DataFrame(index=ad.var_names))
-    sc.pp.normalize_total(tmp, target_sum=1e4)
-    sc.pp.log1p(tmp)
+    X = _lognorm(ad)
     # cellgraph (decision 0027): scanpy's seurat HVG in one pass, eca-pca, eca-neighbors' exact search, scanpy's
     # graph, eca-leiden
-    hvg = cellgraph.hvg(tmp.X, n_top_genes)["highly_variable"].to_numpy()
+    hvg = cellgraph.hvg(X, n_top_genes)["highly_variable"].to_numpy()
     hvg = hvg if hvg.sum() >= 2 else np.ones(ad.n_vars, dtype=bool)
-    pcs = cellgraph.pca(tmp.X, hvg, min(n_pcs, int(hvg.sum()) - 1, ad.n_obs - 1))
+    pcs = cellgraph.pca(X, hvg, min(n_pcs, int(hvg.sum()) - 1, ad.n_obs - 1))
     z = cellgraph.graph(pcs, 15, (resolution,), umap=False)["labels"][float(resolution)][0]
     if len(np.unique(z)) < 2:
         raise ValueError(
@@ -384,9 +399,11 @@ def qc_one_sample(
     run_dissociation_score=True,
     make_plots=True,
     figdir=None,
+    keep_lognorm=False,
 ):
     """Run routine QC on a single sample's adata (or view); returns
-    (annotated_copy, summary_dict).
+    (annotated_copy, summary_dict). With keep_lognorm, the copy keeps QC's normalisation (if it ran) in
+    layers[LOGNORM_LAYER] for cluster_and_deg.
 
     If `counts_layer` (default "counts") exists in layers, X is swapped for
     that layer first — all QC assumes X holds raw counts, and this corrects
@@ -517,12 +534,9 @@ def qc_one_sample(
     if run_dissociation_score:
         diss_found = [name for name in ad.var_names if is_stress(name)]
         if diss_found:
-            # score_genes needs log-normalized expression; run it on a throwaway
-            # X-only copy (not ad.copy() — that would duplicate layers too) so
-            # ad.X stays raw counts for scrublet/decontx below.
-            tmp = sc.AnnData(ad.X.copy(), var=pd.DataFrame(index=ad.var_names))
-            sc.pp.normalize_total(tmp, target_sum=1e4)
-            sc.pp.log1p(tmp)
+            # score_genes needs log-normalized expression: QC's one normalisation in an X-only AnnData
+            # (not ad.copy() — that would duplicate layers too), so ad.X stays raw counts for scrublet/decontx below.
+            tmp = sc.AnnData(_lognorm(ad), var=pd.DataFrame(index=ad.var_names))
             sc.tl.score_genes(tmp, gene_list=diss_found, score_name="dissociation_score", use_raw=False)
             ad.obs["dissociation_score"] = tmp.obs["dissociation_score"].values
             del tmp
@@ -690,6 +704,8 @@ def qc_one_sample(
         if run_decontx:
             _plot_decontx_top_genes(ad, sample_label, figdir)
 
+    if not keep_lognorm:
+        ad.layers.pop(LOGNORM_LAYER, None)
     return ad, summary
 
 

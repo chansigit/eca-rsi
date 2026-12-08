@@ -86,7 +86,7 @@ import cellgraph
 from violins import cluster_colors, violins
 
 from ._io import atomic_write_dataframe_csv, atomic_write_h5ad
-from .qc import QC_OVERLAY_COLS, assert_single_sample, cluster_order, decontx_top_genes, qc_one_sample
+from .qc import LOGNORM_LAYER, QC_OVERLAY_COLS, assert_single_sample, cluster_order, decontx_top_genes, qc_one_sample
 import logging
 
 log = logging.getLogger(__name__)
@@ -207,8 +207,9 @@ def cluster_and_deg(
         raise ValueError(f"primary_resolution={primary_resolution} is not in resolutions={resolutions}")
 
     ad = adata.copy()
+    lognorm = ad.layers.pop(LOGNORM_LAYER, None)  # QC's normalisation of these cells (run_one_sample_pipeline)
     if counts_layer in ad.layers:
-        ad.X = ad.layers[counts_layer].copy()
+        ad.X = ad.layers[counts_layer].copy() if lognorm is None else lognorm
         # The input may already have been analyzed. X is raw again, so remove
         # stale normalization metadata before applying the new log1p transform.
         ad.uns.pop("log1p", None)
@@ -234,8 +235,12 @@ def cluster_and_deg(
         if cp.cuda.runtime.getDeviceCount() != 1:
             raise ValueError("RAPIDS OSP requires exactly one visible, reserved GPU")
     ad.uns["osp_compute_backend"] = compute_backend
-    sc.pp.normalize_total(ad, target_sum=1e4)
-    sc.pp.log1p(ad)
+    if lognorm is None:
+        sc.pp.normalize_total(ad, target_sum=1e4)
+        sc.pp.log1p(ad)
+    else:  # the same bits: a cell's normalised values depend on its own counts only
+        ad.X = lognorm
+        ad.uns["log1p"] = {"base": None}  # as sc.pp.log1p writes it
     # X stays the full log-normalized gene space from here on (HVG/scale work
     # on a copy), so DE and marker scoring read X directly; no .raw copy is
     # kept (0.1.6 -- it was a byte-identical duplicate in every clustered.h5ad)
@@ -586,6 +591,7 @@ def run_one_sample_pipeline(
     qc_kwargs = dict(qc_kwargs or {})
     cluster_kwargs = dict(cluster_kwargs or {})
     qc_kwargs.setdefault("sample_col", sample_col)
+    qc_kwargs.setdefault("keep_lognorm", True)  # cluster_and_deg takes the passing cells' rows of QC's normalisation
     cluster_kwargs.setdefault("sample_col", sample_col)
     if outdir:
         os.makedirs(outdir, exist_ok=True)

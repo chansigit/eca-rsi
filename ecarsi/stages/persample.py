@@ -11,8 +11,7 @@ from ..run_state import digest, file_identity
 
 
 def partition(spec, offset, destination):
-    """One bounded batch per grant, reusing the shared input read within that batch."""
-    import anndata as ad
+    """One bounded batch per grant: its samples' rows of the unit's input, read by rows alone."""
     import pandas as pd
     from ..sample_mapping import read_cell_table, mapping_identity, SAMPLE_KEY
     from .upstream import verify_snapshots
@@ -30,7 +29,11 @@ def partition(spec, offset, destination):
     table = read_cell_table(path)
     if mapping_identity(table) != mapping["mapping_identity"] or not table.index.is_unique:
         raise ValueError("Confirmed sample cell IDs changed")
-    full = ad.read_h5ad(unit / "input/organized.h5ad")
+    from .h5ad import rows, without_matrices
+    organized = unit / "input/organized.h5ad"
+    # the file's matrices are read per sample, by rows (organized.h5ad holds every sample of the unit; a partition
+    # reads only its own samples' counts)
+    full, layers, has_x = without_matrices(organized)
     if set(full.obs_names) != set(table.index) or not full.obs_names.is_unique:
         raise ValueError("Organize mapping must cover the exact input cells")
     omitted = table[SAMPLE_KEY].eq("")
@@ -45,6 +48,10 @@ def partition(spec, offset, destination):
         folder.mkdir()
         ids = table.index[table[SAMPLE_KEY] == sample]
         data = full[ids].copy()
+        if has_x:
+            data.X = rows(organized, "X", ids)
+        for layer in layers:
+            data.layers[layer] = rows(organized, f"layers/{layer}", ids)
         data.obs[SAMPLE_KEY] = sample
         batch = mapping["decision"].get("batch_key")
         if batch:
