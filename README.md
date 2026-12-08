@@ -209,7 +209,7 @@ Intermediate matrices live in the pool requests that computed them. The pruner d
 
 The test suite contains 967 tests (the kernels' included). It runs inside the images in about a minute (`ops/test-lane.sh all`); GitHub runs the subset that needs no compute image on every push. See [INSTALL.md](INSTALL.md#b3-run-the-tests).
 
-Every release passes the gate before it becomes current: dataset 11_Shietal (9,163 cells) end to end on the new version next to production, with its display zone, work archive, reports and links checked (`ops/gate.py`). The latest ran on 2026-12-08 for 0.5.2 (9,163 cells in, 7,808 released after two rounds, nothing degraded). The latest production run, pbmc68k (68,579 cells, 8 libraries), released after two rounds on 2026-10-22 with no failed task; `ops/run-health.py` reports where a run's time went.
+Every release passes the gate before it becomes current: dataset 11_Shietal (9,163 cells) end to end on the new version next to production, with its display zone, work archive, reports and links checked (`ops/gate.py`). The latest ran on 2026-12-08 for 0.5.3 (9,163 cells in, 7,258 released after two rounds, nothing degraded). The latest production run, pbmc68k (68,579 cells, 8 libraries), released after two rounds on 2026-10-22 with no failed task; `ops/run-health.py` reports where a run's time went.
 
 Older validation records are in [docs/history/](docs/history/). These records include release checks, pause and recovery, the Clayton and 19Liu runs, and the fixed-task model comparison in [docs/history/eval/RESULTS.md](docs/history/eval/RESULTS.md).
 
