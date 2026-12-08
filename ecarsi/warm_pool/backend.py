@@ -906,7 +906,7 @@ def join(root, cpu_ids, memory_mb, work_dir, allocation_profile=None, time_limit
                 raise ValueError("previous GPU executor is still uncertain; keep its reservation")
             save(locks / (gpu_id + ".json"), registration)
         for gpu_id in gpu_ids:
-            subprocess.run(runtime["command"] + ["-c", "import cupy as cp,rapids_singlecell; "
+            subprocess.run(runtime["command"] + ["-c", "import cupy as cp; "
                 "assert cp.cuda.runtime.getDeviceCount()==1; assert int(cp.arange(8).sum())==28"],
                 check=True, timeout=60, env=dict(runtime_environment(runtime), CUDA_VISIBLE_DEVICES=gpu_id))
         reserve = int(memory_mb * backend.release["gpu_host_fraction"]) if gpus else 0

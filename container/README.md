@@ -5,7 +5,7 @@ ECA-RSI runs from two Apptainer images. You install nothing on the host.
 | Image | File | Size | Contents |
 |---|---|---|---|
 | Control image | `rsi-control-<stamp>.sif` | ~250 MB | the control Python environment (`/opt/rsi-control`), Temporal server, sql-tool and ui-server with the PostgreSQL v12 schema (`/opt/rsi-services/temporal`), PostgreSQL 16 (`/opt/rsi-services/postgres`, RUNPATH relative), HQ (`/opt/rsi-bin/hq`), an eca-rsi snapshot (`/opt/eca-rsi`; `BUILD.json` names the commit) |
-| Compute image | `rsi-science-<stamp>.sif` | ~3.9 GB | the numerical stack, CPU and RAPIDS (`/opt/rsi-python`), `/opt/rsi-control`, HQ, the same eca-rsi snapshot, which carries the kernels (decision 0018) |
+| Compute image | `rsi-science-<stamp>.sif` | ~3.9 GB | the numerical stack, CPU and GPU (`/opt/rsi-python`; CuPy and the engines' own CUDA code, no RAPIDS since 2026-12-08), `/opt/rsi-control`, HQ, the same eca-rsi snapshot, which carries the kernels (decision 0018) |
 
 The current pair is `rsi-control-20261206-1.sif` and `rsi-science-20261206-1.sif` in `$GROUP_HOME/chensj16/eca/images/` (since 0.5.0 `cellgraph` runs the owner's engines: eca-pca, eca-neighbors, eca-umap, eca-leiden, eca-harmony, eca-deg and eca-doublet, decisions 0028-0036; brisc, polars, harmonypy and leidenalg left the image; numpy 2.5.5, scipy 1.18.1, numba 0.68.1, matplotlib 3.11.2, scanpy 1.12.6, anndata 0.13.4 since 0.4.28; openai-agents 0.26.2 and openai 3.63.0 since 0.4.29; HyperQueue v0.27.0). Keep the `20261204-3` pair as a rollback image until a production batch has run on the new one.
 
@@ -87,7 +87,8 @@ Moving Temporal or PostgreSQL into an image changed the binary bytes because of 
 - **Never edit the live code path.** Pool tasks import eca-rsi for each task. A draft edit in the live worktree caused 21 tasks to fail in one minute. Develop in a separate worktree, run tests, and then publish a version.
 - **Never change a pinned stage file in place.** Requests pin program files by content; a changed file fails queued requests and active sessions. Published versions never change (decision 0019), which is why new code ships as a new version.
 - **`pandas<3` is pinned.** In pandas 3, Copy-on-Write returns read-only arrays from `Series.values`. This behavior broke OSP quality control actions, even though every test passed.
-- **`scikit-image` is installed explicitly.** eca-doublet and rapids-singlecell require it.
+- **`scikit-image` is installed explicitly.** eca-doublet requires it.
+- **No rapids-singlecell** (owner 2026-12-08): nothing called it after every neighbour search moved to eca-neighbors; it left with the RAPIDS libraries only it needed (cudf, cuml, cuvs, raft, rmm, dask, pyarrow and their dependencies). CuPy stays: eca-deg, eca-harmony and eca-leiden take device arrays, and OSP checks its GPU with it.
 - **claude-agent-sdk stays in the control image** (owner 2026-12-06: keep the way back to Claude open), with its bundled CLI and its mcp dependencies, though no code calls it since 0.5.0: the model turns run on the OpenAI Agents SDK.
 - **Run in-image checks from `/tmp` or with `PYTHONSAFEPATH=1`.** A repository checkout in the current directory shadows the image snapshot.
 - **A SIF is never edited in place.** The pool runtime records the SIF sha256 hash. A patched file invalidates every stage that verifies against this hash. To change the image, write a new file.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- rapids-singlecell leaves the compute image (owner 2026-12-08: "要从镜像里去掉 rapids-singlecell"), with the RAPIDS
+  libraries only it needed: cudf, cuml, cuvs, pylibraft, rmm and their libraries, dask, pyarrow, fsspec, numba-cuda,
+  cuda-python, nccl and the rest (30 distributions out of the science lock). Nothing called it since every neighbour
+  search moved to eca-neighbors; CuPy and the CUDA libraries stay (eca-deg, eca-harmony and eca-leiden take device
+  arrays). The GPU worker's start check imports CuPy alone.
+- eca-neighbors 0.0.4 in the science lock (owner 2026-12-08): its GPU approximate search is new and not called; our exact
+  searches give 0.0.3's bits (k 14 and k 211, 1 and 4 threads).
 - A GPU DEG call runs eca-deg on at most 8 threads (eca-deg's session, 2026-12-08): on an L40S node 16 threads
   sometimes doubled a call (0.1 -> 0.2 s, in the host page touch and copies); 8 were as fast and steady on L40S and
   H100 (eca-deg docs/experiments.md, "GPU at 16 threads"). CPU calls keep every CPU of the task.

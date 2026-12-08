@@ -90,3 +90,9 @@ chosen at import, the same results per its session (`ECA_NEIGHBORS_ARCH=v3|v4` f
 `OMP_PROC_BIND` no longer shrinks the calling process's CPU set to one CPU. Checked here (Xeon Gold 5118, so the AVX2
 build; `runs/eca-neighbors-20261207/bits_check.py`, 30,000 cells x 30 dims): `knn` k 14 and `knn_counts` k 211 as
 cellgraph and eca-doublet call them, at 1 and 4 threads, equal to 0.0.2's bit for bit.
+
+**0.0.4** (2026-12-08, release v0.0.4, commit 3067d5c, cp312 wheel manylinux_2_28 sha256 f598d839...4248, also on
+PyPI; owner: "eca-neighbors 还是接入吧"): new and not used by ECA-RSI, `knn(approx=True, device="cuda")` runs the
+approximate search on NVIDIA GPUs with the CPU's result bit for bit. The CPU paths are 0.0.3's. Checked here (Xeon Gold
+5118, `runs/eca-neighbors-20261208/bits_check.py`, as for 0.0.3): `knn` k 14 and `knn_counts` k 211 at 1 and 4
+threads, equal to 0.0.3's bit for bit.

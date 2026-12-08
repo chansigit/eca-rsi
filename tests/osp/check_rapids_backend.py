@@ -1,4 +1,4 @@
-"""Optional hardware check: run with one reserved NVIDIA GPU and RAPIDS installed.
+"""Optional hardware check: run with one reserved NVIDIA GPU (the compute image's CuPy and engines).
 
     python tests/check_rapids_backend.py
 """
