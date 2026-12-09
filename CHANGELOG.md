@@ -8,6 +8,9 @@
   results bit for bit at 1 and 4 threads.
 - eca-neighbors 0.0.5 in the science lock (commit adb8a6a): its wheel adds the C entry `libeca_neighbors.so` /
   `eca_neighbors.h` for eca-olap; knn and knn_counts = 0.0.4's results bit for bit at 1 and 4 threads.
+- eca-pca 0.1.7 in the science lock (commit 605156d): lower peak memory with an HVG mask (4 KiB staging pages), the C
+  entry `libeca_pca.so` / `eca_pca_capi.h` with `ep_run_rows` for eca-olap; gate S2's and fat14k's PCs and UMAP
+  layouts = 0.1.6's bit for bit at 1 and 4 threads.
 - ops/plane-node.sh: the control plane in a Slurm job of its own (owner 2026-12-08: "我授权你来接管"). The HQ server is
   the job's main process (Sherlock rejects jobs that only sleep); at start the job stops the plane on the node
   `$BASE/plane-host` names, records itself there and starts the other components and Periscope beside the HQ server.
