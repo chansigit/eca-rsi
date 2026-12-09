@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- eca-pca 0.1.8 in the science lock (commit 050f930): a faster first GPU call (cuSOLVER loaded on demand), page-locked
+  uploads for all-gene inputs; CPU PCs on gate S2 and fat14k = 0.1.7's bit for bit at 1 and 4 threads.
+
 ## 0.5.6 — 2026-12-09
 
 Images 20261209-1: 20261208-4 with eca-umap 0.1.5+gef9c510 (UMAP layouts change), eca-leiden 0.3.0+gacff61d,
