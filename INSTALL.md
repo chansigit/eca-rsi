@@ -29,10 +29,10 @@ The files `container/control-requirements.lock` and `container/science-requireme
 |---|---|
 | ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.5.3 |
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.7 (the owner's release wheel, see the science lock) |
-| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.3+g22f3874 (the owner's image wheel, see the science lock) |
+| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.4+g71594a6 (the owner's image wheel, see the science lock) |
 | eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.2+gf42d3bb (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.4+g6ce7735 (the owner's image wheel, see the science lock) |
-| eca-pca (compute image; `cellgraph.pca`, every PCA on the CPU, decision 0033) | 0.1.5 (its own block Lanczos in C++, `pca_gpu` on the GPU; its release wheel, see the science lock) |
+| eca-pca (compute image; `cellgraph.pca`, every PCA on the CPU, decision 0033) | 0.1.6 (its own block Lanczos in C++, `pca_gpu` on the GPU; its release wheel, see the science lock) |
 | eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.4 (C, AVX2 or AVX-512 VNNI; our cp312 wheel, see the science lock) |
 | eca-doublet (compute image; `cellgraph.scrublet`, OSP's Scrublet, decision 0036) | 0.1.0 (its release wheel, see the science lock) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
@@ -345,10 +345,10 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.7 \
-  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.3 \
+  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.4 \
   --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.2 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4 \
-  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.5 \
+  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.6 \
   --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.4 \
   --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.0
 ```
@@ -375,10 +375,11 @@ comes as the owner's release wheel since 0.2.1: release [`v0.2.7`](https://githu
 its GPU part with CUDA 12.8 (static cudart, sm_60 to sm_90 and PTX), and the science lock pins its sha256.
 
 eca-umap ([chansigit/eca-umap](https://github.com/chansigit/eca-umap), the owner's own UMAP layout, decision 0029):
-release [`v0.1.3`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.3) (commit 22f3874) carries general
-wheels and one image wheel, `0.1.3+g22f3874` (manylinux_2_39, with its GPU code and the CUDA runtime
+release [`v0.1.4`](https://github.com/chansigit/eca-umap/releases/tag/v0.1.4) (commit 71594a6) carries general
+wheels and one image wheel, `0.1.4+g71594a6` (manylinux_2_39, with its GPU code and the CUDA runtime
 inside; the layout runs on the CPU), built for the compute image's glibc; the science lock pins the image wheel. Its
-CPU results are 0.1.0's bit for bit.
+CPU results are 0.1.0's bit for bit (0.1.4 changed the GPU path only; gate S2 and fat14k layouts = 0.1.3's,
+2026-12-08).
 
 eca-leiden ([chansigit/eca-leiden](https://github.com/chansigit/eca-leiden), the owner's own Leiden, decision 0030) and
 eca-deg ([chansigit/eca-deg](https://github.com/chansigit/eca-deg), the owner's own Wilcoxon DEG, decision 0031): their
@@ -388,9 +389,9 @@ engine with the CUDA runtime inside, eca-leiden's loaded only by `eca_leiden.gpu
 asset digests).
 
 eca-pca ([chansigit/eca-pca](https://github.com/chansigit/eca-pca), our own PCA, decision 0033): since 0.1.0 its own
-block Lanczos in C++ (0.0.x ran brisc's IRLBA); release `v0.1.5` (commit 2eeae38) carries its wheel
-`eca_pca-0.1.5-cp311-abi3-manylinux_2_34_x86_64.whl` (x86-64-v3), which the science lock pins (sha256 = the asset
-digest).
+block Lanczos in C++ (0.0.x ran brisc's IRLBA); release `v0.1.6` (commit 84a6124) carries its wheel
+`eca_pca-0.1.6-cp311-abi3-manylinux_2_34_x86_64.whl` (x86-64-v3), which the science lock pins (sha256 = the asset
+digest). Its results on host input are 0.1.5's bit for bit (gate S2 and fat14k PCs, 1 and 4 threads, 2026-12-08).
 
 eca-neighbors ([chansigit/eca-neighbors](https://github.com/chansigit/eca-neighbors), our own exact neighbour search,
 decision 0035): C with AVX2 and OpenMP (x86-64-v3), an AVX-512 VNNI build chosen at import where the CPU has it;

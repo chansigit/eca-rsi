@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- eca-pca 0.1.6 and eca-umap 0.1.4+g71594a6 in the science lock (their sessions, 2026-12-08). Both change the GPU path only
+  (eca-pca: device input, faster large inputs, Pascal falls back to the CPU; eca-umap: GPU graphs of any size, a layout
+  over several GPUs); on the CPU gate S2's and fat14k's PCs and UMAP layouts are 0.1.5's / 0.1.3's bit for bit, at 1
+  and 4 threads.
 - `artifact()` (every file the cross-sample and zoom-in agent tools read: integrated.h5ad, deg.sqlite, figures) keeps
   its digest beside large files too, so each tool-call process no longer re-hashes them; `sealed`, `publish_bundle` and
   `save_gene_summary` hash with `keep` as well, since the in-process memo keys on it (zoom-in's refine published the
