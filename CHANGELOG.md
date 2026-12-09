@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- eca-doublet 0.1.2 in the science lock (eca-olap, owner 2026-12-08; commit 21e2652): fixes in its C entry `ed_scrublet`
+  only; cellgraph.scrublet on gate S2 and fat14k = 0.1.1's results bit for bit at 1 and 4 threads.
+
 ## 0.5.5 — 2026-12-08
 
 Images 20261208-4: 20261208-3 with eca-pca 0.1.7, eca-neighbors 0.0.5 and eca-doublet 0.1.1 (results unchanged).
