@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.5 — 2026-12-08
+
+Images 20261208-4: 20261208-3 with eca-pca 0.1.7, eca-neighbors 0.0.5 and eca-doublet 0.1.1 (results unchanged).
 
 - eca-doublet 0.1.1 in the science lock (eca-olap's request, owner 2026-12-08): its wheel adds the C entry
   `libeca_doublet.so` / `eca_doublet.h` that eca-olap loads from /opt/rsi-python/eca_doublet/, and the OMP_PROC_BIND
