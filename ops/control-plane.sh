@@ -7,6 +7,16 @@
 # model catalog (#54), e.g. BRIDGE=$STATE/plan-bridge INFRA=<version> bash ops/control-plane.sh start bridge
 caller_bridge=${BRIDGE:-}; caller_infra=${INFRA:-}
 set -a; . "$HOME/.config/ecarsi/deployment.env"; BRIDGE=${caller_bridge:-$BRIDGE}; INFRA=${caller_infra:-${INFRA:-}}; set +a
+# In a plane job (ops/plane-node.sh) the HQ server is the job's main process: stop|restart leave it running, or the
+# job and the whole plane would end (an image switch stops the plane). FORCE_HQ=1 stops it all the same.
+if [[ ${1:-} =~ ^(stop|restart)$ ]] && [ "${FORCE_HQ:-}" != 1 ] && read -r p_host _ p_anchor 2>/dev/null < "$BASE/plane-host" \
+    && [ "$p_anchor" = hq ] && [ "$p_host" = "$(hostname -s)" ]; then
+  wanted=("${@:2}"); [ ${#wanted[@]} -eq 0 ] && wanted=(temporal hq scheduler bridge runners coordinators fleet-status pruner)
+  kept=(); for c in "${wanted[@]}"; do [ "$c" = hq ] || kept+=("$c"); done
+  [ ${#kept[@]} -lt ${#wanted[@]} ] && echo "hq kept: it is this plane job's main process (FORCE_HQ=1 stops it and ends the job)" >&2
+  [ ${#kept[@]} -eq 0 ] && exit 0
+  set -- "$1" "${kept[@]}"
+fi
 if [ -n "${VERSION:-}" ]; then   # one version's coordinators and runners
   cat "$CODE_HOME/versions/$VERSION/container/control-plane.sh" > "$BASE/.control-plane.$VERSION.sh" || exit 2
   exec bash "$BASE/.control-plane.$VERSION.sh" "$@"; fi

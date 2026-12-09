@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- ops/plane-node.sh: the control plane in a Slurm job of its own (owner 2026-12-08: "我授权你来接管"). The HQ server is
+  the job's main process (Sherlock rejects jobs that only sleep); at start the job stops the plane on the node
+  `$BASE/plane-host` names, records itself there and starts the other components and Periscope beside the HQ server.
+  ops/control-plane.sh stop|restart keep hq on that node (`FORCE_HQ=1` stops it and ends the job), so an image switch
+  leaves the job alive; `restart-periscope.sh stop` stops Periscope alone.
+
 ## 0.5.4 — 2026-12-08
 
 Images 20261208-3: 20261208-2 with eca-pca 0.1.6 and eca-umap 0.1.4+g71594a6.
