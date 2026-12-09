@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- eca-doublet 0.1.1 in the science lock (eca-olap's request, owner 2026-12-08): its wheel adds the C entry
+  `libeca_doublet.so` / `eca_doublet.h` that eca-olap loads from /opt/rsi-python/eca_doublet/, and the OMP_PROC_BIND
+  default-thread fix (eca-rsi passes num_threads, unaffected). cellgraph.scrublet on gate S2 and fat14k: 0.1.0's
+  results bit for bit at 1 and 4 threads.
 - ops/plane-node.sh: the control plane in a Slurm job of its own (owner 2026-12-08: "我授权你来接管"). The HQ server is
   the job's main process (Sherlock rejects jobs that only sleep); at start the job stops the plane on the node
   `$BASE/plane-host` names, records itself there and starts the other components and Periscope beside the HQ server.
