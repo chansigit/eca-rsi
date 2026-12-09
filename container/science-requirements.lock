@@ -13,14 +13,14 @@
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.2
 # and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4
 # eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), its own block Lanczos in C++ since 0.1.0, the
-# wheel of its release v0.1.5 (commit 2eeae38; cp311-abi3, manylinux_2_34, x86-64-v3):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.5
+# wheel of its release v0.1.6 (commit 84a6124; cp311-abi3, manylinux_2_34, x86-64-v3):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.6
 # eca-neighbors is our own exact neighbour search (github.com/chansigit/eca-neighbors; decision 0035), the cp312 wheel
-# of its release v0.0.4 (commit 3067d5c, C with AVX2 and AVX-512 VNNI chosen at import, manylinux_2_28):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.4
-# eca-doublet is our own Scrublet (github.com/chansigit/eca-doublet; decision 0036), the wheel of its release v0.1.0
-# (commit 7ad0fd3; it needs eca-pca and eca-neighbors, which its metadata does not name):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.0
+# of its release v0.0.5 (commit adb8a6a, C with AVX2 and AVX-512 VNNI chosen at import, manylinux_2_28):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.5
+# eca-doublet is our own Scrublet (github.com/chansigit/eca-doublet; decision 0036), the wheel of its release v0.1.1
+# (commit e0e6aaa; it needs eca-pca and eca-neighbors, which its metadata does not name):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.1
 adjustText==1.4.0 --hash=sha256:6febd6484c0d45c39a22f44b2c1f4a8cd01ef58fada565cab4b629c771df79b5
 anndata==0.13.4 --hash=sha256:028c4e4f968a68965d3d0fc465c947890fa8e5aa6d2506104590f46080c7736d
 annotated-types==0.7.0 --hash=sha256:1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53
@@ -39,7 +39,7 @@ eca-deg==0.1.4+g6ce7735 --hash=sha256:775a988708fc61eb279893bf42d6f4c12df1756e57
 eca-doublet==0.1.1 --hash=sha256:dfcd96c73b4d5e0a9269f9b8048dd4f07b9df9bb8ae5493d447a777e89072d90
 eca-harmony==0.2.7 --hash=sha256:adf78c6f21f742a6d0999b6b254867f3a4cf178b2c8a3f403f9b0dd796560c82
 eca-leiden==0.2.2+gf42d3bb --hash=sha256:3a3028fd2348b6f09db196ace6bb7fde349dc7d3c4bbd823d21074b834f232f5
-eca-neighbors==0.0.4 --hash=sha256:f598d8390916a71ca5f893332b198f45333a53ea347d7c83dc7e9c6e63ea4248
+eca-neighbors==0.0.5 --hash=sha256:92165d9ce2199e0b3242c4460fca8a15ceaf80f778a326acc281406fcdea278c
 eca-pca==0.1.6 --hash=sha256:c8ab63b8346e440702b085a8a737299929556a4ab643125e6337d56f72986406
 eca-umap==0.1.4+g71594a6 --hash=sha256:71edbc7ea496bb91eafb8b0e0021ea9f90eadd839397b522aa4f0c32dde30a2e
 fast-array-utils==1.5 --hash=sha256:08a349dc9cbcfaa59b98bf00e7aa36ef11ddef91128784a65d2eb63c4681b282
