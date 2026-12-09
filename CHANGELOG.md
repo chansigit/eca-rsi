@@ -4,6 +4,14 @@
 
 - eca-doublet 0.1.2 in the science lock (eca-olap, owner 2026-12-08; commit 21e2652): fixes in its C entry `ed_scrublet`
   only; cellgraph.scrublet on gate S2 and fat14k = 0.1.1's results bit for bit at 1 and 4 threads.
+- eca-umap 0.1.5+gef9c510 in the science lock (owner 2026-12-08: "agree"): the a, b fit and the anchor PCA in C++
+  (shared with its new C entry for eca-olap), int32 kNN tables on the CPU. UMAP layouts change (a, b about 4e-7 from
+  scipy's; above 16,384 cells another anchor): gate S2 up to 0.08, fat14k up to 9.4 in layout units; still the same at 1
+  and 4 threads; PCs unchanged. Its author's quality check: 24 of 25 dataset x metric means inside 0.1.4's range.
+- eca-leiden 0.3.0+gacff61d in the science lock: lower GPU memory, faster large GPU graphs, `gpu.leiden_many`, a C entry
+  for eca-olap, an OMP_PROC_BIND import fix. Labels on gate S2 and fat14k (r 0.5, 1, 2): the deterministic mode and the
+  fast mode on one thread = 0.2.2's bit for bit; the fast mode on several threads repeats no labels in either version
+  (decision 0030).
 
 ## 0.5.5 — 2026-12-08
 
