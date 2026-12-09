@@ -27,14 +27,14 @@ The files `container/control-requirements.lock` and `container/science-requireme
 
 | Package | Version |
 |---|---|
-| ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.5.5 |
-| eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.7 (the owner's release wheel, see the science lock) |
-| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.4+g71594a6 (the owner's image wheel, see the science lock) |
-| eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.2.2+gf42d3bb (the owner's image wheel, see the science lock) |
+| ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.5.6 |
+| eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.8 (the owner's release wheel, see the science lock) |
+| eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.5+gef9c510 (the owner's image wheel, see the science lock) |
+| eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.3.0+gacff61d (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.4+g6ce7735 (the owner's image wheel, see the science lock) |
 | eca-pca (compute image; `cellgraph.pca`, every PCA on the CPU, decision 0033) | 0.1.7 (its own block Lanczos in C++, `pca_gpu` on the GPU; its release wheel, see the science lock) |
 | eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.5 (C, AVX2 or AVX-512 VNNI; our cp312 wheel, see the science lock) |
-| eca-doublet (compute image; `cellgraph.scrublet`, OSP's Scrublet, decision 0036) | 0.1.1 (its release wheel, see the science lock) |
+| eca-doublet (compute image; `cellgraph.scrublet`, OSP's Scrublet, decision 0036) | 0.1.2 (its release wheel, see the science lock) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
 | claude-agent-sdk | 0.2.163 (bundles Claude Code 2.1.286) |
 | temporalio | 1.32.0 |
@@ -344,13 +344,13 @@ A full rebuild (`ops/build-images.sh`) starts from the two base images, whose Py
 ```bash
 apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif python3 -m pip install --no-deps \
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
-  --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.7 \
-  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.4 \
-  --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.2.2 \
+  --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.8 \
+  --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.5 \
+  --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.3.0 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4 \
   --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.7 \
   --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.5 \
-  --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.1
+  --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.2
 ```
 
 (the `--find-links` are for eca-harmony, eca-umap, eca-leiden, eca-deg, eca-pca, eca-neighbors and eca-doublet, our own builds and the owner's releases, B.6). On 2026-10-06 this reproduced the `/opt/rsi-python` of the images file for file (every `RECORD` of the 118 distributions identical). A new third-party version goes into the lock first; `build-images-update.sh` with `WHEELS=` swaps it into the current pair, and adds a package the pair lacks when the lock pins that wheel (brisc, polars and polars-runtime-32 came this way, images 20261130-2; brisc's build from main replaced 0.2.6 in images 20261201-2); `DROP=` takes out distributions the lock no longer pins (brisc, polars and polars-runtime-32 after 2026-12-06). It adds the eca-rsi snapshot, and Temporal, PostgreSQL and HQ taken from an existing control image (every control image carries them; nothing on scratch does). The Python environments' own root is `$GROUP_HOME/chensj16/eca/images/base/python312-slim.sif` ([docs/history/CONTAINER_LEGACY.md](docs/history/CONTAINER_LEGACY.md)). Record the sha256 of every new image. Then switch (A.9). Run an end-to-end regression on a small dataset.

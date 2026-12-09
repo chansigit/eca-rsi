@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.6 — 2026-12-09
+
+Images 20261209-1: 20261208-4 with eca-umap 0.1.5+gef9c510 (UMAP layouts change), eca-leiden 0.3.0+gacff61d,
+eca-harmony 0.2.8 and eca-doublet 0.1.2.
 
 - eca-doublet 0.1.2 in the science lock (eca-olap, owner 2026-12-08; commit 21e2652): fixes in its C entry `ed_scrublet`
   only; cellgraph.scrublet on gate S2 and fat14k = 0.1.1's results bit for bit at 1 and 4 threads.
