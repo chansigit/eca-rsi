@@ -43,7 +43,7 @@ def merge_states(base, states):
     merged = deepcopy(base)
     lists = {'read', 'lookups', 'inventories', 'type_read'}
     for state in states:
-        if set(state) - set(base) - lists:
+        if set(state) - set(base) - lists - {'searches'}:
             raise ValueError('Parallel evidence introduced unknown state')
         for key in set(base) | set(state):
             before, after = base.get(key), state.get(key)
@@ -67,6 +67,8 @@ def merge_states(base, states):
                         merged[key][name] |= new
                     elif old != new:
                         raise ValueError('Parallel evidence changed observation state')
+            elif key == 'searches' and type(after) is int and after >= (before or 0):  # search_literature's counter
+                merged[key] = merged.get(key, 0) + after - (before or 0)  # 12-08: a parallel literature call failed the gate
             elif key == 'qc' and type(after) is bool and (not before or after):
                 merged[key] |= after
             elif before != after or (key in base) != (key in state):

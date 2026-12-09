@@ -4,6 +4,10 @@
 
 Images 20261208-4: 20261208-3 with eca-pca 0.1.7, eca-neighbors 0.0.5 and eca-doublet 0.1.1 (results unchanged).
 
+- A turn's parallel evidence calls may include search_literature (decision 0032): its question counter `searches` is
+  summed over the calls (`agent/parallel.py`). Before, any turn that ran it beside another read-only tool failed with
+  "Parallel evidence introduced unknown state", the restart too, and with it the cross-sample stage (0.5.5's first
+  gate, 12-08: check_genes + deg_lookup + search_literature in one turn); since 392bc39 (12-05).
 - eca-doublet 0.1.1 in the science lock (eca-olap's request, owner 2026-12-08): its wheel adds the C entry
   `libeca_doublet.so` / `eca_doublet.h` that eca-olap loads from /opt/rsi-python/eca_doublet/, and the OMP_PROC_BIND
   default-thread fix (eca-rsi passes num_threads, unaffected). cellgraph.scrublet on gate S2 and fat14k: 0.1.0's

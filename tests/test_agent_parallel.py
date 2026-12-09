@@ -79,3 +79,11 @@ def test_parallel_handoff_preserves_all_results_and_next_turn_state(tmp_path):
         assert not eligible(dict(spec, tools=[dict(tool, args=['arbitrary'])]), session.turn_reply(ref, reply)['calls'])
         assert not eligible(dict(spec, tools=[dict(tool, read_only=False)]), session.turn_reply(ref, reply)['calls'])
 
+
+def test_literature_counts_add_up_across_parallel_calls():
+    base = dict(read=[], phase='type')
+    merged = merge_states(base, [dict(base, searches=2), dict(base), dict(base, searches=3)])
+    assert merged['searches'] == 5
+    assert merge_states(dict(base, searches=4), [dict(base, searches=6), dict(base, searches=5)])['searches'] == 7
+    with pytest.raises(ValueError):
+        merge_states(dict(base, searches=4), [dict(base, searches=3)])
