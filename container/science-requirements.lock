@@ -1,9 +1,9 @@
 # CPython 3.12, Linux x86_64: /opt/rsi-python of the compute image (decision 0019, step 5). Wheels from
 # PyPI and https://pypi.nvidia.com (CuPy's CUDA libraries). rapids-singlecell and the RAPIDS libraries only it needed
 # (cudf, cuml, cuvs, raft, rmm, dask, pyarrow, ...) left on 2026-12-08 (owner: "要从镜像里去掉 rapids-singlecell").
-# eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.7
+# eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.8
 # (commit b631546, built in manylinux_2_28; owner 2026-12-05 "让他用新版本"):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.7
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.8
 # eca-umap is the owner's own UMAP layout (github.com/chansigit/eca-umap; decision 0029), the image wheel of its
 # release v0.1.5 (commit ef9c510, built for this image's glibc; a, b and the anchor in C++, layouts differ from 0.1.4's):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.5
@@ -37,7 +37,7 @@ cycler==0.12.1 --hash=sha256:85cef7cff222d8644161529808465972e51340599459b8ac3cc
 donfig==0.8.1.post1 --hash=sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4d1c6194644b8204f9d
 eca-deg==0.1.4+g6ce7735 --hash=sha256:775a988708fc61eb279893bf42d6f4c12df1756e5733234bb7b1b46d38e2bcbd
 eca-doublet==0.1.2 --hash=sha256:db64303977f5798338a7f2543fcd234531f297cb4495487095c8fa09c34833b5
-eca-harmony==0.2.7 --hash=sha256:adf78c6f21f742a6d0999b6b254867f3a4cf178b2c8a3f403f9b0dd796560c82
+eca-harmony==0.2.8 --hash=sha256:340705a67f2f2088014c5bc9ed2b241d2f1dbdb53dddafc85953d634216f728e
 eca-leiden==0.3.0+gacff61d --hash=sha256:9ff6dfa878886826db35a877b3984976e181a526372ea2cea768692c2e04f688
 eca-neighbors==0.0.5 --hash=sha256:92165d9ce2199e0b3242c4460fca8a15ceaf80f778a326acc281406fcdea278c
 eca-pca==0.1.7 --hash=sha256:d019bcc68e1b9cbd401981cc681e338c3fb5f15bdef66a610fd829c1caf5681d

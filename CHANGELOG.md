@@ -12,6 +12,9 @@
   for eca-olap, an OMP_PROC_BIND import fix. Labels on gate S2 and fat14k (r 0.5, 1, 2): the deterministic mode and the
   fast mode on one thread = 0.2.2's bit for bit; the fast mode on several threads repeats no labels in either version
   (decision 0030).
+- eca-harmony 0.2.8 in the science lock (commit f37ea96; owner via eca-olap 2026-12-08): a C entry for eca-olap and three
+  edge fixes (max_iterations 2^31-1, cells + block size reaching 2^31, exceptions in the verbose callback); cellgraph.harmony
+  = 0.2.7's bits on one node (EPYC 7543), at 1, 2, 4 and 8 CPUs.
 
 ## 0.5.5 — 2026-12-08
 
