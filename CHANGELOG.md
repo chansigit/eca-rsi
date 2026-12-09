@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.4 — 2026-12-08
+
+Images 20261208-3: 20261208-2 with eca-pca 0.1.6 and eca-umap 0.1.4+g71594a6.
 
 - eca-pca 0.1.6 and eca-umap 0.1.4+g71594a6 in the science lock (their sessions, 2026-12-08). Both change the GPU path only
   (eca-pca: device input, faster large inputs, Pascal falls back to the CPU; eca-umap: GPU graphs of any size, a layout
