@@ -2,7 +2,7 @@
 # PyPI and https://pypi.nvidia.com (CuPy's CUDA libraries). rapids-singlecell and the RAPIDS libraries only it needed
 # (cudf, cuml, cuvs, raft, rmm, dask, pyarrow, ...) left on 2026-12-08 (owner: "要从镜像里去掉 rapids-singlecell").
 # eca-harmony is the owner's own Harmony (github.com/chansigit/eca-harmony; decision 0028), the owner's release v0.2.8
-# (commit b631546, built in manylinux_2_28; owner 2026-12-05 "让他用新版本"):
+# (commit f37ea96, built in manylinux_2_28; owner 2026-12-08 via eca-olap: "推 发版 换"):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.8
 # eca-umap is the owner's own UMAP layout (github.com/chansigit/eca-umap; decision 0029), the image wheel of its
 # release v0.1.5 (commit ef9c510, built for this image's glibc; a, b and the anchor in C++, layouts differ from 0.1.4's):
