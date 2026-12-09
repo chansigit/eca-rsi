@@ -20,6 +20,7 @@ if [ -n "$prev_host" ] && [ "$prev_host" != "$here" ]; then
   ssh -o BatchMode=yes -o ConnectTimeout=20 "$prev_host" \
     "FORCE_HQ=1 bash $OPS/control-plane.sh stop; bash $OPS/restart-periscope.sh stop" || echo "warning: could not reach $prev_host"
 fi
+flock -n "$POOL/hq-server.lock" true || { echo "hq-server.lock is held: an HQ server still runs (plane-host names no other node, or its stop failed); nothing started"; exit 1; }
 echo "$here $SLURM_JOB_ID hq" > "$BASE/plane-host"
 ( for _ in $(seq 120); do flock -n "$POOL/hq-server.lock" true || break; sleep 1; done   # hq holds its lock
   bash "$OPS/control-plane.sh" start temporal scheduler bridge runners coordinators fleet-status
