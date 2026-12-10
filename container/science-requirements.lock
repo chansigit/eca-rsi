@@ -8,9 +8,9 @@
 # release v0.1.5 (commit ef9c510, built for this image's glibc; a, b and the anchor in C++, layouts differ from 0.1.4's):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.5
 # eca-leiden is the owner's own Leiden (github.com/chansigit/eca-leiden; decision 0030) and eca-deg the owner's own
-# Wilcoxon DEG (github.com/chansigit/eca-deg; decision 0031), the image wheels of their releases v0.3.0 and v0.1.4
-# (commits acff61d and 6ce7735, built for this image's glibc):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.3.0
+# Wilcoxon DEG (github.com/chansigit/eca-deg; decision 0031), the image wheels of their releases v0.3.1 and v0.1.4
+# (commits faa0106 and 6ce7735, built for this image's glibc):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.3.1
 # and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4
 # eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), its own block Lanczos in C++ since 0.1.0, the
 # wheel of its release v0.1.8 (commit 050f930; cp311-abi3, manylinux_2_34, x86-64-v3):
@@ -38,7 +38,7 @@ donfig==0.8.1.post1 --hash=sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4
 eca-deg==0.1.4+g6ce7735 --hash=sha256:775a988708fc61eb279893bf42d6f4c12df1756e5733234bb7b1b46d38e2bcbd
 eca-doublet==0.1.2 --hash=sha256:db64303977f5798338a7f2543fcd234531f297cb4495487095c8fa09c34833b5
 eca-harmony==0.2.8 --hash=sha256:340705a67f2f2088014c5bc9ed2b241d2f1dbdb53dddafc85953d634216f728e
-eca-leiden==0.3.0+gacff61d --hash=sha256:9ff6dfa878886826db35a877b3984976e181a526372ea2cea768692c2e04f688
+eca-leiden==0.3.1+gfaa0106 --hash=sha256:d0130783beb03c32cd0efbb628328247b618a4e32b6c5b36b215fab06020aef9
 eca-neighbors==0.0.5 --hash=sha256:92165d9ce2199e0b3242c4460fca8a15ceaf80f778a326acc281406fcdea278c
 eca-pca==0.1.8 --hash=sha256:fce4c532b498509d7cb10bad051be0519ef10f29a4f4f88917283e0648521e8c
 eca-umap==0.1.5+gef9c510 --hash=sha256:2240e207cf89d16d01ba18e7928b653c3ce0741d4e1eb608b8fc800222f24eae

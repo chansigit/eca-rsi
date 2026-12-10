@@ -4,6 +4,9 @@
 
 - eca-pca 0.1.8 in the science lock (commit 050f930): a faster first GPU call (cuSOLVER loaded on demand), page-locked
   uploads for all-gene inputs; CPU PCs on gate S2 and fat14k = 0.1.7's bit for bit at 1 and 4 threads.
+- eca-leiden 0.3.1+gfaa0106 in the science lock (commit faa0106): `gpu.leiden(devices=[...])` spills to other GPUs, a true
+  error for a GPU held by another process; labels on gate S2 and fat14k = 0.3.0's (deterministic mode at 1 and 4
+  threads, fast mode on one thread).
 
 ## 0.5.6 — 2026-12-09
 
