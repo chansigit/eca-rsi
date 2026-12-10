@@ -13,8 +13,8 @@
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.3.1
 # and --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4
 # eca-pca is our own PCA (github.com/chansigit/eca-pca; decision 0033), its own block Lanczos in C++ since 0.1.0, the
-# wheel of its release v0.1.8 (commit 050f930; cp311-abi3, manylinux_2_34, x86-64-v3):
-# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.8
+# wheel of its release v0.1.9 (commit e10d56c; cp311-abi3, manylinux_2_34, x86-64-v3):
+# pip -r this lock also needs --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.9
 # eca-neighbors is our own exact neighbour search (github.com/chansigit/eca-neighbors; decision 0035), the cp312 wheel
 # of its release v0.0.5 (commit adb8a6a, C with AVX2 and AVX-512 VNNI chosen at import, manylinux_2_28):
 # pip -r this lock also needs --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.5
@@ -40,7 +40,7 @@ eca-doublet==0.1.2 --hash=sha256:db64303977f5798338a7f2543fcd234531f297cb4495487
 eca-harmony==0.2.8 --hash=sha256:340705a67f2f2088014c5bc9ed2b241d2f1dbdb53dddafc85953d634216f728e
 eca-leiden==0.3.1+gfaa0106 --hash=sha256:d0130783beb03c32cd0efbb628328247b618a4e32b6c5b36b215fab06020aef9
 eca-neighbors==0.0.5 --hash=sha256:92165d9ce2199e0b3242c4460fca8a15ceaf80f778a326acc281406fcdea278c
-eca-pca==0.1.8 --hash=sha256:fce4c532b498509d7cb10bad051be0519ef10f29a4f4f88917283e0648521e8c
+eca-pca==0.1.9 --hash=sha256:3d9a2830a5f5408ea2951d209fdb3e141c3e43e6fb6452addb019fb429a8c192
 eca-umap==0.1.5+gef9c510 --hash=sha256:2240e207cf89d16d01ba18e7928b653c3ce0741d4e1eb608b8fc800222f24eae
 fast-array-utils==1.5 --hash=sha256:08a349dc9cbcfaa59b98bf00e7aa36ef11ddef91128784a65d2eb63c4681b282
 fastrlock==0.8.3 --hash=sha256:5f13ec08f1adb1aa916c384b05ecb7dbebb8df9ea81abd045f60941c6283a670
