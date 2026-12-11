@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- eca-pca 0.1.9 in the science lock (commit e10d56c; 0.1.8 050f930 before it): a faster first GPU call (cuSOLVER loaded
-  on demand), page-locked uploads for all-gene inputs, a leaner sparse Gram kernel on Ampere and later (same bits); CPU
+- eca-pca 0.1.10 in the science lock (commit b927c6e; 0.1.8 and 0.1.9 before it, never in an image): a faster first GPU
+  call (cuSOLVER loaded on demand), page-locked uploads, a leaner sparse Gram kernel on Ampere and later, and cellgraph's
+  own call (full X with an HVG mask) about 1.8x faster on the GPU (H100 156 -> 86 ms, L40S 175 -> 96 ms on Lymph k50;
+  about 1.6 GB more device memory, the old path when it is not free) and a vectorised masked select on the CPU; CPU
   PCs on gate S2 and fat14k = 0.1.7's bit for bit at 1 and 4 threads.
 - eca-leiden 0.3.1+gfaa0106 in the science lock (commit faa0106): `gpu.leiden(devices=[...])` spills to other GPUs, a true
   error for a GPU held by another process; labels on gate S2 and fat14k = 0.3.0's (deterministic mode at 1 and 4
