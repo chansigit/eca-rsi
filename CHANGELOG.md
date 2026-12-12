@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.7 — 2026-12-12
+
+Images 20261212-1: 20261209-1 with eca-pca 0.1.12 and eca-leiden 0.3.1+gfaa0106 (CPU results unchanged; GPU PCs change).
 
 - eca-pca 0.1.12 in the science lock (commit 6f3413d; owner 2026-12-11: GPU bits may change, CPU bits stay): its own GPU
   GEMM / SYRK / TRSM kernels instead of cuBLAS, so a first GPU call per process 600 -> 159 ms on L40S (V100 1416 -> 335);

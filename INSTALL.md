@@ -27,12 +27,12 @@ The files `container/control-requirements.lock` and `container/science-requireme
 
 | Package | Version |
 |---|---|
-| ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.5.6 |
+| ecarsi, with `osp`, `msp`, `zmip`, `standissect_lite`, `harness_bridge`, `genesets`, `cellgraph`, `violins` (one repository, decision 0018) | 0.5.7 |
 | eca-harmony (compute image; `cellgraph`'s Harmony on the CPU and a GPU, decision 0028) | 0.2.8 (the owner's release wheel, see the science lock) |
 | eca-umap (compute image; `cellgraph`'s UMAP layout and graph, decision 0029) | 0.1.5+gef9c510 (the owner's image wheel, see the science lock) |
-| eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.3.0+gacff61d (the owner's image wheel, see the science lock) |
+| eca-leiden (compute image; `cellgraph`'s and standissect-lite's Leiden, decision 0030) | 0.3.1+gfaa0106 (the owner's image wheel, see the science lock) |
 | eca-deg (compute image; `cellgraph.wilcoxon`, every Wilcoxon DEG, decision 0031) | 0.1.4+g6ce7735 (the owner's image wheel, see the science lock) |
-| eca-pca (compute image; `cellgraph.pca`, every PCA on the CPU, decision 0033) | 0.1.7 (its own block Lanczos in C++, `pca_gpu` on the GPU; its release wheel, see the science lock) |
+| eca-pca (compute image; `cellgraph.pca`, every PCA on the CPU, decision 0033) | 0.1.12 (its own block Lanczos in C++, `pca_gpu` on the GPU; its release wheel, see the science lock) |
 | eca-neighbors (compute image; `cellgraph.graph`'s exact neighbour search, decision 0035) | 0.0.5 (C, AVX2 or AVX-512 VNNI; our cp312 wheel, see the science lock) |
 | eca-doublet (compute image; `cellgraph.scrublet`, OSP's Scrublet, decision 0036) | 0.1.2 (its release wheel, see the science lock) |
 | openai-agents / openai | 0.26.2 / 3.63.0 |
@@ -346,9 +346,9 @@ apptainer exec --cleanenv --bind <sandbox dir> images/base/python312-slim.sif py
   --require-hashes --extra-index-url https://pypi.nvidia.com --target <sandbox>/opt/rsi-python -r container/science-requirements.lock \
   --find-links https://github.com/chansigit/eca-harmony/releases/expanded_assets/v0.2.8 \
   --find-links https://github.com/chansigit/eca-umap/releases/expanded_assets/v0.1.5 \
-  --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.3.0 \
+  --find-links https://github.com/chansigit/eca-leiden/releases/expanded_assets/v0.3.1 \
   --find-links https://github.com/chansigit/eca-deg/releases/expanded_assets/v0.1.4 \
-  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.7 \
+  --find-links https://github.com/chansigit/eca-pca/releases/expanded_assets/v0.1.12 \
   --find-links https://github.com/chansigit/eca-neighbors/releases/expanded_assets/v0.0.5 \
   --find-links https://github.com/chansigit/eca-doublet/releases/expanded_assets/v0.1.2
 ```
