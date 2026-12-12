@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- eca-pca 0.1.11 in the science lock (commit f2fc506; 0.1.8 to 0.1.10 before it, never in an image): a faster first GPU
+- eca-pca 0.1.12 in the science lock (commit 6f3413d; owner 2026-12-11: GPU bits may change, CPU bits stay): its own GPU
+  GEMM / SYRK / TRSM kernels instead of cuBLAS, so a first GPU call per process 600 -> 159 ms on L40S (V100 1416 -> 335);
+  GPU PCs change, CPU PCs on gate S2 and fat14k = 0.1.7's bit for bit at 1 and 4 threads (EPYC 7543 and Xeon 5118).
+  Before it, 0.1.8 to 0.1.11 (never in an image; f2fc506 last): a faster first GPU
   call (cuSOLVER loaded on demand), page-locked uploads, a leaner sparse Gram kernel on Ampere and later, and cellgraph's
   own call (full X with an HVG mask) about 1.8-1.9x faster on the GPU (H100 156 -> 82 ms, L40S 175 -> 98 ms on Lymph k50;
   about 1.6 GB more device memory, the old path when it is not free) and a vectorised masked select on the CPU; CPU
