@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- eca-pca 0.1.13 in the science lock (commit 0350541): a faster C·Q kernel on V100 only (GPU PCs change there alone);
+  CPU PCs on gate S2 and fat14k = 0.1.12's bit for bit at 1 and 4 threads.
+
 ## 0.5.7 — 2026-12-12
 
 Images 20261212-1: 20261209-1 with eca-pca 0.1.12 and eca-leiden 0.3.1+gfaa0106 (CPU results unchanged; GPU PCs change).
